@@ -1,0 +1,85 @@
+/**
+ * Technical settings read from the environment.
+ *
+ * Files are loaded in this order, and a value already set wins:
+ *   1. real environment variables
+ *   2. .env.custom (per-installation changes, never overwritten by updates)
+ *   3. .env
+ * Business settings are not here. They live in the database.
+ */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+export interface AppConfig {
+  production: boolean;
+  publicUrl: string;
+  port: number;
+  databaseUrl: string;
+  platformDatabaseUrl: string;
+  redisUrl: string;
+  storage: {
+    url: string;
+    region: string;
+    bucket: string;
+    accessKey: string;
+    secretKey: string;
+  };
+  /** 32-byte key for AES-256-GCM. */
+  encryptionKey: Buffer;
+  oidc: {
+    cookieKeys: string[];
+    jwks: { keys: Record<string, unknown>[] };
+  };
+}
+
+/** Loads .env.custom and .env from the repository root, if they exist. */
+export function loadEnvFiles(root = findRepoRoot()): void {
+  for (const file of ['.env.custom', '.env']) {
+    const path = join(root, file);
+    if (existsSync(path)) process.loadEnvFile(path);
+  }
+}
+
+function findRepoRoot(): string {
+  // apps/api/dist/config.js -> repository root
+  return join(import.meta.dirname, '..', '..', '..');
+}
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value || value === 'change-me') {
+    throw new Error(`Missing setting ${name}. Run "pnpm setup:env" or set it in .env.custom.`);
+  }
+  return value;
+}
+
+export function readConfig(): AppConfig {
+  const encryptionKey = Buffer.from(required('ENCRYPTION_KEY'), 'base64');
+  if (encryptionKey.length !== 32) {
+    throw new Error('ENCRYPTION_KEY must be 32 bytes, base64 encoded.');
+  }
+
+  return {
+    production: process.env.NODE_ENV === 'production',
+    publicUrl: required('PUBLIC_URL').replace(/\/$/, ''),
+    port: Number(process.env.API_PORT ?? 3000),
+    databaseUrl: required('DATABASE_URL'),
+    platformDatabaseUrl: required('PLATFORM_DATABASE_URL'),
+    redisUrl: required('REDIS_URL'),
+    storage: {
+      url: required('STORAGE_URL'),
+      region: process.env.STORAGE_REGION ?? 'us-east-1',
+      bucket: required('STORAGE_BUCKET'),
+      accessKey: required('STORAGE_ACCESS_KEY'),
+      secretKey: required('STORAGE_SECRET_KEY'),
+    },
+    encryptionKey,
+    oidc: {
+      cookieKeys: required('OIDC_COOKIE_KEYS').split(','),
+      jwks: JSON.parse(Buffer.from(required('OIDC_JWKS'), 'base64').toString('utf8')) as AppConfig['oidc']['jwks'],
+    },
+  };
+}
+
+/** Injection token for AppConfig. */
+export const APP_CONFIG = Symbol('APP_CONFIG');

@@ -1,5 +1,27 @@
+# Dependencies and build output
 node_modules/
 dist/
+coverage/
+*.tsbuildinfo
+
+# Local environment. Only the example file is committed.
 .env
 .env.*
 !.env.example
+
+# Generated at seed time: random sample passwords for local use only
+sample-credentials.txt
+
+# Test output
+tests/playwright-report/
+tests/test-results/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Generated Prisma client
+database/src/generated/
