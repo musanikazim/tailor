@@ -96,16 +96,13 @@ export async function finishSignIn(
     location = res.headers.location as string;
   }
   const code = new URL(location).searchParams.get('code')!;
-  const token = await ctx.http
-    .post('/oidc/token')
-    .type('form')
-    .send({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: REDIRECT_URI,
-      client_id: 'web',
-      code_verifier: verifier,
-    });
+  const token = await ctx.http.post('/oidc/token').type('form').send({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: REDIRECT_URI,
+    client_id: 'web',
+    code_verifier: verifier,
+  });
   jar.keep(token);
   if (token.status !== 200) throw new Error(`Token exchange failed: ${JSON.stringify(token.body)}`);
   return { token: token.body.access_token as string, jar };
@@ -127,13 +124,11 @@ export async function signIn(
   creds: Credentials,
 ): Promise<Session & { password: string }> {
   const { uid, jar, verifier } = await beginSignIn(ctx);
-  let res = await ctx.http
-    .post(`/api/v1/auth/interactions/${uid}/sign-in`)
-    .send({
-      ...(creds.shopCode ? { shopCode: creds.shopCode } : {}),
-      username: creds.username,
-      password: creds.password,
-    });
+  let res = await ctx.http.post(`/api/v1/auth/interactions/${uid}/sign-in`).send({
+    ...(creds.shopCode ? { shopCode: creds.shopCode } : {}),
+    username: creds.username,
+    password: creds.password,
+  });
   if (res.status !== 200)
     throw new Error(`Sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
   let password = creds.password;

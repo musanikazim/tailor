@@ -54,6 +54,13 @@ export class BranchesService {
         printBankDetails: input.printBankDetails ?? false,
       },
     });
+    // A user limited to some branches is given the branch they create, so
+    // they can go on managing it.
+    if (!actor.principal.allBranches) {
+      await this.db.tx.userBranch.create({
+        data: { shopId: this.db.shopId, userId: actor.principal.userId, branchId: branch.id },
+      });
+    }
     const created = toBranch(branch);
     await this.audit.record({
       userId: actor.principal.userId,
@@ -71,7 +78,10 @@ export class BranchesService {
     input: BranchUpdate,
     actor: { principal: ShopPrincipal; requestId?: string },
   ): Promise<Branch> {
-    const existing = await this.db.tx.branch.findUnique({ where: { id } });
+    const existing = await this.db.tx.branch.findFirst({
+      where: { AND: [{ id }, visibleTo(actor.principal)] },
+    });
+    // A branch outside the user's branches is "not found", as for reading.
     if (!existing) throw new AppError('NOT_FOUND');
     if (existing.version !== input.version) throw new AppError('VERSION_CONFLICT');
     if (input.name !== undefined && input.name.trim() !== existing.name)
@@ -111,9 +121,13 @@ export class BranchesService {
   }
 }
 
-/** Branch filter for a user (ACC-7). */
+/**
+ * Branch filter for a user (ACC-7). Only "all branches" users see every
+ * branch. Holding branches.manage does not widen this: a branch manager
+ * manages only the branches they are assigned to.
+ */
 export function visibleTo(principal: ShopPrincipal): Prisma.BranchWhereInput {
-  if (principal.allBranches || principal.permissions.has('branches.manage')) return {};
+  if (principal.allBranches) return {};
   return { id: { in: [...principal.branchIds] } };
 }
 

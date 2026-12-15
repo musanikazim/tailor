@@ -127,6 +127,44 @@ describe('ACC-5 custom role limited to one branch', () => {
   });
 });
 
+describe('branch managers', () => {
+  it('manage only their own branches, plus any branch they create', async () => {
+    const own = await addBranch('East');
+    const other = await addBranch('West');
+    const role = await admin.post(
+      '/api/v1/roles',
+      { name: 'Branch manager', permissions: ['branches.manage'] },
+      newKey(),
+    );
+    const { session } = await addUser('branchboss', { roleIds: [role.body.id], branchIds: [own] });
+    const manager = as(ctx, session);
+
+    const listed = async () =>
+      (await manager.get('/api/v1/branches')).body.items.map((b: { id: string }) => b.id);
+    expect(await listed()).toEqual([own]);
+
+    const read = await manager.get(`/api/v1/branches/${own}`);
+    const edit = await manager.patch(`/api/v1/branches/${own}`, {
+      version: read.body.version,
+      address: 'East road 2',
+    });
+    expect(edit.status).toBe(200);
+    expect((await manager.get(`/api/v1/branches/${other}`)).status).toBe(404);
+    expect(
+      (await manager.patch(`/api/v1/branches/${other}`, { version: 1, address: 'Nope road' }))
+        .status,
+    ).toBe(404);
+
+    const created = await manager.post(
+      '/api/v1/branches',
+      { name: 'Branch boss new', address: 'New road' },
+      newKey(),
+    );
+    expect(created.status).toBe(201);
+    expect((await listed()).sort()).toEqual([own, created.body.id].sort());
+  });
+});
+
 describe('ACC-6 direct permissions and ACC-7 roles combine', () => {
   it('effective permissions are the union of roles and direct grants', async () => {
     const { user, session } = await addUser('mixed', {
