@@ -43,6 +43,14 @@ export class CryptoService {
     ]).toString('utf8');
   }
 
+  /**
+   * Keyed hash for exact search and uniqueness of an encrypted value, such as
+   * a CNIC. The same input always gives the same hash; it cannot be reversed.
+   */
+  hash(purpose: string, text: string): string {
+    return createHmac('sha256', this.key).update(`${purpose}:${text}`).digest('base64url');
+  }
+
   /** Signs short-lived links, such as file links. */
   sign(text: string): string {
     return createHmac('sha256', this.key).update(`link:${text}`).digest('base64url');

@@ -27,3 +27,15 @@ describe('shop settings', () => {
     expect(DEFAULT_SHOP_SETTINGS.tailorReceiptLanguage).toBe('en');
   });
 });
+
+describe('customer fields setting', () => {
+  it('defaults to none and drops malformed entries', () => {
+    expect(readShopSettings({}).customerFields).toEqual([]);
+    const stored = {
+      customerFields: [{ key: 'tribe', labelEn: 'Tribe', labelUr: null }, { key: 3 }],
+    };
+    expect(readShopSettings(stored).customerFields).toEqual([
+      { key: 'tribe', labelEn: 'Tribe', labelUr: null },
+    ]);
+  });
+});

@@ -10,6 +10,12 @@ import { PrismaClient } from './generated/client.js';
 
 export * from './generated/client.js';
 export { insertStarterRoles } from './starter-roles.js';
+export {
+  insertStarterForms,
+  starterFields,
+  starterLayouts,
+  starterLinks,
+} from './starter-forms.js';
 
 export function createPrismaClient(connectionString: string, maxConnections = 10): PrismaClient {
   const adapter = new PrismaPg({ connectionString, max: maxConnections });

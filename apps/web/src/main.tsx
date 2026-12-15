@@ -20,6 +20,11 @@ import { HomePage } from './pages/HomePage';
 import { NotAllowedPage } from './pages/NotAllowedPage';
 import { PlatformShopsPage } from './pages/PlatformShopsPage';
 import { RolesPage } from './pages/RolesPage';
+import { CustomerPage } from './pages/CustomerPage';
+import { CustomersPage } from './pages/CustomersPage';
+import { FieldsPage } from './pages/FieldsPage';
+import { FormBuilderPage } from './pages/FormBuilderPage';
+import { FormsPage } from './pages/FormsPage';
 import { ShopSettingsPage } from './pages/ShopSettingsPage';
 import { UsersPage } from './pages/UsersPage';
 
@@ -105,6 +110,46 @@ function App() {
           element={
             <Allow permissions={['branches.manage']}>
               <BranchesPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="customers"
+          element={
+            <Allow permissions={['customers.view']}>
+              <CustomersPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="customers/:id"
+          element={
+            <Allow permissions={['customers.view']}>
+              <CustomerPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/forms"
+          element={
+            <Allow permissions={['forms.manage']}>
+              <FormsPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/forms/:id"
+          element={
+            <Allow permissions={['forms.manage']}>
+              <FormBuilderPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/fields"
+          element={
+            <Allow permissions={['forms.manage']}>
+              <FieldsPage />
             </Allow>
           }
         />

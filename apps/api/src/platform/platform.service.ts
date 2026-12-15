@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PlatformShop, PlatformShopCreate } from '@tailor/contract';
-import { insertStarterRoles, type Prisma } from '@tailor/database';
+import { insertStarterForms, insertStarterRoles, type Prisma } from '@tailor/database';
 import { SUPER_ADMIN_PERMISSION } from '@tailor/rules';
 import { AccessPolicyService } from '../access/access-policy.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -64,6 +64,7 @@ export class PlatformService {
     try {
       await this.db.inShop(shop.id, async (tx) => {
         const roleIds = await insertStarterRoles(tx, shop.id);
+        await insertStarterForms(tx, shop.id);
         const user = await tx.user.create({
           data: {
             shopId: shop.id,

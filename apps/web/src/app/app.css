@@ -115,3 +115,17 @@
   color: var(--tl-primary);
   margin-block-end: 1rem;
 }
+
+/* Form builder: layout beside a live preview, stacked on small screens. */
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 64rem) {
+  .builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

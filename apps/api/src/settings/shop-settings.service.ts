@@ -47,7 +47,11 @@ export class ShopSettingsService {
       tailorReceiptLanguage: input.tailorReceiptLanguage ?? current.tailorReceiptLanguage,
       twoStepRequired: input.twoStepRequired ?? current.twoStepRequired,
       lockout: input.lockout ?? current.lockout,
+      customerFields: input.customerFields ?? current.customerFields,
     };
+    const keys = settings.customerFields.map((f) => f.key);
+    if (new Set(keys).size !== keys.length)
+      throw AppError.validation([{ field: 'customerFields', message: 'REPEATED_KEY' }]);
 
     const updated = await this.db.tx.shop.update({
       where: { id: shop.id },

@@ -3,3 +3,7 @@ export * from './sign-in.js';
 export * from './password.js';
 export * from './language.js';
 export * from './shop-settings.js';
+export * from './measurement.js';
+export * from './phone.js';
+export * from './cnic.js';
+export * from './forms.js';

@@ -16,6 +16,14 @@ export interface ShopSettingsJson {
   /** ACC-4: off by default. When on, every user signs in with an authenticator code. */
   twoStepRequired: boolean;
   lockout: LockoutPolicy;
+  /** The shop's own customer fields, added by the Super Admin (BRD, Customers). */
+  customerFields: CustomerFieldSetting[];
+}
+
+export interface CustomerFieldSetting {
+  key: string;
+  labelEn: string;
+  labelUr: string | null;
 }
 
 export const DEFAULT_SHOP_SETTINGS: ShopSettingsJson = {
@@ -25,6 +33,7 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettingsJson = {
   tailorReceiptLanguage: 'en',
   twoStepRequired: false,
   lockout: DEFAULT_LOCKOUT_POLICY,
+  customerFields: [],
 };
 
 /** Reads the stored JSON, using the default for anything missing or invalid. */
@@ -59,5 +68,18 @@ export function readShopSettings(stored: unknown): ShopSettingsJson {
         ? (lockout.lockMinutes as number)
         : d.lockout.lockMinutes,
     },
+    customerFields: Array.isArray(raw.customerFields)
+      ? (raw.customerFields as unknown[]).filter(isCustomerField)
+      : d.customerFields,
   };
+}
+
+function isCustomerField(value: unknown): value is CustomerFieldSetting {
+  if (typeof value !== 'object' || value === null) return false;
+  const f = value as Record<string, unknown>;
+  return (
+    typeof f.key === 'string' &&
+    typeof f.labelEn === 'string' &&
+    (f.labelUr === null || typeof f.labelUr === 'string')
+  );
 }
