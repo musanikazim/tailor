@@ -96,12 +96,12 @@ Access
 
 - `orders.discount` was dropped: a discount on a draft is part of
   `orders.create`, and changing it after submit needs `orders.edit.charges`.
-- A user who holds `branches.manage` sees all branches, so they can manage
-  branches they are not assigned to. Everyone else sees only their branches
-  unless "all branches" is ticked.
-- Starter roles follow the Proposal table. To confirm: Counter staff has
-  `work.view_assigned`, `payments.view` and `forms.view`; Delivery staff has
-  `payments.record` (collect balance on delivery).
+- Only users with "all branches" see every branch. A user who holds
+  `branches.manage` manages only their own branches, and is given any branch
+  they create (Kazim, 15 Dec 2026).
+- Starter roles follow the Proposal table, confirmed by Kazim on 15 Dec 2026.
+  Counter, tailor and delivery staff get no reports, dashboard or audit log
+  until an admin grants them; a rules test keeps it that way.
 - Creating a shop takes no Idempotency-Key: the shop code is unique, so a
   repeat gets 409. If creating the first Super Admin fails, the new shop is
   deleted again.
@@ -110,7 +110,8 @@ Other
 
 - EXIF stripping of uploaded images is left for step 3 (customer photos). Only
   the logo can be uploaded now; the type is checked from the file content.
-- Urdu text was written for this step and needs a review by a native speaker.
+- Urdu text was written for this step and needs a review by a native speaker
+  (confirmed by Kazim; still open).
 
 ### Not finished or known issues
 

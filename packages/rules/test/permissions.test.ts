@@ -34,6 +34,17 @@ describe('permission catalogue', () => {
 });
 
 describe('starter roles', () => {
+  it('give counter, tailor and delivery staff no reports, dashboard or audit log', () => {
+    // Kazim, 15 Dec 2026: these staff see detailed reports only when an admin grants it.
+    for (const key of ['counter_staff', 'tailor', 'delivery']) {
+      const role = STARTER_ROLES.find((r) => r.key === key)!;
+      const insight = role.permissions.filter(
+        (p) => PERMISSIONS.find((q) => q.key === p)!.group === 'insight',
+      );
+      expect(insight, key).toEqual([]);
+    }
+  });
+
   it('only use keys from the catalogue', () => {
     for (const role of STARTER_ROLES) {
       for (const key of role.permissions) {
