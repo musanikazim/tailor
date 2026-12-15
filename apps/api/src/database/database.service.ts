@@ -87,6 +87,16 @@ export class DatabaseService implements OnModuleDestroy {
     return rows[0] ?? null;
   }
 
+  /**
+   * Finds the shop of an API client from its public ID, before any shop is
+   * chosen. Uses a database function that returns only the two IDs.
+   */
+  async lookupApiClient(publicId: string): Promise<{ shopId: string; id: string }[]> {
+    const rows = await this.app.$queryRaw<{ shop_id: string; id: string }[]>`
+      SELECT shop_id, id FROM api_client_lookup(${publicId})`;
+    return rows.map((r) => ({ shopId: r.shop_id, id: r.id }));
+  }
+
   /** Readiness check: both roles can reach the database. */
   async ping(): Promise<void> {
     await this.app.$queryRaw`SELECT 1`;

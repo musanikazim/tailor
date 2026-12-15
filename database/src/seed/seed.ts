@@ -7,8 +7,12 @@
  * DEMO2 has one. Each shop gets one user for each starter role, with the same
  * usernames in both shops to show that usernames are unique per shop only.
  *
- * Passwords are random and written to sample-credentials.txt in the repository
- * root, which git ignores. Running the seed again changes nothing.
+ * DEMO1 also gets a sandbox API key for trying the API from an outside app
+ * (step 6), with every scope except webhooks.
+ *
+ * Passwords and the key are random and written to sample-credentials.txt in
+ * the repository root, which git ignores. Running the seed again changes
+ * nothing.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -19,6 +23,7 @@ import {
   insertStarterForms,
   insertStarterRoles,
   insertStarterStages,
+  keyedHash,
 } from '../index.js';
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -138,6 +143,13 @@ const SHOPS: SampleShop[] = [
 
 const newPassword = () => randomBytes(9).toString('base64url');
 
+/** The installation's ENCRYPTION_KEY, which the API uses to hash API keys. */
+function encryptionKey(): Buffer {
+  const key = Buffer.from(process.env.ENCRYPTION_KEY ?? '', 'base64');
+  if (key.length !== 32) throw new Error('ENCRYPTION_KEY must be 32 bytes, base64 encoded.');
+  return key;
+}
+
 async function main(): Promise<void> {
   const db = createPrismaClient(connectionString!, 2);
   const lines: string[] = ['Sample sign-in details. Local use only. Do not commit.', ''];
@@ -220,6 +232,30 @@ async function main(): Promise<void> {
             },
           });
           lines.push(`  ${user.username.padEnd(11)} ${password.padEnd(14)} ${user.role}`);
+        }
+
+        if (sample === SHOPS[0]) {
+          // Same format the API hands out: key_<16 hex>.<secret>; only a hash is stored.
+          const publicId = `key_${randomBytes(8).toString('hex')}`;
+          const secret = randomBytes(32).toString('base64url');
+          await tx.apiClient.create({
+            data: {
+              shopId: shop.id,
+              name: 'Sandbox app',
+              kind: 'api_key',
+              publicId,
+              secretHash: keyedHash(encryptionKey(), 'api-key', secret),
+              scopes: [
+                'customers:write',
+                'orders:write',
+                'measurements:read',
+                'workflow:write',
+                'payments:read',
+                'forms:read',
+              ],
+            },
+          });
+          lines.push(`  Sandbox API key (X-Api-Key header): ${publicId}.${secret}`);
         }
       });
       lines.push('');

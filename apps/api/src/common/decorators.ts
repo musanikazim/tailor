@@ -8,6 +8,7 @@ export const PERMISSIONS_KEY = 'tailor:permissions';
 export const PLATFORM_KEY = 'tailor:platform';
 export const IDEMPOTENT_KEY = 'tailor:idempotent';
 export const ANY_ACCOUNT_KEY = 'tailor:any-account';
+export const STAFF_ONLY_KEY = 'tailor:staff-only';
 
 /** The route needs no sign-in. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -22,6 +23,9 @@ export const RequirePermissions = (...permissions: PermissionKey[]) =>
 
 /** The route is open to any signed-in account: shop users and the Platform Admin. */
 export const AnyAccount = () => SetMetadata(ANY_ACCOUNT_KEY, true);
+
+/** Signed-in users only: outside systems (API clients) are refused, whatever their scopes. */
+export const StaffOnly = () => SetMetadata(STAFF_ONLY_KEY, true);
 
 /** The route is for the Platform Admin only. */
 export const PlatformOnly = () => SetMetadata(PLATFORM_KEY, true);

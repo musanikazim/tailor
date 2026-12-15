@@ -1,0 +1,2175 @@
+{
+  "info": {
+    "name": "Tailor Shop API",
+    "description": "Generated from openapi.yaml. Set baseUrl (for example https://shop.example.com/api/v1) and apiKey (key_... from Settings > Integrations). See docs/api/integration-guide.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-Api-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List the shop's users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "List the shop's users"
+          }
+        },
+        {
+          "name": "Create a user with a one-time temporary password (ACC-3, ACC-6, ACC-7)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Create a user with a one-time temporary password (ACC-3, ACC-6, ACC-7)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"text\",\n  \"displayName\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a user"
+          }
+        },
+        {
+          "name": "Change a user's details, status, roles, permissions or branches (ACC-6, ACC-7, ACC-10, ACC-11)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a user's details, status, roles, permissions or branches (ACC-6, ACC-7, ACC-10, ACC-11)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Give a user a one-time temporary password (ACC-3)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:id/password-reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id", "password-reset"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Give a user a one-time temporary password (ACC-3)"
+          }
+        },
+        {
+          "name": "Lift a sign-in lock before it runs out (ACC-2)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:id/unlock",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id", "unlock"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Lift a sign-in lock before it runs out (ACC-2)"
+          }
+        },
+        {
+          "name": "Remove a user's authenticator so they set it up again (ACC-4)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:id/two-step-reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", ":id", "two-step-reset"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Remove a user's authenticator so they set it up again (ACC-4)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Roles",
+      "item": [
+        {
+          "name": "The permission catalogue, for the role screen (ACC-5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/permissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["permissions"],
+              "query": [],
+              "variable": []
+            },
+            "description": "The permission catalogue, for the role screen (ACC-5)"
+          }
+        },
+        {
+          "name": "List the shop's roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["roles"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "List the shop's roles"
+          }
+        },
+        {
+          "name": "Create a role and tick its permissions (ACC-5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["roles"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Create a role and tick its permissions (ACC-5)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"text\",\n  \"permissions\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a role",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/roles/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["roles", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a role"
+          }
+        },
+        {
+          "name": "Rename a role or change its permissions (ACC-5, ACC-10, ACC-11)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/roles/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["roles", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Rename a role or change its permissions (ACC-5, ACC-10, ACC-11)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete a role that no user holds",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/roles/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["roles", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Delete a role that no user holds"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "Search customers by name, phone or CNIC (CUS-2, CUS-5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Search customers by name, phone or CNIC (CUS-2, CUS-5)\n\nWithout `q`, lists customers, newest first. With `q`, matches the start of a\nphone number (with or without the country code), an exact CNIC, or words in\nthe name. Merged records are left out. Receipt numbers and QR codes are\nsearched once orders exist.\n"
+          }
+        },
+        {
+          "name": "Register a customer (CUS-1, CUS-3, CUS-4)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customers",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Register a customer (CUS-1, CUS-3, CUS-4)\n\nA phone number may be shared by several customers. A CNIC already on another\ncustomer is refused with 409 `CNIC_EXISTS`, and `existing` names that customer.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": null,\n  \"phone\": null,\n  \"messageConsent\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a customer. A merged record shows `mergedIntoId`",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a customer. A merged record shows `mergedIntoId`"
+          }
+        },
+        {
+          "name": "Change a customer's details",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customers/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a customer's details",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Merge a duplicate record into this customer (CUS-8)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customers/:id/merge",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers", ":id", "merge"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Merge a duplicate record into this customer (CUS-8)\n\nThe duplicate (`sourceId`) keeps pointing to this customer and leaves the\nsearch results. Its orders move here once orders exist. Recorded in the audit log.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sourceId\": \"{{id}}\",\n  \"reason\": \"text\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Forms",
+      "item": [
+        {
+          "name": "The shop's field library, hidden fields included (FRM-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fields",
+              "host": ["{{baseUrl}}"],
+              "path": ["fields"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "The shop's field library, hidden fields included (FRM-2)"
+          }
+        },
+        {
+          "name": "Add a field to the library (FRM-2, FRM-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields",
+              "host": ["{{baseUrl}}"],
+              "path": ["fields"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Add a field to the library (FRM-2, FRM-3)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"text\",\n  \"type\": \"measurement\",\n  \"labelEn\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Change a field's labels, limits, options, links or hide it (FRM-8, FRM-9, FRM-11)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fields/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["fields", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a field's labels, limits, options, links or hide it (FRM-8, FRM-9, FRM-11)\n\nThe key and type never change. Fields are never erased: hide a field to keep it\noff new versions. Published versions keep their own copy of each field.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "The shop's forms (FRM-1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/forms",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms"],
+              "query": [
+                {
+                  "key": "usable",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "The shop's forms (FRM-1)\n\nWith `usable=true`, only forms that are switched on and published, as offered in New order."
+          }
+        },
+        {
+          "name": "Create a form, or copy one with `copyFromId` (FRM-1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/forms",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Create a form, or copy one with `copyFromId` (FRM-1)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nameEn\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a form with its draft layout and published version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/forms/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a form with its draft layout and published version"
+          }
+        },
+        {
+          "name": "Rename, edit the draft layout, or switch a form on or off (FRM-1, FRM-5)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/forms/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Rename, edit the draft layout, or switch a form on or off (FRM-1, FRM-5)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Publish the draft layout as a new, unchangeable version (FRM-1, FRM-10)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/forms/:id/versions",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms", ":id", "versions"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Publish the draft layout as a new, unchangeable version (FRM-1, FRM-10)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a published version, as used by an order (FRM-10)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/form-versions/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["form-versions", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a published version, as used by an order (FRM-10)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Orders in the user's branches, newest first",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "customerId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Orders in the user's branches, newest first\n\n`q` matches a receipt number (separator, leading zeros and letter case ignored),\nor the start of the customer's name or phone. Deleted orders are left out.\nThe list carries no amounts.\n"
+          }
+        },
+        {
+          "name": "Save a new order as a draft (ORD-1 to ORD-5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Save a new order as a draft (ORD-1 to ORD-5)\n\nA draft has no receipt number and may be incomplete: required fields are\nchecked on submit. Values in the wrong format are refused at once.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{id}}\",\n  \"customerId\": \"{{id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read an order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read an order\n\nUsers with `payments.view` get `OrderView`, with amounts. Others get\n`OrderWorkView`, which has no amount fields at all (TSD \"Hiding amounts\").\n"
+          }
+        },
+        {
+          "name": "Change a draft, or edit a submitted order with a reason (ORD-7)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a draft, or edit a submitted order with a reason (ORD-7)\n\nA draft takes `OrderUpdate` and needs `orders.create`; sending `lines`\nreplaces all lines. A submitted order takes `OrderRevise`, needs a reason and\nthe permission for each part changed, and saves a new revision. Assigned\ntailors are alerted through the `order.revised` event and their slip shows\nthe new revision. Pieces already delivered or cancelled are not changed, so\nvalues and charges of a line with a delivered piece are refused with 409\n`STATUS_NOT_ALLOWED`: record an alteration instead.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Lock the draft and issue its receipt number (ORD-6, NUM-2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "submit"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Lock the draft and issue its receipt number (ORD-6, NUM-2)\n\nIn one transaction: checks required fields and dates, creates the pieces,\nissues the number from the branch's series, saves the advance as the first\npayment and saves revision 1. If anything fails, nothing is saved and no\nnumber is used. A repeated request with the same Idempotency-Key gets the\nfirst answer. Refused with 409 `NO_NUMBER_FORMAT` when the branch has no\nnumber format, and 409 `ORDER_LOCKED` when the order is already submitted.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Erase a draft, or hide a mistaken order (ORD-5, DEL-1, DEL-2, NUM-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/delete",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "delete"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Erase a draft, or hide a mistaken order (ORD-5, DEL-1, DEL-2, NUM-3)\n\nA draft is erased for good. A submitted order is hidden and shows only in the\ndeleted orders report. Its number is never reused. An order with payments\nthat are not reversed is refused with 409 `PAYMENTS_EXIST`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Revision history of an order (ORD-7)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/revisions",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "revisions"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Revision history of an order (ORD-7)\n\nRevision 1 is the order as submitted. Each later revision is an edit with\nits reason and the parts it changed. The list carries no amounts.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Work",
+      "item": [
+        {
+          "name": "Status changes, assignments and undos of the order's pieces (WRK-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "events"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Status changes, assignments and undos of the order's pieces (WRK-3)\n\nEach entry shows who made the change and, for stitching, who stitched it."
+          }
+        },
+        {
+          "name": "Cancel every piece still in work (CAN-1 to CAN-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "cancel"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Cancel every piece still in work (CAN-1 to CAN-3)\n\nPieces already delivered are left as they are. For each piece whose work\nhas started, `keptCharges` must say how much of its charge the shop keeps;\nbefore stitching starts the suggestion is a full refund (nothing kept).\nThe tailor is alerted through the `piece.cancelled` event. Money is not\nreturned here: a refund due shows as a negative balance and is paid with\n`POST /orders/{id}/refunds`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"reason\": \"text\",\n  \"fabricReturned\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "What can be handed over now, and the balance to take (Delivery screen)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/handover",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "handover"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "What can be handed over now, and the balance to take (Delivery screen)\n\nNeeds `payments.view` and also `work.update_status`. Lists the order's pieces\nwith their status; only Ready for delivery pieces can be ticked.\n"
+          }
+        },
+        {
+          "name": "Hand over pieces (WRK-8, PAY-8)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "deliveries"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Hand over pieces (WRK-8, PAY-8)\n\nNeeds `work.update_status` and also `payments.view`. Shop owner's decision\nC5: the whole order balance must be paid before any piece is handed over,\neven one piece of several. Take the payment first with\n`POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`\nmay hand over with a balance and a `reason`; the amount stays outstanding.\nOtherwise 409 `BALANCE_DUE`, with `balance`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"pieceIds\": [\n    \"{{id}}\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "My work, the Unassigned queue, or all work (WRK-1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/work-items",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items"],
+              "query": [
+                {
+                  "key": "queue",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "late",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "My work, the Unassigned queue, or all work (WRK-1)\n\nA work item is one piece. Late work comes first, then by due date. No amounts.\n- `mine`: pieces assigned to me.\n- `unassigned`: pieces with nobody assigned, in stages whose default role I hold.\n  With `work.view_all`, every unassigned piece.\n- `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.\n`q` matches a receipt number or the start of the customer's name.\nFinished pieces (delivered, cancelled) are left out unless `status` asks for them.\n"
+          }
+        },
+        {
+          "name": "One piece, as opened from a scanned slip (WRK-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "One piece, as opened from a scanned slip (WRK-3)\n\nUsers who see only their own work can open pieces assigned to them, pieces in\ntheir Unassigned queue, and pieces of orders they can open with `orders.view`.\n"
+          }
+        },
+        {
+          "name": "Change a piece's status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id/transitions",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id", "transitions"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a piece's status\n\nThe allowed moves and the permission each needs are one table in\n`packages/rules/src/workflow.ts`:\n- `advance` (`work.update_status`): Assigned, then each work step, then\n  Stitched. Starting stitching needs `stitchedBy`. When a trial is due the\n  piece goes on to Awaiting trial by itself.\n- `finalize` (`work.update_status`): Stitched or Awaiting trial to Finalized.\n- `ready` (`work.update_status`): Finalized to Ready for delivery.\n- `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to\n  the same status on resume.\n- `undo` (`work.undo`, decision C1): back to where the last forward step\n  started. Needs a `reason`.\nAlterations, cancellation and delivery have their own endpoints. Any other\nmove is refused with 409 `STATUS_NOT_ALLOWED`. The tailor of a piece can move\nit only while it is assigned to them or waiting in their Unassigned queue.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"advance\",\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Give the piece's current stage to someone else (WRK-4)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id", "assign"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Give the piece's current stage to someone else (WRK-4)\n\n`assigneeId: null` puts the piece back in the stage's Unassigned queue. The\nnew person sees it at once and the old one no longer does.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"assigneeId\": \"{{id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Record an alteration and send the piece back to the tailor (WRK-5 to WRK-7)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id/alterations",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id", "alterations"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Record an alteration and send the piece back to the tailor (WRK-5 to WRK-7)\n\nAllowed from Awaiting trial, Finalized, Ready for delivery and Delivered.\n`changes` holds only the values that change; the original values stay on\nrecord. `trialDate` asks for a new trial before the piece is finalized again.\nA `charge` is added to the order total and needs `payments.view`. An\nalteration on a closed order reopens it.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"requestText\": \"text\",\n  \"dueDate\": \"2027-01-15\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel one piece (CAN-1 to CAN-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id", "cancel"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Cancel one piece (CAN-1 to CAN-3)\n\nNeeds a reason and whether the fabric was returned. Once work has started,\n`keptCharge` must say how much of the piece charge the shop keeps. A piece\nthat was handed over once cannot be cancelled.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"reason\": \"text\",\n  \"fabricReturned\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Stitcher names used before, for suggestions while typing (WRK-2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stitchers",
+              "host": ["{{baseUrl}}"],
+              "path": ["stitchers"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Stitcher names used before, for suggestions while typing (WRK-2)"
+          }
+        },
+        {
+          "name": "Staff and roles that work can be given to",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/assignees",
+              "host": ["{{baseUrl}}"],
+              "path": ["assignees"],
+              "query": [
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Staff and roles that work can be given to\n\nActive users with a work permission, optionally only those who can see\n`branchId`, and the shop's roles. Used when reassigning and on the stages screen.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Payments, refunds and reversals of an order, oldest first",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "payments"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Payments, refunds and reversals of an order, oldest first"
+          }
+        },
+        {
+          "name": "Record a part payment (PAY-3 to PAY-5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "payments"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Record a part payment (PAY-3 to PAY-5)\n\nA payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.\nA bank transfer needs a reference.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"1000.00\",\n  \"method\": \"cash\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Give money back (PAY-6)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/refunds",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "refunds"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Give money back (PAY-6)\n\nA refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"1000.00\",\n  \"method\": \"cash\",\n  \"reason\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Correct a mistaken payment or refund with a reversing entry (PAY-7)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/:id/reverse",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", ":id", "reverse"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Correct a mistaken payment or refund with a reversing entry (PAY-7)\n\nAn entry can be reversed once. A reversal cannot itself be reversed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"text\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Receipts",
+      "item": [
+        {
+          "name": "The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/receipts/customer",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "receipts", "customer"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Language of the receipt. Defaults to the shop's language."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)\n\nNeeds both `orders.view` and `payments.view`. Shows amounts and no\nmeasurements. Ask for `application/pdf` to get the stored PDF; while it is\nbeing prepared the answer is 409 `RECEIPT_NOT_READY` with `Retry-After`.\n"
+          }
+        },
+        {
+          "name": "The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/receipts/tailor",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "receipts", "tailor"],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Language of the receipt. Defaults to the shop's language."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)\n\nHas every measurement, choice and instruction, and no amount anywhere: the\nresponse type has no amount fields. PDF works as for the customer receipt.\n"
+          }
+        },
+        {
+          "name": "Record that a receipt is being printed (RCP-5)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/receipts/:kind/prints",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "receipts", ":kind", "prints"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                },
+                {
+                  "key": "kind",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Record that a receipt is being printed (RCP-5)\n\nCall just before printing. The first print is the original. Every later\nprint returns `copy: true`, must be marked Copy, and is written to the audit log.\nThe customer receipt needs `payments.view`.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "Shop name, logo, currency, formats, languages and sign-in rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/settings/shop",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings", "shop"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Shop name, logo, currency, formats, languages and sign-in rules"
+          }
+        },
+        {
+          "name": "Change shop settings (SHP-1, SHP-4, SHP-5, SHP-6, ACC-2, ACC-4)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/shop",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings", "shop"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Change shop settings (SHP-1, SHP-4, SHP-5, SHP-6, ACC-2, ACC-4)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "The shop's work stages in order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workflow-stages",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflow-stages"],
+              "query": [],
+              "variable": []
+            },
+            "description": "The shop's work stages in order"
+          }
+        },
+        {
+          "name": "Save the stages (Proposal \"Optional stages\", decision C1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workflow-stages",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflow-stages"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Save the stages (Proposal \"Optional stages\", decision C1)\n\nSend every stage. Built-in stages keep their place; only the trial can be\nswitched off, and each built-in stage takes a default person or role. Added\nstages are placed before or after stitching in the order sent. A stage\nwithout an `id` is new. Stages are never deleted: switch them off instead.\nA stage switched off is skipped; pieces already in it move on to the next\nenabled step.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stages\": []\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Branches",
+      "item": [
+        {
+          "name": "Branches the user may see (ACC-7)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Branches the user may see (ACC-7)\n\nUsers with `branches.manage` see every branch. Everyone else sees only their own."
+          }
+        },
+        {
+          "name": "Add a branch (SHP-2, SHP-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/branches",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Add a branch (SHP-2, SHP-3)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"text\",\n  \"address\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read a branch the user may see",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Read a branch the user may see"
+          }
+        },
+        {
+          "name": "Change a branch's details (SHP-2, SHP-3)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/branches/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change a branch's details (SHP-2, SHP-3)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "The branch's receipt number format (NUM-1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches/:id/numbering",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches", ":id", "numbering"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "The branch's receipt number format (NUM-1)\n\nNull when the branch has no number format yet. Orders cannot be submitted until one is saved."
+          }
+        },
+        {
+          "name": "Set the branch's receipt number format (NUM-1, NUM-4, NUM-5)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/branches/:id/numbering",
+              "host": ["{{baseUrl}}"],
+              "path": ["branches", ":id", "numbering"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Set the branch's receipt number format (NUM-1, NUM-4, NUM-5)\n\nRefused with 409 `PREFIX_IN_USE` when another branch of the shop uses the same\nprefix, compared without letter case. An empty prefix counts as a value.\nRefused with 409 `NUMBER_CLASH` when the format could issue a number already\nused. Once a number has been issued, a change opens a new series and the old\none is kept. A yearly restart needs a letter suffix or a year token ({YYYY} or {YY}).\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prefix\": \"text\",\n  \"separator\": \"\",\n  \"length\": 1,\n  \"start\": 1,\n  \"suffix\": \"text\",\n  \"yearlyRestart\": false\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Files",
+      "item": [
+        {
+          "name": "Upload a logo (SHP-1). Fabric photos follow in step 3.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files",
+              "host": ["{{baseUrl}}"],
+              "path": ["files"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Upload a logo (SHP-1). Fabric photos follow in step 3.\n\nJPEG, PNG or WebP up to 10 MB."
+          }
+        },
+        {
+          "name": "A private link to the file that stops working after 5 minutes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/:id/link",
+              "host": ["{{baseUrl}}"],
+              "path": ["files", ":id", "link"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "A private link to the file that stops working after 5 minutes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "item": [
+        {
+          "name": "Audit log, newest first (SEC-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit",
+              "host": ["{{baseUrl}}"],
+              "path": ["audit"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Audit log, newest first (SEC-3)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "Channels, trial reminder hour and wording (MSG-1 to MSG-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/settings/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings", "messages"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Channels, trial reminder hour and wording (MSG-1 to MSG-3)\n\nEvery event has wording per channel and language. Wording the shop never\nchanged is the built-in text (`custom` is false).\n"
+          }
+        },
+        {
+          "name": "Switch channels on or off and change wording (MSG-1, MSG-3)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/settings/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["settings", "messages"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Switch channels on or off and change wording (MSG-1, MSG-3)\n\nTemplates listed are saved; a `null` body, or the built-in text, goes back\nto the built-in wording. Placeholders: `{customer}`, `{shop}`, `{receipt}`,\n`{trialDate}`, `{deliveryDate}`, `{amount}`, `{balance}`. Any other is refused.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channels\": [],\n  \"trialReminderHour\": 0,\n  \"templates\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "Send wording to a number or address before saving it (MSG-3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/messages/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["messages", "test"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Send wording to a number or address before saving it (MSG-3)\n\nPlaceholders are filled with sample values. Works with the channel still off.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"sms\",\n  \"language\": \"en\",\n  \"recipient\": \"text\",\n  \"body\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Messages sent to customers, newest first (MSG-5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["messages"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                },
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Messages sent to customers, newest first (MSG-5)\n\nWith `messages.manage`, every message. With `orders.view` only, `orderId`\nis required and the order must be one the user may open.\n"
+          }
+        },
+        {
+          "name": "Send a message again (MSG-5)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/messages/:id/resend",
+              "host": ["{{baseUrl}}"],
+              "path": ["messages", ":id", "resend"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Send a message again (MSG-5)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Dashboard figures for a period (BRD \"Dashboard\")",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day, in the shop's time zone. Defaults to the first of this month."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day, at most 366 days after `from`. Defaults to today."
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "formId",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Garment type (a form). Orders with at least one such garment."
+                }
+              ],
+              "variable": []
+            },
+            "description": "Dashboard figures for a period (BRD \"Dashboard\")\n\nDates default to the current month in the shop's time zone. Each figure is\nworked out from the rows of the report it opens. `amounts` is null for\nusers without `payments.view`.\n"
+          }
+        },
+        {
+          "name": "A report as JSON, Excel or PDF (REP-1 to REP-7)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/:name",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", ":name"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "First day, in the shop's time zone. Defaults to the first of this month."
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Last day, at most 366 days after `from`. Defaults to today."
+                },
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "formId",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Garment type (a form). Orders with at least one such garment."
+                },
+                {
+                  "key": "lang",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Language of the receipt. Defaults to the shop's language."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "A report as JSON, Excel or PDF (REP-1 to REP-7)\n\n- `activity`: orders, pieces handed over and payments per day (REP-1).\n- `order-status`: count and value per order status, orders booked in the period (REP-2).\n- `payments`: payments, refunds and reversals with method and user (REP-3).\n- `outstanding`: balance owed now, with age; dates do not apply (REP-4).\n- `delivery`: orders due or fully handed over in the period, with days late (REP-5).\n- `cancelled`: cancelled pieces and deleted orders (REP-6).\n- `stitching`: pieces and alterations by stitcher and garment (REP-7).\n\nAmount columns are left out for users without `payments.view`; the\n`payments` and `outstanding` reports need it. Ask for\n`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (Excel)\nor `application/pdf`; files need `reports.export`.\n"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Addresses that receive events (API-5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/webhook-subscriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook-subscriptions"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": []
+            },
+            "description": "Addresses that receive events (API-5)"
+          }
+        },
+        {
+          "name": "Receive events at an HTTPS address (API-5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webhook-subscriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook-subscriptions"],
+              "query": [],
+              "variable": []
+            },
+            "description": "Receive events at an HTTPS address (API-5)\n\nOnly HTTPS addresses on the public internet are accepted. Each delivery is a\nPOST of a `WebhookEnvelope` with headers `X-Event-Id`, `X-Timestamp` (Unix\nseconds) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of\n`<timestamp>.<body>` with the secret returned here (shown once). A delivery\nhas 10 seconds; failures are tried again after 1, 5 and 30 minutes, then 2, 6\nand 15 hours, then wait in the failed list for a replay. An event may arrive\nmore than once: skip IDs already seen.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"text\",\n  \"events\": [\n    \"customer.created\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Change the address or events, or switch it off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webhook-subscriptions/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook-subscriptions", ":id"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Change the address or events, or switch it off",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Deliveries and their attempts, newest first (API-5)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/webhook-deliveries",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook-deliveries"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                },
+                {
+                  "key": "subscriptionId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Deliveries and their attempts, newest first (API-5)"
+          }
+        },
+        {
+          "name": "Send a delivery again, with the same body and event ID (API-5)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/webhook-deliveries/:id/replay",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook-deliveries", ":id", "replay"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Send a delivery again, with the same body and event ID (API-5)"
+          }
+        }
+      ]
+    }
+  ]
+}

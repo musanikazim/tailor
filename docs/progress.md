@@ -591,6 +591,103 @@ decided by the safest option and can be changed on request:
 - Urdu wording of the built-in messages and the new screens needs the native
   check.
 
+## Step 6: API clients, webhooks and the developer guide (15 Dec 2026)
+
+### Built
+
+- **Settings > Integrations** (`integrations.manage`): API access entries
+  (API key, or client ID and secret), with scopes, optional address list and
+  end date; the secret is shown once; New secret and Revoke. Webhook
+  subscriptions with their signing secret shown once, on/off, and the recent
+  deliveries with Send again.
+- Outside systems sign in with an `X-Api-Key` header or the OAuth 2.0 client
+  credentials flow at `/oidc/token` (the built-in sign-in, no other identity
+  product). They use the same public API as the screens.
+- Twelve scopes (`packages/rules/src/integrations.ts`), each mapped to the
+  permissions staff hold, so every route checks one list. Swagger shows, on
+  every route, which permissions and which scopes open it (worked out from
+  `x-permissions`).
+- The worker turns outbox events into webhook deliveries (one per
+  subscription, never twice), POSTs them signed with HMAC-SHA256
+  (`X-Signature`, `X-Timestamp`, `X-Event-Id`), and tries again after 1, 5,
+  30, 120, 360 and 900 minutes.
+- `docs/api/integration-guide.md` (sign-in, rules, common tasks, signature
+  check), a Postman collection generated from the contract
+  (`pnpm --filter @tailor/contract run postman`), and a sandbox API key for
+  DEMO1 in the sample data.
+
+### Requirements covered
+
+API-1 to API-6 and the webhook list in the Proposal. Done-when "an outside
+test app creates an order" passes: `tests/e2e/step6.spec.ts`.
+
+### Tests (all passing at the end of step 6)
+
+| Suite                                       | Tests |
+| ------------------------------------------- | ----- |
+| `packages/rules` (written first)            | 188   |
+| `packages/receipts`                         | 12    |
+| `packages/contract`                         | 4     |
+| `apps/api` (API + database, real app)       | 155   |
+| `apps/worker` (PDF needs Chromium)          | 4     |
+| `apps/web`                                  | 3     |
+| `packages/ui` translation and colour checks | pass  |
+| `prototypes/offline-sync`                   | 8     |
+| `tests` browser (Playwright)                | 8     |
+
+`apps/api/test/integrations.test.ts` covers keys and client credentials,
+scopes, the work view without `payments:read`, empty measurements without
+`measurements:read`, staff-only routes, revoked, expired and rotated keys,
+the address list, the rate limit, webhook address checks and replay. The
+browser test makes a key and a webhook on screen, creates and submits an
+order from a plain script with only the key, and checks the signature of the
+`order.submitted` webhook it receives.
+
+### Choices made
+
+- API access acts for the whole shop (all branches). It cannot manage users,
+  roles, settings or other API access; `/me` and the API access routes are
+  staff only (`x-staff-only` in the contract, checked by a test).
+- `measurements:read` has no permission of its own: without it, measurement
+  values in answers are emptied by one filter
+  (`apps/api/src/common/measurements.interceptor.ts`), and tailor slips are
+  refused.
+- Creating or submitting an order returns the full view with amounts, as it
+  does for counter staff, because the caller sent those amounts. Reading an
+  order needs `payments:read` for amounts.
+- API keys are stored as a keyed hash; client secrets are stored encrypted
+  (AES-256-GCM), because the sign-in library compares them itself. Webhook
+  secrets are stored encrypted, because the worker signs with them.
+- Creating API access is not idempotent-replayed: a stored answer would keep
+  the secret.
+- Rate limit: 120 requests a minute per access entry, shared across API copies
+  through Redis (`API_CLIENT_RATE_LIMIT`). Over it: `429 RATE_LIMITED`.
+- A key used from an address not on its list is answered like a wrong key
+  (401), so the caller learns nothing about it.
+- Webhook addresses must be public `https`, without user names in them. The
+  worker checks the address again at connect time, so a name that later
+  points inside the network is refused. `WEBHOOK_ALLOW_PRIVATE=true` turns
+  both checks off, for test machines only.
+- Webhook bodies carry IDs and plain facts only (no names, phones or amounts);
+  receivers read the record with their own access.
+- A delivery is leased (locked, attempt counted, next try pushed back two
+  minutes) before the HTTP call, so a slow receiver never holds a database
+  connection and a stopped worker loses nothing.
+
+### Decisions made without Kazim (easy to change)
+
+- The scope list and what each scope opens (table in the integration guide).
+- The rate limit of 120 a minute and the retry times above.
+- API access is shop-wide, not per branch.
+- Webhook event names follow the Proposal, with piece events split into
+  assigned, stitched, alteration requested, ready, delivered and cancelled.
+
+### Not finished or known issues
+
+- The webhook part of the browser test needs `WEBHOOK_ALLOW_PRIVATE=true` on
+  the test machine; without it that part is skipped and noted.
+- Urdu wording of the Integrations screen needs the native check.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

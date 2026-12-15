@@ -939,3 +939,99 @@ model Message {
   @@index([shopId, createdAt])
   @@map("messages")
 }
+
+// ---------------------------------------------------------------- Integrations (step 6)
+
+enum ApiClientKind {
+  /// OAuth 2.0 client credentials (a third-party system).
+  oauth
+  /// API key in the X-Api-Key header (a script or device).
+  api_key
+
+  @@map("api_client_kind")
+}
+
+/// A registered outside system and the scopes it may use (API-2, API-3).
+model ApiClient {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  shopId          String        @map("shop_id") @db.Uuid
+  name            String
+  kind            ApiClientKind
+  /// Public part: the client ID ("cli_...") or the API key's ID ("key_...").
+  /// Unique across shops, so a token or key finds its shop.
+  publicId        String        @unique @map("public_id")
+  /// Client credentials only: the secret, AES-256-GCM. The sign-in library
+  /// compares it, so it cannot be a one-way hash.
+  secretEncrypted String?       @map("secret_encrypted")
+  /// API keys only: keyed hash of the secret part. The key is shown once.
+  secretHash      String?       @map("secret_hash")
+  scopes          String[]
+  /// Empty means any address.
+  allowedIps      String[]      @map("allowed_ips")
+  expiresAt       DateTime?     @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt      DateTime?     @map("last_used_at") @db.Timestamptz(3)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int           @default(1)
+
+  @@unique([shopId, id])
+  @@map("api_clients")
+}
+
+enum WebhookDeliveryStatus {
+  pending
+  succeeded
+  failed
+
+  @@map("webhook_delivery_status")
+}
+
+/// An address that receives signed events (API-5).
+model WebhookSubscription {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  shopId          String   @map("shop_id") @db.Uuid
+  url             String
+  /// Signing secret, AES-256-GCM. Shown once when created.
+  secretEncrypted String   @map("secret_encrypted")
+  /// Event names from WEBHOOK_EVENTS in packages/rules.
+  events          String[]
+  enabled         Boolean  @default(true)
+  createdById     String?  @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int      @default(1)
+
+  deliveries WebhookDelivery[]
+
+  @@unique([shopId, id])
+  @@map("webhook_subscriptions")
+}
+
+/// One event for one subscription, with its attempts (API-5).
+model WebhookDelivery {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  shopId         String                @map("shop_id") @db.Uuid
+  subscriptionId String                @map("subscription_id") @db.Uuid
+  /// The outbox event, also sent as X-Event-Id so receivers can skip repeats.
+  eventId        String                @map("event_id") @db.Uuid
+  event          String
+  /// The exact JSON sent, so a replay is byte for byte the same.
+  body           String
+  status         WebhookDeliveryStatus @default(pending)
+  attempts       Int                   @default(0)
+  nextTryAt      DateTime?             @map("next_try_at") @db.Timestamptz(3)
+  lastStatusCode Int?                  @map("last_status_code")
+  lastError      String?               @map("last_error")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  deliveredAt    DateTime?             @map("delivered_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subscription WebhookSubscription @relation(fields: [shopId, subscriptionId], references: [shopId, id])
+
+  @@unique([shopId, id])
+  @@unique([subscriptionId, eventId])
+  @@index([status, nextTryAt])
+  @@map("webhook_deliveries")
+}

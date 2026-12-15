@@ -22,3 +22,4 @@ export function createPrismaClient(connectionString: string, maxConnections = 10
   const adapter = new PrismaPg({ connectionString, max: maxConnections });
   return new PrismaClient({ adapter });
 }
+export { decryptSecret, encryptSecret, isPublicAddress, keyedHash } from './server-helpers.js';

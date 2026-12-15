@@ -1,8 +1,15 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { Redis } from 'ioredis';
-import Provider, { type Configuration, type KoaContextWithOIDC } from 'oidc-provider';
+import Provider, {
+  type AdapterPayload,
+  type Configuration,
+  type KoaContextWithOIDC,
+} from 'oidc-provider';
+import { API_SCOPES } from '@tailor/rules';
+import { CryptoService } from '../common/crypto.service.js';
 import { APP_CONFIG, type AppConfig } from '../config.js';
+import { DatabaseService } from '../database/database.service.js';
 import { redisAdapterFactory } from './redis-adapter.js';
 
 /** Name of the HttpOnly cookie that holds the refresh token. */
@@ -28,6 +35,10 @@ const HOUR = 60 * MINUTE;
  *
  * Access tokens are opaque. The API looks them up in Redis on each request,
  * so a sign-out takes effect at once.
+ *
+ * Outside systems registered as API clients (step 6) use the client
+ * credentials grant at the same /oidc/token address. Their client records
+ * are read from the database, so revoking one takes effect at once.
  */
 @Injectable()
 export class OidcService implements OnModuleDestroy {
@@ -35,7 +46,11 @@ export class OidcService implements OnModuleDestroy {
   private readonly redis: Redis;
   private readonly secureCookies: boolean;
 
-  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
+  constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly db: DatabaseService,
+    private readonly crypto: CryptoService,
+  ) {
     this.redis = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });
     this.secureCookies = config.publicUrl.startsWith('https://');
     this.provider = new Provider(`${config.publicUrl}/oidc`, this.configuration());
@@ -53,7 +68,7 @@ export class OidcService implements OnModuleDestroy {
     };
 
     return {
-      adapter: redisAdapterFactory(this.redis),
+      adapter: redisAdapterFactory(this.redis, (id) => this.findApiClient(id)),
       clients: [
         // The web app. Public client, so PKCE is required.
         { ...firstPartyClient, client_id: 'web', redirect_uris: [`${publicUrl}/auth/callback`] },
@@ -75,7 +90,7 @@ export class OidcService implements OnModuleDestroy {
       // IDs. Permissions are read from the database on every request.
       findAccount: (_ctx, id) => ({ accountId: id, claims: () => ({ sub: id }) }),
       claims: { openid: ['sub'] },
-      scopes: ['openid', 'offline_access'],
+      scopes: ['openid', 'offline_access', ...API_SCOPES],
       interactions: {
         url: (_ctx, interaction) => `/sign-in?interaction=${interaction.uid}`,
       },
@@ -108,10 +123,12 @@ export class OidcService implements OnModuleDestroy {
         Session: 10 * MINUTE,
         // Upper limit for one sign-in, even with constant use.
         Grant: 7 * 24 * HOUR,
+        ClientCredentials: 15 * MINUTE,
       },
       features: {
         devInteractions: { enabled: false },
         revocation: { enabled: true },
+        clientCredentials: { enabled: true },
       },
       renderError: (ctx, out) => {
         ctx.type = 'application/json';
@@ -160,13 +177,66 @@ export class OidcService implements OnModuleDestroy {
     next();
   };
 
-  /** Looks up an access token. Returns null when missing, expired or revoked. */
-  async findAccessToken(value: string) {
+  /**
+   * Looks up an access token: a user's, or an outside system's from the client
+   * credentials grant. Returns null when missing, expired or revoked.
+   */
+  async findAccessToken(
+    value: string,
+  ): Promise<
+    | { kind: 'user'; accountId: string; grantId: string; signedInAt: number }
+    | { kind: 'client'; clientId: string; scopes: string[] }
+    | null
+  > {
     const token = await this.provider.AccessToken.find(value);
-    if (!token?.accountId || !token.grantId) return null;
-    const grant = await this.provider.Grant.find(token.grantId);
-    if (!grant) return null;
-    return { accountId: token.accountId, grantId: token.grantId, signedInAt: grant.iat ?? 0 };
+    if (token?.accountId && token.grantId) {
+      const grant = await this.provider.Grant.find(token.grantId);
+      if (!grant) return null;
+      return {
+        kind: 'user',
+        accountId: token.accountId,
+        grantId: token.grantId,
+        signedInAt: grant.iat ?? 0,
+      };
+    }
+    const system = await this.provider.ClientCredentials.find(value);
+    if (system?.clientId) {
+      return {
+        kind: 'client',
+        clientId: system.clientId,
+        scopes: (system.scope ?? '').split(' ').filter(Boolean),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * Client record for the sign-in library, from the api_clients table. Only
+   * client credentials clients that are not revoked or expired are found.
+   */
+  private async findApiClient(clientId: string): Promise<AdapterPayload | undefined> {
+    if (!clientId.startsWith('cli_')) return undefined;
+    const [found] = await this.db.lookupApiClient(clientId);
+    if (!found) return undefined;
+    const row = await this.db.inShop(found.shopId, (tx) =>
+      tx.apiClient.findUnique({ where: { id: found.id } }),
+    );
+    const usable =
+      row &&
+      row.kind === 'oauth' &&
+      row.secretEncrypted &&
+      !row.revokedAt &&
+      (!row.expiresAt || row.expiresAt > new Date());
+    if (!usable) return undefined;
+    return {
+      client_id: row.publicId,
+      client_secret: this.crypto.decrypt(row.secretEncrypted!),
+      grant_types: ['client_credentials'],
+      response_types: [],
+      redirect_uris: [],
+      token_endpoint_auth_method: 'client_secret_basic',
+      scope: row.scopes.join(' '),
+    };
   }
 
   /** Ends the sign-in behind a refresh token: the grant and all its tokens. */

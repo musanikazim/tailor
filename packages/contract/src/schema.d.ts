@@ -1106,6 +1106,159 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api-clients': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Registered outside systems (API-3) */
+    get: operations['listApiClients'];
+    put?: never;
+    /**
+     * Register an outside system and tick its scopes (API-2, API-3)
+     * @description `oauth` gives a client ID and secret for the client credentials grant at
+     *     `/oidc/token` (HTTP Basic authentication). `api_key` gives a key for the
+     *     `X-Api-Key` header. The secret or key is in this answer only; it is not
+     *     stored in a readable form and cannot be shown again.
+     */
+    post: operations['createApiClient'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api-clients/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Change name, scopes, allowed addresses or expiry */
+    patch: operations['updateApiClient'];
+    trace?: never;
+  };
+  '/api-clients/{id}/rotate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Replace the secret or key; the old one stops working at once */
+    post: operations['rotateApiClient'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api-clients/{id}/revoke': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop an outside system at once. Cannot be undone */
+    post: operations['revokeApiClient'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/webhook-subscriptions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Addresses that receive events (API-5) */
+    get: operations['listWebhookSubscriptions'];
+    put?: never;
+    /**
+     * Receive events at an HTTPS address (API-5)
+     * @description Only HTTPS addresses on the public internet are accepted. Each delivery is a
+     *     POST of a `WebhookEnvelope` with headers `X-Event-Id`, `X-Timestamp` (Unix
+     *     seconds) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of
+     *     `<timestamp>.<body>` with the secret returned here (shown once). A delivery
+     *     has 10 seconds; failures are tried again after 1, 5 and 30 minutes, then 2, 6
+     *     and 15 hours, then wait in the failed list for a replay. An event may arrive
+     *     more than once: skip IDs already seen.
+     */
+    post: operations['createWebhookSubscription'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/webhook-subscriptions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Change the address or events, or switch it off */
+    patch: operations['updateWebhookSubscription'];
+    trace?: never;
+  };
+  '/webhook-deliveries': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Deliveries and their attempts, newest first (API-5) */
+    get: operations['listWebhookDeliveries'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/webhook-deliveries/{id}/replay': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send a delivery again, with the same body and event ID (API-5) */
+    post: operations['replayWebhookDelivery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform/shops': {
     parameters: {
       query?: never;
@@ -2563,6 +2716,163 @@ export interface components {
         advancePayments: components['schemas']['Money'];
         totalPaymentsReceived: components['schemas']['Money'];
         outstanding: components['schemas']['Money'];
+      };
+    };
+    /** @enum {string} */
+    ApiScope:
+      | 'customers:read'
+      | 'customers:write'
+      | 'orders:read'
+      | 'orders:write'
+      | 'measurements:read'
+      | 'workflow:write'
+      | 'payments:read'
+      | 'payments:write'
+      | 'forms:read'
+      | 'forms:write'
+      | 'reports:read'
+      | 'webhooks:manage';
+    ApiClient: {
+      id: components['schemas']['Uuid'];
+      name: string;
+      /** @enum {string} */
+      kind: 'oauth' | 'api_key';
+      /** @description The client ID ("cli_...") or the API key's ID ("key_..."). */
+      publicId: string;
+      scopes: components['schemas']['ApiScope'][];
+      allowedIps: string[];
+      /** Format: date-time */
+      expiresAt: string | null;
+      /** Format: date-time */
+      revokedAt: string | null;
+      /** Format: date-time */
+      lastUsedAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      version: number;
+    };
+    ApiClientCreate: {
+      name: string;
+      /** @enum {string} */
+      kind: 'oauth' | 'api_key';
+      scopes: components['schemas']['ApiScope'][];
+      allowedIps?: string[];
+      /** Format: date-time */
+      expiresAt?: string | null;
+    };
+    ApiClientUpdate: {
+      version: number;
+      name?: string;
+      scopes?: components['schemas']['ApiScope'][];
+      allowedIps?: string[];
+      /** Format: date-time */
+      expiresAt?: string | null;
+    };
+    /**
+     * @description Shown once. Store it in the outside system's own secret store.
+     * @example {
+     *       "client": {
+     *         "id": "0193b5a4-1f00-7000-8000-000000000001",
+     *         "name": "Shop website",
+     *         "kind": "oauth",
+     *         "publicId": "cli_3f9a2b7c1d4e5f60",
+     *         "scopes": [
+     *           "customers:write",
+     *           "orders:write",
+     *           "measurements:read"
+     *         ],
+     *         "allowedIps": [],
+     *         "expiresAt": null,
+     *         "revokedAt": null,
+     *         "lastUsedAt": null,
+     *         "createdAt": "2027-01-14T09:00:00.000Z",
+     *         "version": 1
+     *       },
+     *       "clientId": "cli_3f9a2b7c1d4e5f60",
+     *       "clientSecret": "kq2...shown-once...Xw",
+     *       "apiKey": null
+     *     }
+     */
+    ApiClientSecret: {
+      client: components['schemas']['ApiClient'];
+      clientId: string | null;
+      clientSecret: string | null;
+      /** @description The whole value for the X-Api-Key header. */
+      apiKey: string | null;
+    };
+    /** @enum {string} */
+    WebhookEvent:
+      | 'customer.created'
+      | 'customer.updated'
+      | 'order.submitted'
+      | 'order.revised'
+      | 'order.cancelled'
+      | 'order.deleted'
+      | 'order.closed'
+      | 'piece.assigned'
+      | 'piece.stitched'
+      | 'piece.alteration_requested'
+      | 'piece.ready'
+      | 'piece.delivered'
+      | 'piece.cancelled'
+      | 'payment.received'
+      | 'payment.refunded'
+      | 'payment.reversed';
+    WebhookSubscription: {
+      id: components['schemas']['Uuid'];
+      url: string;
+      events: components['schemas']['WebhookEvent'][];
+      enabled: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      version: number;
+    };
+    WebhookSubscriptionCreate: {
+      url: string;
+      events: components['schemas']['WebhookEvent'][];
+    };
+    WebhookDelivery: {
+      id: components['schemas']['Uuid'];
+      subscriptionId: components['schemas']['Uuid'];
+      eventId: components['schemas']['Uuid'];
+      event: components['schemas']['WebhookEvent'];
+      /** @enum {string} */
+      status: 'pending' | 'succeeded' | 'failed';
+      attempts: number;
+      /** Format: date-time */
+      nextTryAt: string | null;
+      lastStatusCode: number | null;
+      lastError: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      deliveredAt: string | null;
+    };
+    /**
+     * @description Body of every webhook POST. `data` holds record IDs and a few plain facts,
+     *     never names, phone numbers or amounts; fetch the record with your scopes.
+     * @example {
+     *       "id": "0193b5a4-2a00-7000-8000-00000000000a",
+     *       "type": "piece.ready",
+     *       "apiVersion": "v1",
+     *       "occurredAt": "2027-01-14T11:20:00.000Z",
+     *       "data": {
+     *         "orderId": "0193b5a4-2b00-7000-8000-00000000000b",
+     *         "pieceId": "0193b5a4-2c00-7000-8000-00000000000c",
+     *         "from": "finalized",
+     *         "to": "ready_for_delivery"
+     *       }
+     *     }
+     */
+    WebhookEnvelope: {
+      id: components['schemas']['Uuid'];
+      type: components['schemas']['WebhookEvent'];
+      /** @enum {string} */
+      apiVersion: 'v1';
+      /** Format: date-time */
+      occurredAt: string;
+      data: {
+        [key: string]: unknown;
       };
     };
   };
@@ -4725,6 +5035,324 @@ export interface operations {
         };
       };
       400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listApiClients: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description API clients. Secrets are never listed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['ApiClient'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createApiClient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Shop website",
+         *       "kind": "oauth",
+         *       "scopes": [
+         *         "customers:write",
+         *         "orders:write",
+         *         "measurements:read"
+         *       ]
+         *     }
+         */
+        'application/json': components['schemas']['ApiClientCreate'];
+      };
+    };
+    responses: {
+      /** @description The client and its secret, shown once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiClientSecret'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  updateApiClient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApiClientUpdate'];
+      };
+    };
+    responses: {
+      /** @description The client */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiClient'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  rotateApiClient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The client and its new secret, shown once */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiClientSecret'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  revokeApiClient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          reason: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The revoked client */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiClient'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listWebhookSubscriptions: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Subscriptions. Secrets are never listed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['WebhookSubscription'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createWebhookSubscription: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "url": "https://example.com/tailor/webhook",
+         *       "events": [
+         *         "order.submitted",
+         *         "piece.ready",
+         *         "payment.received"
+         *       ]
+         *     }
+         */
+        'application/json': components['schemas']['WebhookSubscriptionCreate'];
+      };
+    };
+    responses: {
+      /** @description The subscription and its signing secret, shown once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            subscription: components['schemas']['WebhookSubscription'];
+            secret: string;
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  updateWebhookSubscription: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          version: number;
+          url?: string;
+          events?: components['schemas']['WebhookEvent'][];
+          enabled?: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description The subscription */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WebhookSubscription'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listWebhookDeliveries: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+        subscriptionId?: components['schemas']['Uuid'];
+        status?: 'pending' | 'succeeded' | 'failed';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deliveries */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['WebhookDelivery'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  replayWebhookDelivery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The delivery, waiting to be sent */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WebhookDelivery'];
+        };
+      };
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];

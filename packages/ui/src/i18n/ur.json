@@ -42,7 +42,8 @@
     "stages": "کام کے مراحل",
     "reports": "رپورٹس",
     "messages": "پیغامات",
-    "messageSettings": "پیغام کی ترتیبات"
+    "messageSettings": "پیغام کی ترتیبات",
+    "integrations": "انٹیگریشنز"
   },
   "home": {
     "welcome": "خوش آمدید، {{name}}",
@@ -819,5 +820,62 @@
     "allStatuses": "تمام",
     "channel": "چینل",
     "language": "زبان"
+  },
+  "integrations": {
+    "intro": "دوسرے سافٹ ویئر، جیسے آپ کی ویب سائٹ یا حساب کا پروگرام، کو اس دکان کے ساتھ کام کرنے دیں۔ ہر ایک کو اپنی الگ کلید ملتی ہے جس میں صرف ضروری رسائی ہوتی ہے۔ ڈویلپرز کے لیے API گائیڈ /api/docs پر ہے۔",
+    "shownOnce": "اسے ابھی کاپی کر کے محفوظ رکھیں۔ یہ دوبارہ نہیں دکھایا جائے گا۔",
+    "stored": "میں نے محفوظ کر لیا ہے",
+    "apiKey": "API کلید (X-Api-Key ہیڈر)",
+    "clientId": "کلائنٹ ID",
+    "clientSecret": "کلائنٹ کا خفیہ کوڈ",
+    "signingSecret": "دستخطی خفیہ کوڈ",
+    "clients": "API رسائی",
+    "newClient": "نئی API رسائی",
+    "name": "نام",
+    "id": "ID",
+    "kind": "قسم",
+    "kinds": {
+      "api_key": "API کلید",
+      "oauth": "کلائنٹ ID اور خفیہ کوڈ"
+    },
+    "scopes": "رسائی",
+    "scopesHint": "measurements:read کے بغیر ناپ نہیں دکھائے جاتے۔ payments:read کے بغیر کوئی رقم نہیں دکھائی جاتی۔",
+    "allowedIps": "صرف ان پتوں سے",
+    "allowedIpsHint": "اختیاری۔ کاما سے الگ کریں۔",
+    "expires": "اس تاریخ کے بعد بند",
+    "create": "بنائیں",
+    "lastUsed": "آخری استعمال",
+    "states": {
+      "active": "فعال",
+      "revoked": "منسوخ",
+      "expired": "میعاد ختم"
+    },
+    "rotate": "نیا خفیہ کوڈ",
+    "revoke": "منسوخ کریں",
+    "revokeNote": "اس رسائی کو استعمال کرنے والا سافٹ ویئر فوراً بند ہو جائے گا۔ اسے واپس نہیں کیا جا سکتا۔",
+    "reason": "وجہ",
+    "noClients": "ابھی کوئی API رسائی نہیں۔",
+    "webhooks": "ویب ہُکس",
+    "newWebhook": "نیا ویب ہُک",
+    "url": "پتہ",
+    "urlHint": "https:// سے شروع ہونا چاہیے",
+    "events": "واقعات",
+    "on": "چالو",
+    "off": "بند",
+    "turnOn": "چالو کریں",
+    "turnOff": "بند کریں",
+    "noWebhooks": "ابھی کوئی ویب ہُک نہیں۔",
+    "deliveries": "حالیہ ویب ہُک ترسیلات",
+    "when": "کب",
+    "event": "واقعہ",
+    "status": "حالت",
+    "attempts": "کوششیں",
+    "statuses": {
+      "pending": "انتظار میں",
+      "succeeded": "پہنچ گیا",
+      "failed": "ناکام"
+    },
+    "replay": "دوبارہ بھیجیں",
+    "noDeliveries": "ابھی کوئی ترسیل نہیں۔"
   }
 }

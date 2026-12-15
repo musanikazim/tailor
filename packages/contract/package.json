@@ -15,7 +15,8 @@
     "generate": "openapi-typescript openapi.yaml --default-non-nullable false -o src/schema.d.ts && prettier --write src/schema.d.ts --log-level warn",
     "build": "pnpm run generate",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "postman": "node scripts/postman.mjs"
   },
   "devDependencies": {
     "@tailor/rules": "workspace:*",

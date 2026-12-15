@@ -42,7 +42,8 @@
     "stages": "Work stages",
     "reports": "Reports",
     "messages": "Messages",
-    "messageSettings": "Message settings"
+    "messageSettings": "Message settings",
+    "integrations": "Integrations"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -819,5 +820,62 @@
     "allStatuses": "All",
     "channel": "Channel",
     "language": "Language"
+  },
+  "integrations": {
+    "intro": "Let other software, such as your website or accounts program, work with this shop. Each one gets its own key with only the access it needs. Developers: see the API guide at /api/docs.",
+    "shownOnce": "Copy this now and keep it safe. It will not be shown again.",
+    "stored": "I have stored it",
+    "apiKey": "API key (X-Api-Key header)",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "signingSecret": "Signing secret",
+    "clients": "API access",
+    "newClient": "New API access",
+    "name": "Name",
+    "id": "ID",
+    "kind": "Type",
+    "kinds": {
+      "api_key": "API key",
+      "oauth": "Client ID and secret"
+    },
+    "scopes": "Access",
+    "scopesHint": "Without measurements:read, measurement values are left out. Without payments:read, no amounts are shown.",
+    "allowedIps": "Only from these addresses",
+    "allowedIpsHint": "Optional. Separate with commas.",
+    "expires": "Stops working after",
+    "create": "Create",
+    "lastUsed": "Last used",
+    "states": {
+      "active": "Active",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "rotate": "New secret",
+    "revoke": "Revoke",
+    "revokeNote": "The software using this access stops working at once. This cannot be undone.",
+    "reason": "Reason",
+    "noClients": "No API access yet.",
+    "webhooks": "Webhooks",
+    "newWebhook": "New webhook",
+    "url": "Address",
+    "urlHint": "Must start with https://",
+    "events": "Events",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "noWebhooks": "No webhooks yet.",
+    "deliveries": "Recent webhook deliveries",
+    "when": "When",
+    "event": "Event",
+    "status": "Status",
+    "attempts": "Tries",
+    "statuses": {
+      "pending": "Waiting",
+      "succeeded": "Delivered",
+      "failed": "Failed"
+    },
+    "replay": "Send again",
+    "noDeliveries": "No deliveries yet."
   }
 }
