@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import type { Customer, OrderDraft, OrderView, PaymentMethod } from '@tailor/contract';
+import type { CopySource, Customer, OrderDraft, OrderView, PaymentMethod } from '@tailor/contract';
 import {
   checkFormValues,
   computeTotals,
@@ -51,6 +51,10 @@ interface Line {
   charge: string;
   values: Record<string, unknown>;
   instructions: string;
+  /** Where copied values came from (ORD-8); null for a new garment. */
+  copy: CopySource | null;
+  /** The copied values are highlighted until someone presses "Values checked". */
+  copyPending: boolean;
 }
 
 /**
@@ -125,6 +129,8 @@ export function OrderEditorPage() {
             charge: line.chargePerPiece,
             values: line.values as Record<string, unknown>,
             instructions: line.instructions ?? '',
+            copy: line.copy,
+            copyPending: line.copy !== null,
           };
         }),
       );
@@ -169,6 +175,8 @@ export function OrderEditorPage() {
         charge: '',
         values: {},
         instructions: '',
+        copy: null,
+        copyPending: false,
       },
     ]);
   }
@@ -208,6 +216,8 @@ export function OrderEditorPage() {
         chargePerPiece: l.charge || '0',
         values: l.values as LineValues,
         instructions: l.instructions || null,
+        // Tells the server the copied values are not checked yet.
+        ...(l.copyPending && l.copy ? { copiedFromLineId: l.copy.fromLineId } : {}),
       })),
     };
   }
@@ -240,6 +250,7 @@ export function OrderEditorPage() {
   async function run(submit: boolean) {
     setError(null);
     if (submit) {
+      if (lines.some((l) => l.copyPending)) return setError(new Error('copy'));
       // Check every garment first, as the server will (FRM-6, FRM-7).
       const results = Object.fromEntries(
         lines.map((l) => [l.key, checkFormValues(l.definition, l.values)]),
@@ -321,7 +332,17 @@ export function OrderEditorPage() {
                   error={fieldErrorFor(fieldErrors, `lines/${i}/chargePerPiece`)}
                 />
               </div>
-              <div onKeyDown={enterMovesOn}>
+              {line.copyPending && line.copy && (
+                <CopyNotice
+                  copy={line.copy}
+                  onUse={(values) => updateLine(line.key, { values })}
+                  onChecked={() => updateLine(line.key, { copyPending: false })}
+                />
+              )}
+              <div
+                onKeyDown={enterMovesOn}
+                className={line.copyPending ? 'copied-values' : undefined}
+              >
                 <FormFields
                   definition={line.definition}
                   language={language}
@@ -453,7 +474,11 @@ export function OrderEditorPage() {
 
           {error ? (
             <Alert kind="error">
-              {error instanceof ApiError ? errorText(error) : t('forms.fixErrors')}
+              {error instanceof ApiError
+                ? errorText(error)
+                : error instanceof Error && error.message === 'copy'
+                  ? t('orders.copy.checkFirst')
+                  : t('forms.fixErrors')}
               {fieldErrors.length > 0 && (
                 <ul>
                   {fieldErrors.map((e) => (
@@ -501,6 +526,41 @@ export function OrderEditorPage() {
 }
 
 /** Enter moves to the next input, so measurements can be typed without the mouse. */
+/**
+ * Shown on a copied garment until its values are checked (ORD-8). When the
+ * old pieces were altered, the altered values are filled in first and the
+ * original ones can be chosen instead (ORD-10).
+ */
+function CopyNotice({
+  copy,
+  onUse,
+  onChecked,
+}: {
+  copy: CopySource;
+  onUse: (values: Record<string, unknown>) => void;
+  onChecked: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Alert kind="info">
+      {t('orders.copy.notice', { receipt: copy.fromReceiptNo ?? '' })}
+      <div className="tl-row">
+        {copy.alteredValues && (
+          <>
+            <Button variant="secondary" onClick={() => onUse(copy.alteredValues!)}>
+              {t('orders.copy.useAltered')}
+            </Button>
+            <Button variant="secondary" onClick={() => onUse(copy.originalValues)}>
+              {t('orders.copy.useOriginal')}
+            </Button>
+          </>
+        )}
+        <Button onClick={onChecked}>{t('orders.copy.checked')}</Button>
+      </div>
+    </Alert>
+  );
+}
+
 function enterMovesOn(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
   event.preventDefault();

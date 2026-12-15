@@ -394,6 +394,40 @@ export class WorkService {
   }
 
   /**
+   * ORD-3: the piece's fabric photo and a short note. The photo must be a
+   * fabric upload of this shop. Allowed until the piece is handed over.
+   */
+  async setFabric(
+    id: string,
+    input: { version: number; fileId: string | null; note: string | null },
+    actor: Actor,
+  ): Promise<WorkItem> {
+    const { piece } = await this.lockPiece(actor.principal, id, input.version);
+    if (piece.deliveredAt || piece.cancelledAt) throw new AppError('STATUS_NOT_ALLOWED');
+    if (input.fileId) {
+      const file = await this.db.tx.file.findFirst({
+        where: { id: input.fileId, purpose: 'fabric' },
+      });
+      if (!file) throw AppError.validation([{ field: 'fileId', message: 'NOT_FOUND' }]);
+    }
+    const note = input.note?.trim() || null;
+    await this.db.tx.piece.update({
+      where: { id },
+      data: { fabricFileId: input.fileId, fabricNote: note, version: { increment: 1 } },
+    });
+    await this.audit.record({
+      userId: actor.principal.userId,
+      action: 'piece.fabric_set',
+      record: 'piece',
+      recordId: id,
+      oldValue: { fileId: piece.fabricFileId, note: piece.fabricNote },
+      newValue: { fileId: input.fileId, note },
+      requestId: actor.requestId,
+    });
+    return this.changed(actor.principal, id);
+  }
+
+  /**
    * WRK-5 to WRK-7: record an alteration and send the piece back to the
    * tailor. Only the changed values are stored; the line keeps the original.
    */

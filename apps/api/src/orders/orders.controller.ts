@@ -17,6 +17,7 @@ import type {
   DeliveryCreate,
   NumberSeriesSave,
   OrderCancel,
+  OrderCopy,
   OrderDraft,
   OrderRevise,
   OrderUpdate,
@@ -32,6 +33,9 @@ import type { Language } from '@tailor/rules';
 import { CurrentUser, Idempotent, RequestId, RequirePermissions } from '../common/decorators.js';
 import { AppError } from '../common/errors.js';
 import type { ShopPrincipal } from '../common/principal.js';
+import type { PageQuery } from '../common/pagination.js';
+import { CopyService } from './copy.service.js';
+import { HistoryService } from './history.service.js';
 import { NumberingService } from './numbering.service.js';
 import { OrdersService, type OrderQuery } from './orders.service.js';
 import { PaymentsService } from './payments.service.js';
@@ -45,6 +49,7 @@ export class OrdersController {
     private readonly payments: PaymentsService,
     private readonly receipts: ReceiptsService,
     private readonly work: WorkService,
+    private readonly copies: CopyService,
   ) {}
 
   @Get()
@@ -142,6 +147,18 @@ export class OrdersController {
     @RequestId() requestId: string,
   ) {
     return this.orders.submit(id, body.version, { principal, requestId });
+  }
+
+  @Post(':id/copy')
+  @RequirePermissions('orders.create')
+  @Idempotent()
+  copy(
+    @Param('id') id: string,
+    @Body() body: OrderCopy,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.copies.copy(id, body, { principal, requestId });
   }
 
   @Post(':id/delete')
@@ -310,6 +327,17 @@ export class WorkController {
     return this.work.assign(id, body, { principal, requestId });
   }
 
+  @Put(':id/fabric')
+  @RequirePermissions('orders.create', 'orders.edit.details')
+  setFabric(
+    @Param('id') id: string,
+    @Body() body: { version: number; fileId: string | null; note: string | null },
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.setFabric(id, body, { principal, requestId });
+  }
+
   @Post(':id/alterations')
   @RequirePermissions('work.alter')
   @HttpCode(200)
@@ -379,4 +407,16 @@ function pdfFile(bytes: Buffer): StreamableFile {
     type: 'application/pdf',
     disposition: 'inline; filename="receipt.pdf"',
   });
+}
+
+/** A customer's orders, measurements and alterations across branches (CUS-6, CUS-7). */
+@Controller('customers')
+export class CustomerHistoryController {
+  constructor(private readonly history: HistoryService) {}
+
+  @Get(':id/history')
+  @RequirePermissions('customers.view')
+  get(@Param('id') id: string, @Query() query: PageQuery, @CurrentUser() principal: ShopPrincipal) {
+    return this.history.history(principal, id, query);
+  }
 }

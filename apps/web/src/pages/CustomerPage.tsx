@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { Customer } from '@tailor/contract';
-import { Alert, Button, Card, Ltr, SelectField, TextField } from '@tailor/ui';
-import { api, errorText, unwrap } from '../api/client';
-import { can, useMe } from '../app/me';
+import type { Customer, HistoryOrder, Language } from '@tailor/contract';
+import { Alert, Badge, Button, Card, Ltr, SelectField, TextField } from '@tailor/ui';
+import { api, errorText, newIdempotencyKey, unwrap } from '../api/client';
+import { can, currentBranchId, useMe } from '../app/me';
 import { CustomerForm } from './CustomerForm';
+import { ValuesList } from './ValuesList';
 
 /** One customer: details, edit and merge (S4, CUS-6, CUS-8). */
 export function CustomerPage() {
@@ -95,9 +96,7 @@ export function CustomerPage() {
           </tbody>
         </table>
       </Card>
-      <Card title={t('customers.history')}>
-        <p className="tl-muted">{t('customers.historyLater')}</p>
-      </Card>
+      <History customerId={c.id} canCopy={!c.mergedIntoId && can(me.data, 'orders.create')} />
       {!c.mergedIntoId && can(me.data, 'customers.merge') && (
         <MergeCard
           target={c}
@@ -173,5 +172,144 @@ function MergeCard({ target, onMerged }: { target: Customer; onMerged: () => voi
         {t('customers.mergeButton')}
       </Button>
     </Card>
+  );
+}
+
+/**
+ * Every order of the customer in every branch, newest first, with the labels
+ * of the form version used at the time and the alterations (CUS-6). Orders of
+ * other branches show measurements and dates only (CUS-7). Each garment can
+ * be copied into a new order, as the same garment or another (ORD-8, ORD-9).
+ */
+function History({ customerId, canCopy }: { customerId: string; canCopy: boolean }) {
+  const { t, i18n } = useTranslation();
+  const language: Language = i18n.language === 'ur' ? 'ur' : 'en';
+  const history = useQuery({
+    queryKey: ['customers', customerId, 'history'],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/customers/{id}/history', {
+          params: { path: { id: customerId }, query: { limit: 50 } },
+        }),
+      ),
+  });
+  const orders = history.data?.items ?? [];
+
+  return (
+    <Card title={t('customers.history')}>
+      {history.error && <Alert kind="error">{errorText(history.error)}</Alert>}
+      {history.data && orders.length === 0 && (
+        <p className="tl-muted">{t('customers.noHistory')}</p>
+      )}
+      {orders.map((order) => (
+        <section key={order.id} className="history-order">
+          <h3>
+            {order.canOpen ? (
+              <Link to={`/orders/${order.id}`}>
+                <Ltr>{order.receiptNo}</Ltr>
+              </Link>
+            ) : (
+              <Ltr>{order.receiptNo}</Ltr>
+            )}{' '}
+            · {order.branch.name} · <Ltr>{order.bookedAt?.slice(0, 10)}</Ltr>{' '}
+            <Badge tone="beige">{t(`orders.statuses.${order.status}`)}</Badge>
+          </h3>
+          {order.lines.map((line) => (
+            <HistoryLine
+              key={line.id}
+              order={order}
+              line={line}
+              language={language}
+              canCopy={canCopy}
+            />
+          ))}
+        </section>
+      ))}
+    </Card>
+  );
+}
+
+function HistoryLine({
+  order,
+  line,
+  language,
+  canCopy,
+}: {
+  order: HistoryOrder;
+  line: HistoryOrder['lines'][number];
+  language: Language;
+  canCopy: boolean;
+}) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  const [target, setTarget] = useState(line.form.formId);
+  const [key] = useState(newIdempotencyKey);
+  const forms = useQuery({
+    queryKey: ['forms', 'usable'],
+    queryFn: async () =>
+      unwrap(await api.GET('/forms', { params: { query: { usable: true, limit: 200 } } })),
+    enabled: canCopy,
+  });
+  const copy = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/orders/{id}/copy', {
+          params: { path: { id: order.id }, header: { 'Idempotency-Key': `${key}-${target}` } },
+          body: {
+            branchId: currentBranchId(me.data!)!,
+            lines: [
+              {
+                lineId: line.id,
+                ...(target !== line.form.formId ? { formId: target } : {}),
+              },
+            ],
+          },
+        }),
+      ),
+    onSuccess: (draft) => void navigate(`/orders/${draft.id}/edit`),
+  });
+  const name = language === 'ur' && line.form.nameUr ? line.form.nameUr : line.form.nameEn;
+  const changed = [...new Set(line.alterations.flatMap((a) => Object.keys(a.changes)))];
+
+  return (
+    <div className="history-line">
+      <h4>
+        {name} × {line.quantity}
+      </h4>
+      <ValuesList
+        versionId={line.form.versionId}
+        values={line.alteredValues ?? line.values}
+        language={language}
+        changed={changed}
+      />
+      {line.alterations.length > 0 && (
+        <ul className="tl-muted">
+          {line.alterations.map((a) => (
+            <li key={a.id}>
+              <Ltr>{a.createdAt.slice(0, 10)}</Ltr> ·{' '}
+              {t('orders.pieceOf', { n: a.pieceNo, count: line.quantity })}: {a.requestText}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canCopy && (
+        <div className="tl-row">
+          <SelectField
+            label={t('orders.copy.as')}
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            options={(forms.data?.items ?? []).map((f) => ({
+              value: f.id,
+              label: language === 'ur' && f.nameUr ? f.nameUr : f.nameEn,
+            }))}
+          />
+          <Button variant="secondary" onClick={() => copy.mutate()} disabled={copy.isPending}>
+            {t('orders.copy.button')}
+          </Button>
+        </div>
+      )}
+      {copy.error && <Alert kind="error">{errorText(copy.error)}</Alert>}
+    </div>
   );
 }

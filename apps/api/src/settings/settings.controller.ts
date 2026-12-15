@@ -79,11 +79,11 @@ export class SettingsController {
   // ------------------------------------------------------------ Files
 
   @Post('files')
-  @RequirePermissions('settings.manage')
+  @RequirePermissions('settings.manage', 'orders.create', 'orders.edit.details')
   @Idempotent()
   upload(
     @Req() req: Request,
-    @Body() body: { purpose: 'logo' },
+    @Body() body: { purpose: 'logo' | 'fabric' },
     @CurrentUser() principal: ShopPrincipal,
     @RequestId() requestId: string,
   ) {

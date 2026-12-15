@@ -43,7 +43,8 @@
     "reports": "Reports",
     "messages": "Messages",
     "messageSettings": "Message settings",
-    "integrations": "Integrations"
+    "integrations": "Integrations",
+    "scan": "Scan receipt"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -313,7 +314,6 @@
     "cnicExists": "{{name}} already has this CNIC.",
     "cnicMaskedHint": "Hidden. Type a new CNIC only to replace it.",
     "history": "Orders and measurements",
-    "historyLater": "Orders, measurements and alterations appear here once orders are added.",
     "merge": "Merge a duplicate",
     "mergeHelp": "Choose another record of {{name}}. It will point to this one and leave the search results.",
     "duplicate": "Duplicate record",
@@ -327,7 +327,8 @@
       "INVALID_CNIC": "This is not a valid CNIC.",
       "UNKNOWN_CUSTOMER": "Choose a customer of this shop.",
       "UNKNOWN_FIELD": "This field does not exist."
-    }
+    },
+    "noHistory": "No orders yet."
   },
   "fields": {
     "new": "New field",
@@ -540,7 +541,8 @@
       "NOT_QUARTER_STEP": "Use quarters, such as 40¼",
       "TOO_MANY_DECIMALS": "Too many decimals",
       "UNKNOWN_OPTION": "Not one of the choices",
-      "OUT_OF_RANGE": "Out of range"
+      "OUT_OF_RANGE": "Out of range",
+      "NOT_CONFIRMED": "Copied values not checked yet"
     },
     "editOrder": "Edit order",
     "revisions": "Revisions",
@@ -552,6 +554,22 @@
       "details": "details",
       "measurements": "measurements",
       "charges": "charges"
+    },
+    "copy": {
+      "button": "Copy to new order",
+      "as": "Copy as",
+      "notice": "Copied from receipt {{receipt}}. The highlighted values need a check before submit.",
+      "useAltered": "Use altered measurements",
+      "useOriginal": "Use original measurements",
+      "checked": "Values checked",
+      "checkFirst": "Check the copied values of every garment and press \"Values checked\" first."
+    },
+    "fabric": {
+      "photo": "Fabric photo",
+      "note": "Fabric note",
+      "add": "Add fabric photo",
+      "replace": "Change photo",
+      "remove": "Remove photo"
     }
   },
   "payments": {
@@ -877,5 +895,14 @@
     },
     "replay": "Send again",
     "noDeliveries": "No deliveries yet."
+  },
+  "scan": {
+    "camera": "Scan the QR code",
+    "start": "Open camera",
+    "stop": "Stop camera",
+    "noCamera": "The camera could not be opened. Allow camera access, or type the receipt number.",
+    "notSupported": "This browser cannot read QR codes. Point the phone's camera at the receipt instead, or type the number below.",
+    "type": "Or type the receipt number",
+    "find": "Find"
   }
 }

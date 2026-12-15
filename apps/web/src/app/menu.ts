@@ -22,6 +22,7 @@ export const SHOP_MENU: MenuItem[] = [
   { path: '/', label: 'home', permissions: [] },
   { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'] },
   { path: '/orders', label: 'orders', permissions: ['orders.view'] },
+  { path: '/scan', label: 'scan', permissions: ['orders.view'] },
   { path: '/work', label: 'myWork', permissions: ['work.view_assigned', 'work.view_all'] },
   {
     path: '/delivery',

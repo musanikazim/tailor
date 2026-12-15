@@ -47,7 +47,7 @@ import { stageRow } from './work-view.js';
 
 type RevisionPart = 'details' | 'measurements' | 'charges';
 
-interface Actor {
+export interface Actor {
   principal: ShopPrincipal;
   requestId?: string;
 }
@@ -63,6 +63,8 @@ interface PreparedLine {
   instructions: string | null;
   trialDate: Date | null;
   deliveryDate: Date | null;
+  /** A copied line still waiting to be checked (ORD-8). */
+  copySource: Prisma.InputJsonValue | null;
 }
 
 export type OrderQuery = PageQuery & {
@@ -139,13 +141,22 @@ export class OrdersService {
 
   // ------------------------------------------------------------- drafts
 
-  async createDraft(input: OrderDraft, actor: Actor): Promise<OrderView> {
+  /**
+   * Saves a new draft. `copiedLines` is used only by copying (CopyService):
+   * the copy details of each line, by the old line's ID.
+   */
+  async createDraft(
+    input: OrderDraft,
+    actor: Actor,
+    copiedLines: Map<string, Prisma.InputJsonValue> = new Map(),
+    copiedFromId: string | null = null,
+  ): Promise<OrderView> {
     const errors: FieldError[] = [];
     if (!this.canUseBranch(actor.principal, input.branchId)) {
       errors.push({ field: 'branchId', message: 'NOT_ALLOWED' });
     }
     await this.checkCustomer(input.customerId, errors);
-    const lines = await this.prepareLines(input.lines ?? [], errors, false);
+    const lines = await this.prepareLines(input.lines ?? [], errors, false, copiedLines);
     const fields = checkOrderFields(input, errors);
     checkAmounts(lines, fields.discount ?? 0n, fields.advance?.amount ?? null, errors);
     if (errors.length) throw AppError.validation(errors);
@@ -163,6 +174,7 @@ export class OrdersService {
         advanceMethod: fields.advance?.method ?? null,
         advanceReference: fields.advance?.reference ?? null,
         notes: input.notes?.trim() || null,
+        copiedFromId,
         createdById: actor.principal.userId,
         lines: { create: lines.map((line) => this.lineData(line)) },
       },
@@ -171,9 +183,10 @@ export class OrdersService {
     await this.saveTotal(order);
     await this.audit.record({
       userId: actor.principal.userId,
-      action: 'order.draft_created',
+      action: copiedFromId ? 'order.copied' : 'order.draft_created',
       record: 'order',
       recordId: order.id,
+      newValue: copiedFromId ? { copiedFromId } : undefined,
       requestId: actor.requestId,
     });
     return this.fullView(actor.principal, order.id);
@@ -187,7 +200,16 @@ export class OrdersService {
 
     const errors: FieldError[] = [];
     if (input.customerId) await this.checkCustomer(input.customerId, errors);
-    const lines = input.lines ? await this.prepareLines(input.lines, errors, false) : null;
+    // Copied lines keep their copy details while the user still sends copiedFromLineId.
+    const copied = new Map(
+      existing.lines
+        .filter((l) => l.copySource !== null)
+        .map((l) => [
+          (l.copySource as { fromLineId: string }).fromLineId,
+          l.copySource as Prisma.InputJsonValue,
+        ]),
+    );
+    const lines = input.lines ? await this.prepareLines(input.lines, errors, false, copied) : null;
     const fields = checkOrderFields(input, errors);
     // Check the draft as it will be after this change.
     const discount = fields.discount ?? paisa(existing.discount);
@@ -244,6 +266,9 @@ export class OrdersService {
     if (draft.lines.length === 0) errors.push({ field: 'lines', message: 'REQUIRED' });
     if (!draft.deliveryDate) errors.push({ field: 'deliveryDate', message: 'REQUIRED' });
     draft.lines.forEach((line, i) => {
+      // Copied values must be checked by a person first (ORD-8).
+      if (line.copySource !== null)
+        errors.push({ field: `lines/${i}/copiedFromLineId`, message: 'NOT_CONFIRMED' });
       const definition = line.formVersion.definition as unknown as FormVersionDefinition;
       const check = checkFormValues(definition, {
         ...(line.measurements as object),
@@ -715,6 +740,7 @@ export class OrdersService {
     input: OrderLineInput[],
     errors: FieldError[],
     requireAll: boolean,
+    copied: Map<string, Prisma.InputJsonValue> = new Map(),
   ): Promise<PreparedLine[]> {
     const versions = await this.db.tx.formVersion.findMany({
       where: { id: { in: [...new Set(input.map((l) => l.formVersionId))] } },
@@ -746,6 +772,12 @@ export class OrdersService {
         errors.push({ field: `${at}/deliveryDate`, message: 'BEFORE_TRIAL' });
       }
 
+      // A line may only say it is a copy if it was made by copying.
+      const copySource = line.copiedFromLineId ? copied.get(line.copiedFromLineId) : undefined;
+      if (line.copiedFromLineId && !copySource) {
+        errors.push({ field: `${at}/copiedFromLineId`, message: 'NOT_FOUND' });
+      }
+
       const { measurements, choices } = splitValues(definition, check.values);
       prepared.push({
         position: i + 1,
@@ -757,6 +789,7 @@ export class OrdersService {
         instructions: line.instructions?.trim() || null,
         trialDate,
         deliveryDate,
+        copySource: copySource ?? null,
       });
     });
     return prepared;
@@ -774,6 +807,7 @@ export class OrdersService {
       instructions: line.instructions,
       trialDate: line.trialDate,
       deliveryDate: line.deliveryDate,
+      copySource: line.copySource ?? Prisma.DbNull,
     };
   }
 }

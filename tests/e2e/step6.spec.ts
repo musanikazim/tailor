@@ -54,7 +54,10 @@ test('an outside test app creates an order', async ({ page, request }) => {
   try {
     await signIn(page, 'DEMO1', 'itadmin', samplePassword('DEMO1', 'itadmin'));
     await waitForShell(page);
-    await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Integrations' }).click();
+    await page
+      .getByRole('navigation', { name: 'Menu' })
+      .getByRole('link', { name: 'Integrations' })
+      .click();
 
     // 1. An API key with just the access a website needs.
     await page.getByRole('button', { name: 'New API access' }).click();
@@ -118,7 +121,11 @@ test('an outside test app creates an order', async ({ page, request }) => {
 
     // The order is in the shop like any other, waiting for work.
     const saved = await call('GET', `/orders/${order.id}`);
-    expect(saved).toMatchObject({ receiptNo: order.receiptNo, status: 'in_progress', view: 'work' });
+    expect(saved).toMatchObject({
+      receiptNo: order.receiptNo,
+      status: 'in_progress',
+      view: 'work',
+    });
 
     // 4. The receiver gets order.submitted, signed with the secret.
     if (secret) {

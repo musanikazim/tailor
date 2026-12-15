@@ -238,6 +238,8 @@ export function pieceView(piece: PieceRow, parent: PieceParent, ctx: WorkContext
     everDelivered: state.everDelivered,
     cancelReason: piece.cancelReason,
     fabricReturned: piece.fabricReturned,
+    fabricFileId: piece.fabricFileId,
+    fabricNote: piece.fabricNote,
     alterations: piece.alterations.map((a) => alterationView(a, ctx)),
     allowed: allowedActions(piece, parent, ctx),
     version: piece.version,

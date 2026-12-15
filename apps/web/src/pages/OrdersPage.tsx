@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Alert, Badge, Card, Ltr, TextField } from '@tailor/ui';
 import { formatDate } from '@tailor/receipts';
 import { api, errorText, unwrap } from '../api/client';
@@ -13,7 +13,9 @@ import { api, errorText, unwrap } from '../api/client';
  */
 export function OrdersPage() {
   const { t, i18n } = useTranslation();
-  const [q, setQ] = useState('');
+  // The scan page sends a typed receipt number here as ?q=.
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
   const orders = useQuery({
     queryKey: ['orders', 'list', q.trim()],
     queryFn: async () =>

@@ -1,4 +1,5 @@
 import type {
+  CopySource,
   OrderLine,
   OrderSummary,
   OrderTotals,
@@ -115,6 +116,7 @@ function workLine(line: LineRow, order: OrderRow, ctx: WorkContext): OrderWorkLi
     instructions: line.instructions,
     trialDate: dateText(line.trialDate),
     deliveryDate: dateText(line.deliveryDate),
+    copy: (line.copySource as CopySource | null) ?? null,
     pieces: line.pieces.map((piece) => pieceView(piece, { line, order }, ctx)),
   };
 }
