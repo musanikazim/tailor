@@ -131,6 +131,96 @@ Other
 - C5: partial delivery against the balance rule, and I3: receipt numbering
   (step 3).
 
+## Step 2: customers and form builder (15 Dec 2026)
+
+### Built
+
+- Customers: register, edit, search, merge. Several people may share one phone
+  number. The CNIC is optional, unique in the shop, encrypted (AES-256-GCM)
+  with a keyed hash beside it for search, and masked unless the user holds
+  `customers.view_cnic`. A parent or guardian can be linked. Shops can add their
+  own customer text fields in Shop settings.
+- Field library with eight field types, English and optional Urdu labels,
+  body or finished-garment basis, usual limits, choices, links between
+  compatible fields, and hiding.
+- Forms: create, copy, rename, switch off, edit a draft layout (groups, order,
+  required) and publish it as a new, unchangeable version.
+- Form builder screen with a live preview in English or Urdu that checks the
+  values with the same rules the order screen will use.
+- Seven starter forms (draft, see below) copied into every new shop and the
+  sample shops, published as version 1.
+
+### Requirements covered
+
+CUS-1 to CUS-5 and CUS-8; FRM-1 to FRM-11 for building, publishing and filling
+in forms. Partly: CUS-5 receipt number and QR search, CUS-6 history and CUS-7
+branch-limited history need orders (steps 3 and 4). FRM-9 links are stored and
+edited; copying values between garments arrives with copying orders (ORD-8,
+ORD-9). FRM-3 image fields are defined; the photo is taken on the order screen.
+
+### Tests (all passing at the end of step 2)
+
+| Suite                                       | Tests |
+| ------------------------------------------- | ----- |
+| `packages/rules` (written first)            | 79    |
+| `packages/contract`                         | 4     |
+| `apps/api` (API + database, real app)       | 81    |
+| `apps/web`                                  | 3     |
+| `packages/ui` translation and colour checks | pass  |
+| `prototypes/offline-sync`                   | 8     |
+| `tests` browser (Playwright)                | 4     |
+
+Done when "a new form is published and filled in": `tests/e2e/step2.spec.ts`
+builds a field and a form on screen, publishes it, fills it in through the
+preview (required field, quarter inches, 40¼ saved as 40.25) and shows it in
+Urdu. `apps/api/test/forms.test.ts` checks the same through the API.
+
+### Choices made
+
+- Measurement units are named `inch` and `cm`, matching the shop setting.
+  Inches are kept in quarter steps, centimetres to one decimal place, and both
+  are worked out in whole quarters or tenths, so 40¼ and 40.25 always save as
+  `"40.25"`. Limits only warn (FRM-7).
+- Phone numbers are saved as `+<country code><number>`. Numbers typed without
+  a code get Pakistan's (+92). Search matches the start of the number, so a
+  phone matches with or without the code. No phone library was added.
+- A 13-digit CNIC is saved as 12345-1234567-1; other national IDs as capital
+  letters and digits. Masking shows the last four characters.
+- Name search matches every typed word anywhere in the name, ignoring case,
+  using a trigram index (`pg_trgm`).
+- Merging: the duplicate keeps a pointer to the remaining record and leaves
+  search. The remaining record takes the duplicate's CNIC if it has none.
+  Guardians pointing at the duplicate move. Orders will move once they exist.
+- Customers and fields are never deleted; the database gives the application
+  no DELETE right on them. Published form versions can only be added and read.
+- Each starter garment has its own fields (`shirt_chest`, `pants_waist`, ...),
+  because the same word can mean a different measurement on another garment.
+  Fields that mean the same thing (shoulder, sleeve, chest, waist, hip, neck,
+  cuff, daman, and shalwar/pajama length and bottom) are linked. Lengths are
+  not linked.
+- Copying values to another garment uses field links only, as the TSD says,
+  even when two forms share a field.
+- A version holds a full copy of every field, so later changes to the library
+  never change old orders (FRM-10).
+- The order line's instructions box (BRD: "Every form also has an
+  instructions text box") belongs to the order, not the form. The preview
+  shows it so staff see the full layout.
+- `GET /customers/{id}/history` from the TSD is not built yet: it returns
+  orders, which arrive in step 3. The customer page says so.
+- Shop-defined customer fields are text only.
+
+### Starter forms: draft
+
+The starter fields, usual limits, body or finished marks, choices and Urdu
+labels in `database/src/starter-forms.ts` are a first draft and must be checked
+by a working tailor before the pilot. They are plain data and easy to change;
+every shop can also change its own copy on screen.
+
+### Open before step 3
+
+- C5: partial delivery against the balance rule.
+- I3: receipt number format.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

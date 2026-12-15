@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { CustomersModule } from './customers/customers.module.js';
+import { FormsModule } from './forms/forms.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CryptoService } from './common/crypto.service.js';
@@ -49,6 +51,8 @@ export class AppModule {
         AuthModule,
         AccessModule,
         SettingsModule,
+        CustomersModule,
+        FormsModule,
         PlatformModule,
       ],
       controllers: [HealthController],

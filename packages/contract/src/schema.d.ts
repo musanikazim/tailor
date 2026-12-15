@@ -286,6 +286,185 @@ export interface paths {
     patch: operations['updateRole'];
     trace?: never;
   };
+  '/customers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search customers by name, phone or CNIC (CUS-2, CUS-5)
+     * @description Without `q`, lists customers, newest first. With `q`, matches the start of a
+     *     phone number (with or without the country code), an exact CNIC, or words in
+     *     the name. Merged records are left out. Receipt numbers and QR codes are
+     *     searched once orders exist.
+     */
+    get: operations['listCustomers'];
+    put?: never;
+    /**
+     * Register a customer (CUS-1, CUS-3, CUS-4)
+     * @description A phone number may be shared by several customers. A CNIC already on another
+     *     customer is refused with 409 `CNIC_EXISTS`, and `existing` names that customer.
+     */
+    post: operations['createCustomer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/customers/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read a customer. A merged record shows `mergedIntoId` */
+    get: operations['getCustomer'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Change a customer's details */
+    patch: operations['updateCustomer'];
+    trace?: never;
+  };
+  '/customers/{id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Merge a duplicate record into this customer (CUS-8)
+     * @description The duplicate (`sourceId`) keeps pointing to this customer and leaves the
+     *     search results. Its orders move here once orders exist. Recorded in the audit log.
+     */
+    post: operations['mergeCustomer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/fields': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The shop's field library, hidden fields included (FRM-2) */
+    get: operations['listFields'];
+    put?: never;
+    /** Add a field to the library (FRM-2, FRM-3) */
+    post: operations['createField'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/fields/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change a field's labels, limits, options, links or hide it (FRM-8, FRM-9, FRM-11)
+     * @description The key and type never change. Fields are never erased: hide a field to keep it
+     *     off new versions. Published versions keep their own copy of each field.
+     */
+    patch: operations['updateField'];
+    trace?: never;
+  };
+  '/forms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The shop's forms (FRM-1)
+     * @description With `usable=true`, only forms that are switched on and published, as offered in New order.
+     */
+    get: operations['listForms'];
+    put?: never;
+    /** Create a form, or copy one with `copyFromId` (FRM-1) */
+    post: operations['createForm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/forms/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read a form with its draft layout and published version */
+    get: operations['getForm'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename, edit the draft layout, or switch a form on or off (FRM-1, FRM-5) */
+    patch: operations['updateForm'];
+    trace?: never;
+  };
+  '/forms/{id}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish the draft layout as a new, unchangeable version (FRM-1, FRM-10) */
+    post: operations['publishForm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/form-versions/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read a published version, as used by an order (FRM-10) */
+    get: operations['getFormVersion'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/settings/shop': {
     parameters: {
       query?: never;
@@ -537,12 +716,17 @@ export interface components {
        * @description Stable error code. One of SIGN_IN_FAILED, SIGN_IN_EXPIRED, ACCOUNT_LOCKED,
        *     TWO_STEP_FAILED, SIGN_IN_REQUIRED, PERMISSION_DENIED, SHOP_BLOCKED,
        *     VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
-       *     LAST_SUPER_ADMIN, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+       *     LAST_SUPER_ADMIN, CNIC_EXISTS, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
        *     RATE_LIMITED, INTERNAL_ERROR.
        */
       code: string;
       detail?: string;
       requestId: string;
+      /** @description With CNIC_EXISTS, the customer who already has this CNIC */
+      existing?: {
+        id: components['schemas']['Uuid'];
+        name: string;
+      };
       /** @description Each field that failed validation */
       errors?: {
         field: string;
@@ -709,6 +893,8 @@ export interface components {
       /** @description When on, every user of the shop uses an authenticator app at sign-in */
       twoStepRequired: boolean;
       lockout: components['schemas']['LockoutSettings'];
+      /** @description The shop's own customer fields, added by the Super Admin */
+      customerFields: components['schemas']['CustomerField'][];
       version: components['schemas']['Version'];
     };
     LockoutSettings: {
@@ -731,6 +917,7 @@ export interface components {
       receiptFooter?: string;
       twoStepRequired?: boolean;
       lockout?: components['schemas']['LockoutSettings'];
+      customerFields?: components['schemas']['CustomerField'][];
     };
     BranchSummary: {
       id: components['schemas']['Uuid'];
@@ -779,6 +966,191 @@ export interface components {
       contentType: 'image/jpeg' | 'image/png' | 'image/webp';
       size: number;
       createdAt: components['schemas']['Timestamp'];
+    };
+    /** @description Saved in international format, such as +923001234567. Local formats are accepted on input. */
+    Phone: string;
+    Customer: {
+      id: components['schemas']['Uuid'];
+      name: string;
+      phone: components['schemas']['Phone'];
+      /** @description Shown in full only to users with customers.view_cnic */
+      cnic: string | null;
+      cnicMasked: boolean;
+      guardianId: components['schemas']['Uuid'] | null;
+      guardianName: string | null;
+      /** @enum {string|null} */
+      gender: 'male' | 'female' | 'other' | null;
+      email: string | null;
+      address: string | null;
+      notes: string | null;
+      messageConsent: boolean;
+      /** @description When the consent answer was last given */
+      consentAt: components['schemas']['Timestamp'] | null;
+      /** @description Values of the shop's own customer fields, by key */
+      custom: {
+        [key: string]: string;
+      };
+      /** @description Set when this record was merged into another customer */
+      mergedIntoId: components['schemas']['Uuid'] | null;
+      createdAt: components['schemas']['Timestamp'];
+      updatedAt: components['schemas']['Timestamp'];
+      version: components['schemas']['Version'];
+    };
+    CustomerFields: {
+      name?: string;
+      phone?: components['schemas']['Phone'];
+      cnic?: string | null;
+      guardianId?: components['schemas']['Uuid'] | null;
+      /** @enum {string|null} */
+      gender?: 'male' | 'female' | 'other' | null;
+      /** Format: email */
+      email?: string | null;
+      address?: string | null;
+      notes?: string | null;
+      messageConsent?: boolean;
+      custom?: {
+        [key: string]: string;
+      };
+    };
+    CustomerCreate: components['schemas']['CustomerFields'] & {
+      id?: components['schemas']['Uuid'];
+    };
+    CustomerUpdate: components['schemas']['CustomerFields'] & {
+      version: components['schemas']['Version'];
+    };
+    /** @description Permanent key, never changed. Values are saved under it. */
+    FieldKey: string;
+    /** @enum {string} */
+    FieldType:
+      | 'measurement'
+      | 'number'
+      | 'text'
+      | 'single_choice'
+      | 'multiple_choice'
+      | 'yes_no'
+      | 'note'
+      | 'image';
+    Decimal: string;
+    FieldOption: {
+      /** @description Permanent key of the option. Values are saved under it. */
+      key: string;
+      labelEn: string;
+      labelUr: string | null;
+    };
+    Field: {
+      id: components['schemas']['Uuid'];
+      key: components['schemas']['FieldKey'];
+      type: components['schemas']['FieldType'];
+      labelEn: string;
+      labelUr: string | null;
+      /** @enum {string|null} */
+      unit: 'inch' | 'cm' | null;
+      /** @enum {string|null} */
+      basis: 'body' | 'finished' | null;
+      min: components['schemas']['Decimal'] | null;
+      max: components['schemas']['Decimal'] | null;
+      options: components['schemas']['FieldOption'][];
+      hidden: boolean;
+      /** @description Fields on other forms whose values may be copied into this one (FRM-9) */
+      compatibleFieldIds: components['schemas']['Uuid'][];
+      createdAt: components['schemas']['Timestamp'];
+      updatedAt: components['schemas']['Timestamp'];
+      version: components['schemas']['Version'];
+    };
+    FieldSettings: {
+      labelEn?: string;
+      labelUr?: string | null;
+      /** @enum {string|null} */
+      unit?: 'inch' | 'cm' | null;
+      /** @enum {string|null} */
+      basis?: 'body' | 'finished' | null;
+      min?: components['schemas']['Decimal'] | null;
+      max?: components['schemas']['Decimal'] | null;
+      options?: components['schemas']['FieldOption'][];
+      compatibleFieldIds?: components['schemas']['Uuid'][];
+    };
+    FieldCreate: components['schemas']['FieldSettings'] & {
+      id?: components['schemas']['Uuid'];
+      key: components['schemas']['FieldKey'];
+      type: components['schemas']['FieldType'];
+    };
+    FieldUpdate: components['schemas']['FieldSettings'] & {
+      version: components['schemas']['Version'];
+      hidden?: boolean;
+    };
+    FormLayout: {
+      groups: {
+        titleEn: string;
+        titleUr: string | null;
+        fields: {
+          key: components['schemas']['FieldKey'];
+          required: boolean;
+        }[];
+      }[];
+    };
+    /** @description A copy of the field as it was when the version was published */
+    VersionField: {
+      key: components['schemas']['FieldKey'];
+      type: components['schemas']['FieldType'];
+      labelEn: string;
+      labelUr: string | null;
+      unit: string | null;
+      basis: string | null;
+      min: string | null;
+      max: string | null;
+      options: components['schemas']['FieldOption'][];
+      required: boolean;
+    };
+    FormVersion: {
+      id: components['schemas']['Uuid'];
+      formId: components['schemas']['Uuid'];
+      versionNo: number;
+      nameEn: string;
+      nameUr: string | null;
+      definition: {
+        groups: {
+          titleEn: string;
+          titleUr: string | null;
+          fields: components['schemas']['VersionField'][];
+        }[];
+      };
+      publishedAt: components['schemas']['Timestamp'];
+      publishedBy: string | null;
+    };
+    Form: {
+      id: components['schemas']['Uuid'];
+      nameEn: string;
+      nameUr: string | null;
+      /** @description Switched-off forms are not offered for new orders */
+      active: boolean;
+      layout: components['schemas']['FormLayout'];
+      /** @description The latest published version, or null before the first publish */
+      published: components['schemas']['FormVersion'] | null;
+      /** @description The layout differs from the latest published version */
+      hasDraftChanges: boolean;
+      createdAt: components['schemas']['Timestamp'];
+      updatedAt: components['schemas']['Timestamp'];
+      version: components['schemas']['Version'];
+    };
+    FormCreate: {
+      id?: components['schemas']['Uuid'];
+      nameEn: string;
+      nameUr?: string | null;
+      layout?: components['schemas']['FormLayout'];
+      /** @description Start from this form's layout */
+      copyFromId?: components['schemas']['Uuid'];
+    };
+    FormUpdate: {
+      version: components['schemas']['Version'];
+      nameEn?: string;
+      nameUr?: string | null;
+      active?: boolean;
+      layout?: components['schemas']['FormLayout'];
+    };
+    CustomerField: {
+      key: components['schemas']['FieldKey'];
+      labelEn: string;
+      labelUr: string | null;
     };
     AuditEntry: {
       id: components['schemas']['Uuid'];
@@ -1439,6 +1811,434 @@ export interface operations {
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
       409: components['responses']['Problem'];
+    };
+  };
+  listCustomers: {
+    parameters: {
+      query?: {
+        q?: string;
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Customers */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Customer'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createCustomer: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerCreate'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  getCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The customer */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerUpdate'];
+      };
+    };
+    responses: {
+      /** @description The changed customer */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  mergeCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          sourceId: components['schemas']['Uuid'];
+          reason: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The customer that remains */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listFields: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Fields */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Field'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createField: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FieldCreate'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Field'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  updateField: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FieldUpdate'];
+      };
+    };
+    responses: {
+      /** @description The changed field */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Field'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listForms: {
+    parameters: {
+      query?: {
+        usable?: boolean;
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Forms */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Form'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createForm: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormCreate'];
+      };
+    };
+    responses: {
+      /** @description Created, not yet published */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Form'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  getForm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The form */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Form'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateForm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FormUpdate'];
+      };
+    };
+    responses: {
+      /** @description The changed form */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Form'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  publishForm: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description The form's version, so a layout changed by someone else is not published unseen */
+          version: components['schemas']['Version'];
+        };
+      };
+    };
+    responses: {
+      /** @description The published version */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FormVersion'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  getFormVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The version */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FormVersion'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   getShopSettings: {

@@ -220,6 +220,61 @@ export function ShopSettingsPage() {
         </div>
       </Card>
 
+      <Card title={t('shop.customerFields')}>
+        <p className="tl-muted">{t('shop.customerFieldsHint')}</p>
+        {form.customerFields.map((field, i) => {
+          const change = (patch: Partial<typeof field>) =>
+            set(
+              'customerFields',
+              form.customerFields.map((f, j) => (j === i ? { ...f, ...patch } : f)),
+            );
+          return (
+            <div className="tl-row" key={i}>
+              <TextField
+                label={t('fields.key')}
+                value={field.key}
+                onChange={(e) =>
+                  change({ key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })
+                }
+                dir="ltr"
+              />
+              <TextField
+                label={t('fields.labelEn')}
+                value={field.labelEn}
+                onChange={(e) => change({ labelEn: e.target.value })}
+                dir="ltr"
+              />
+              <TextField
+                label={t('fields.labelUr')}
+                value={field.labelUr ?? ''}
+                onChange={(e) => change({ labelUr: e.target.value || null })}
+                dir="rtl"
+                lang="ur"
+              />
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  set(
+                    'customerFields',
+                    form.customerFields.filter((_, j) => j !== i),
+                  )
+                }
+              >
+                {t('common.delete')}
+              </Button>
+            </div>
+          );
+        })}
+        <Button
+          variant="secondary"
+          onClick={() =>
+            set('customerFields', [...form.customerFields, { key: '', labelEn: '', labelUr: null }])
+          }
+        >
+          {t('shop.addCustomerField')}
+        </Button>
+      </Card>
+
       <Button onClick={() => save.mutate()} disabled={save.isPending}>
         {t('common.save')}
       </Button>

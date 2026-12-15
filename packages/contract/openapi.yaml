@@ -33,6 +33,8 @@ tags:
   - name: Me
   - name: Users
   - name: Roles
+  - name: Customers
+  - name: Forms
   - name: Settings
   - name: Branches
   - name: Files
@@ -495,6 +497,359 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Customers
+  /customers:
+    get:
+      tags: [Customers]
+      operationId: listCustomers
+      summary: Search customers by name, phone or CNIC (CUS-2, CUS-5)
+      description: |
+        Without `q`, lists customers, newest first. With `q`, matches the start of a
+        phone number (with or without the country code), an exact CNIC, or words in
+        the name. Merged records are left out. Receipt numbers and QR codes are
+        searched once orders exist.
+      x-permissions: [customers.view]
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Customers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Customer' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Customers]
+      operationId: createCustomer
+      summary: Register a customer (CUS-1, CUS-3, CUS-4)
+      description: |
+        A phone number may be shared by several customers. A CNIC already on another
+        customer is refused with 409 `CNIC_EXISTS`, and `existing` names that customer.
+      x-permissions: [customers.create]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /customers/{id}:
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      summary: Read a customer. A merged record shows `mergedIntoId`
+      x-permissions: [customers.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Customers]
+      operationId: updateCustomer
+      summary: Change a customer's details
+      x-permissions: [customers.edit]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerUpdate' }
+      responses:
+        '200':
+          description: The changed customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /customers/{id}/merge:
+    post:
+      tags: [Customers]
+      operationId: mergeCustomer
+      summary: Merge a duplicate record into this customer (CUS-8)
+      description: |
+        The duplicate (`sourceId`) keeps pointing to this customer and leaves the
+        search results. Its orders move here once orders exist. Recorded in the audit log.
+      x-permissions: [customers.merge]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sourceId, reason]
+              properties:
+                sourceId: { $ref: '#/components/schemas/Uuid' }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The customer that remains
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Forms
+  /fields:
+    get:
+      tags: [Forms]
+      operationId: listFields
+      summary: The shop's field library, hidden fields included (FRM-2)
+      x-permissions: [forms.view]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Fields
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Field' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Forms]
+      operationId: createField
+      summary: Add a field to the library (FRM-2, FRM-3)
+      x-permissions: [forms.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FieldCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Field' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /fields/{id}:
+    patch:
+      tags: [Forms]
+      operationId: updateField
+      summary: Change a field's labels, limits, options, links or hide it (FRM-8, FRM-9, FRM-11)
+      description: |
+        The key and type never change. Fields are never erased: hide a field to keep it
+        off new versions. Published versions keep their own copy of each field.
+      x-permissions: [forms.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FieldUpdate' }
+      responses:
+        '200':
+          description: The changed field
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Field' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /forms:
+    get:
+      tags: [Forms]
+      operationId: listForms
+      summary: The shop's forms (FRM-1)
+      description: With `usable=true`, only forms that are switched on and published, as offered in New order.
+      x-permissions: [forms.view]
+      parameters:
+        - name: usable
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Forms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Form' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Forms]
+      operationId: createForm
+      summary: Create a form, or copy one with `copyFromId` (FRM-1)
+      x-permissions: [forms.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FormCreate' }
+      responses:
+        '201':
+          description: Created, not yet published
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /forms/{id}:
+    get:
+      tags: [Forms]
+      operationId: getForm
+      summary: Read a form with its draft layout and published version
+      x-permissions: [forms.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Forms]
+      operationId: updateForm
+      summary: Rename, edit the draft layout, or switch a form on or off (FRM-1, FRM-5)
+      x-permissions: [forms.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FormUpdate' }
+      responses:
+        '200':
+          description: The changed form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /forms/{id}/versions:
+    post:
+      tags: [Forms]
+      operationId: publishForm
+      summary: Publish the draft layout as a new, unchangeable version (FRM-1, FRM-10)
+      x-permissions: [forms.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version:
+                  $ref: '#/components/schemas/Version'
+                  description: The form's version, so a layout changed by someone else is not published unseen
+      responses:
+        '201':
+          description: The published version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FormVersion' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /form-versions/{id}:
+    get:
+      tags: [Forms]
+      operationId: getFormVersion
+      summary: Read a published version, as used by an order (FRM-10)
+      x-permissions: [forms.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FormVersion' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
 
   # ---------------------------------------------------------------- Settings
   /settings/shop:
@@ -985,10 +1340,17 @@ components:
             Stable error code. One of SIGN_IN_FAILED, SIGN_IN_EXPIRED, ACCOUNT_LOCKED,
             TWO_STEP_FAILED, SIGN_IN_REQUIRED, PERMISSION_DENIED, SHOP_BLOCKED,
             VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
-            LAST_SUPER_ADMIN, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+            LAST_SUPER_ADMIN, CNIC_EXISTS, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
             RATE_LIMITED, INTERNAL_ERROR.
         detail: { type: string }
         requestId: { type: string }
+        existing:
+          type: object
+          description: With CNIC_EXISTS, the customer who already has this CNIC
+          required: [id, name]
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
+            name: { type: string }
         errors:
           type: array
           description: Each field that failed validation
@@ -1286,6 +1648,7 @@ components:
         - receiptFooter
         - twoStepRequired
         - lockout
+        - customerFields
         - version
       properties:
         code:
@@ -1318,6 +1681,10 @@ components:
           description: When on, every user of the shop uses an authenticator app at sign-in
         lockout:
           $ref: '#/components/schemas/LockoutSettings'
+        customerFields:
+          description: The shop's own customer fields, added by the Super Admin
+          type: array
+          items: { $ref: '#/components/schemas/CustomerField' }
         version: { $ref: '#/components/schemas/Version' }
     LockoutSettings:
       type: object
@@ -1351,6 +1718,10 @@ components:
         receiptFooter: { type: string, maxLength: 500 }
         twoStepRequired: { type: boolean }
         lockout: { $ref: '#/components/schemas/LockoutSettings' }
+        customerFields:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/CustomerField' }
     BranchSummary:
       type: object
       required: [id, name]
@@ -1432,6 +1803,354 @@ components:
           enum: [image/jpeg, image/png, image/webp]
         size: { type: integer }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
+    Phone:
+      type: string
+      description: Saved in international format, such as +923001234567. Local formats are accepted on input.
+      minLength: 4
+      maxLength: 30
+    Customer:
+      type: object
+      required:
+        [
+          id,
+          name,
+          phone,
+          cnic,
+          cnicMasked,
+          guardianId,
+          guardianName,
+          gender,
+          email,
+          address,
+          notes,
+          messageConsent,
+          consentAt,
+          custom,
+          mergedIntoId,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        phone: { $ref: '#/components/schemas/Phone' }
+        cnic:
+          type: ['string', 'null']
+          description: Shown in full only to users with customers.view_cnic
+        cnicMasked: { type: boolean }
+        guardianId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        guardianName: { type: ['string', 'null'] }
+        gender:
+          type: ['string', 'null']
+          enum: [male, female, other, null]
+        email: { type: ['string', 'null'] }
+        address: { type: ['string', 'null'] }
+        notes: { type: ['string', 'null'] }
+        messageConsent: { type: boolean }
+        consentAt:
+          description: When the consent answer was last given
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        custom:
+          type: object
+          description: Values of the shop's own customer fields, by key
+          additionalProperties: { type: string }
+        mergedIntoId:
+          description: Set when this record was merged into another customer
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    CustomerFields:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        phone: { $ref: '#/components/schemas/Phone' }
+        cnic: { type: ['string', 'null'], maxLength: 30 }
+        guardianId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        gender:
+          type: ['string', 'null']
+          enum: [male, female, other, null]
+        email: { type: ['string', 'null'], format: email, maxLength: 200 }
+        address: { type: ['string', 'null'], maxLength: 300 }
+        notes: { type: ['string', 'null'], maxLength: 1000 }
+        messageConsent: { type: boolean }
+        custom:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 200 }
+    CustomerCreate:
+      allOf:
+        - $ref: '#/components/schemas/CustomerFields'
+        - type: object
+          required: [name, phone, messageConsent]
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
+    CustomerUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CustomerFields'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+    FieldKey:
+      type: string
+      description: Permanent key, never changed. Values are saved under it.
+      pattern: '^[a-z][a-z0-9_]{1,49}$'
+    FieldType:
+      type: string
+      enum: [measurement, number, text, single_choice, multiple_choice, yes_no, note, image]
+    Decimal:
+      type: string
+      pattern: '^\d{1,4}(\.\d{1,2})?$'
+    FieldOption:
+      type: object
+      additionalProperties: false
+      required: [key, labelEn, labelUr]
+      properties:
+        key:
+          type: string
+          description: Permanent key of the option. Values are saved under it.
+          pattern: '^[a-z0-9][a-z0-9_]{0,49}$'
+        labelEn: { type: string, minLength: 1, maxLength: 60 }
+        labelUr: { type: ['string', 'null'], maxLength: 60 }
+    Field:
+      type: object
+      required:
+        [
+          id,
+          key,
+          type,
+          labelEn,
+          labelUr,
+          unit,
+          basis,
+          min,
+          max,
+          options,
+          hidden,
+          compatibleFieldIds,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        key: { $ref: '#/components/schemas/FieldKey' }
+        type: { $ref: '#/components/schemas/FieldType' }
+        labelEn: { type: string }
+        labelUr: { type: ['string', 'null'] }
+        unit:
+          type: ['string', 'null']
+          enum: [inch, cm, null]
+        basis:
+          type: ['string', 'null']
+          enum: [body, finished, null]
+        min:
+          oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
+        max:
+          oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/FieldOption' }
+        hidden: { type: boolean }
+        compatibleFieldIds:
+          description: Fields on other forms whose values may be copied into this one (FRM-9)
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    FieldSettings:
+      type: object
+      properties:
+        labelEn: { type: string, minLength: 1, maxLength: 60 }
+        labelUr: { type: ['string', 'null'], maxLength: 60 }
+        unit:
+          type: ['string', 'null']
+          enum: [inch, cm, null]
+        basis:
+          type: ['string', 'null']
+          enum: [body, finished, null]
+        min:
+          oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
+        max:
+          oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
+        options:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/FieldOption' }
+        compatibleFieldIds:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Uuid' }
+    FieldCreate:
+      allOf:
+        - $ref: '#/components/schemas/FieldSettings'
+        - type: object
+          required: [key, type, labelEn]
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
+            key: { $ref: '#/components/schemas/FieldKey' }
+            type: { $ref: '#/components/schemas/FieldType' }
+    FieldUpdate:
+      allOf:
+        - $ref: '#/components/schemas/FieldSettings'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+            hidden: { type: boolean }
+    FormLayout:
+      type: object
+      additionalProperties: false
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [titleEn, titleUr, fields]
+            properties:
+              titleEn: { type: string, minLength: 1, maxLength: 60 }
+              titleUr: { type: ['string', 'null'], maxLength: 60 }
+              fields:
+                type: array
+                maxItems: 60
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [key, required]
+                  properties:
+                    key: { $ref: '#/components/schemas/FieldKey' }
+                    required: { type: boolean }
+    VersionField:
+      type: object
+      description: A copy of the field as it was when the version was published
+      required: [key, type, labelEn, labelUr, unit, basis, min, max, options, required]
+      properties:
+        key: { $ref: '#/components/schemas/FieldKey' }
+        type: { $ref: '#/components/schemas/FieldType' }
+        labelEn: { type: string }
+        labelUr: { type: ['string', 'null'] }
+        unit: { type: ['string', 'null'] }
+        basis: { type: ['string', 'null'] }
+        min: { type: ['string', 'null'] }
+        max: { type: ['string', 'null'] }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/FieldOption' }
+        required: { type: boolean }
+    FormVersion:
+      type: object
+      required: [id, formId, versionNo, nameEn, nameUr, definition, publishedAt, publishedBy]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        formId: { $ref: '#/components/schemas/Uuid' }
+        versionNo: { type: integer, minimum: 1 }
+        nameEn: { type: string }
+        nameUr: { type: ['string', 'null'] }
+        definition:
+          type: object
+          required: [groups]
+          properties:
+            groups:
+              type: array
+              items:
+                type: object
+                required: [titleEn, titleUr, fields]
+                properties:
+                  titleEn: { type: string }
+                  titleUr: { type: ['string', 'null'] }
+                  fields:
+                    type: array
+                    items: { $ref: '#/components/schemas/VersionField' }
+        publishedAt: { $ref: '#/components/schemas/Timestamp' }
+        publishedBy: { type: ['string', 'null'] }
+    Form:
+      type: object
+      required:
+        [
+          id,
+          nameEn,
+          nameUr,
+          active,
+          layout,
+          published,
+          hasDraftChanges,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        nameEn: { type: string }
+        nameUr: { type: ['string', 'null'] }
+        active:
+          type: boolean
+          description: Switched-off forms are not offered for new orders
+        layout: { $ref: '#/components/schemas/FormLayout' }
+        published:
+          description: The latest published version, or null before the first publish
+          oneOf:
+            - $ref: '#/components/schemas/FormVersion'
+            - type: 'null'
+        hasDraftChanges:
+          type: boolean
+          description: The layout differs from the latest published version
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    FormCreate:
+      type: object
+      additionalProperties: false
+      required: [nameEn]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        nameEn: { type: string, minLength: 2, maxLength: 60 }
+        nameUr: { type: ['string', 'null'], maxLength: 60 }
+        layout: { $ref: '#/components/schemas/FormLayout' }
+        copyFromId:
+          $ref: '#/components/schemas/Uuid'
+          description: Start from this form's layout
+    FormUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        nameEn: { type: string, minLength: 2, maxLength: 60 }
+        nameUr: { type: ['string', 'null'], maxLength: 60 }
+        active: { type: boolean }
+        layout: { $ref: '#/components/schemas/FormLayout' }
+    CustomerField:
+      type: object
+      additionalProperties: false
+      required: [key, labelEn, labelUr]
+      properties:
+        key: { $ref: '#/components/schemas/FieldKey' }
+        labelEn: { type: string, minLength: 1, maxLength: 60 }
+        labelUr: { type: ['string', 'null'], maxLength: 60 }
     AuditEntry:
       type: object
       required: [id, at, userId, userName, action, record, recordId, oldValue, newValue, reason]

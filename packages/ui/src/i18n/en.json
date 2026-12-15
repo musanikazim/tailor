@@ -35,7 +35,9 @@
     "branches": "Branches",
     "audit": "Audit log",
     "account": "My account",
-    "shops": "Shops"
+    "shops": "Shops",
+    "fields": "Field library",
+    "forms": "Forms"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -196,7 +198,10 @@
     "twoStepRequired": "Use two-step sign-in for every user",
     "twoStepHint": "Users will need an authenticator app on their phone. Off by default.",
     "maxFailedAttempts": "Failed attempts before locking",
-    "lockMinutes": "Lock time in minutes"
+    "lockMinutes": "Lock time in minutes",
+    "customerFields": "Customer fields",
+    "customerFieldsHint": "Extra text boxes on every customer record, such as caste or family name.",
+    "addCustomerField": "Add customer field"
   },
   "branches": {
     "new": "New branch",
@@ -261,6 +266,153 @@
     "FILE_TOO_LARGE": "The file is larger than 10 MB.",
     "FILE_TYPE_NOT_ALLOWED": "Only JPEG, PNG and WebP images are accepted.",
     "RATE_LIMITED": "Too many attempts. Wait a minute and try again.",
-    "INTERNAL_ERROR": "Something went wrong. Please try again."
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "CNIC_EXISTS": "Another customer already has this CNIC."
+  },
+  "customers": {
+    "new": "New customer",
+    "name": "Name",
+    "phone": "Phone",
+    "cnic": "CNIC",
+    "guardian": "Parent or guardian",
+    "noGuardian": "None",
+    "guardianHint": "Chosen from people on the same phone number",
+    "gender": "Gender",
+    "genders": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other"
+    },
+    "email": "Email",
+    "address": "Address",
+    "notes": "Notes",
+    "messageConsent": "Agrees to receive messages",
+    "yes": "Yes",
+    "no": "No",
+    "search": "Search",
+    "searchHint": "Name, phone number or CNIC",
+    "none": "No customers found.",
+    "samePhone": "Already registered on this number:",
+    "samePhoneHelp": "Saving adds another person on the same number.",
+    "cnicExists": "{{name}} already has this CNIC.",
+    "cnicMaskedHint": "Hidden. Type a new CNIC only to replace it.",
+    "history": "Orders and measurements",
+    "historyLater": "Orders, measurements and alterations appear here once orders are added.",
+    "merge": "Merge a duplicate",
+    "mergeHelp": "Choose another record of {{name}}. It will point to this one and leave the search results.",
+    "duplicate": "Duplicate record",
+    "mergeReason": "Reason",
+    "mergeButton": "Merge into this customer",
+    "merged": "Merged.",
+    "mergedInto": "This record was merged into another customer.",
+    "openMerged": "Open that customer",
+    "errors": {
+      "INVALID_PHONE": "This is not a phone number.",
+      "INVALID_CNIC": "This is not a valid CNIC.",
+      "UNKNOWN_CUSTOMER": "Choose a customer of this shop.",
+      "UNKNOWN_FIELD": "This field does not exist."
+    }
+  },
+  "fields": {
+    "new": "New field",
+    "edit": "Edit field",
+    "filter": "Filter",
+    "label": "Label",
+    "key": "Key",
+    "keyHint": "Lower case letters, digits and _. Cannot be changed later.",
+    "type": "Type",
+    "labelEn": "English label",
+    "labelUr": "Urdu label",
+    "labelUrHint": "Optional. English is shown when empty.",
+    "unit": "Unit of the limits",
+    "basis": "Measured on",
+    "min": "Lowest usual value",
+    "max": "Highest usual value",
+    "options": "Choices",
+    "addOption": "Add choice",
+    "hidden": "Hidden",
+    "hide": "Hide this field from new form versions",
+    "links": "Compatible fields ({{count}})",
+    "linksHelp": "Values of ticked fields may be copied into this field when an order is copied to another garment.",
+    "types": {
+      "measurement": "Measurement",
+      "number": "Number",
+      "text": "Text",
+      "single_choice": "Single choice",
+      "multiple_choice": "Multiple choice",
+      "yes_no": "Yes or no",
+      "note": "Note",
+      "image": "Image"
+    },
+    "bases": {
+      "body": "Body",
+      "finished": "Finished garment"
+    },
+    "optionErrors": {
+      "TOO_FEW": "Add at least two choices.",
+      "REPEATED_KEY": "Each choice needs its own key.",
+      "NOT_FOR_THIS_TYPE": "This type has no choices."
+    }
+  },
+  "forms": {
+    "name": "Form",
+    "nameEn": "English name",
+    "nameUr": "Urdu name",
+    "status": "Status",
+    "new": "New form",
+    "copyFrom": "Start from",
+    "startEmpty": "Empty form",
+    "publishedVersion": "Version {{n}}",
+    "notPublished": "Not published",
+    "draftChanges": "Unpublished changes",
+    "off": "Switched off",
+    "details": "Details",
+    "active": "Offered in New order",
+    "group": "Group",
+    "groupTitleEn": "Group title (English)",
+    "groupTitleUr": "Group title (Urdu)",
+    "required": "Required",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "addField": "Add field",
+    "addGroup": "Add group",
+    "saveDraft": "Save draft",
+    "publish": "Publish",
+    "saveFirst": "Save the draft first",
+    "publishedNotice": "Version {{n}} published.",
+    "preview": "Preview",
+    "previewLanguage": "Preview language",
+    "checkPreview": "Check as on Submit",
+    "fixErrors": "Some fields are missing or wrong.",
+    "outsideLimits": "Some values are outside the usual limits.",
+    "confirmValues": "These values are correct",
+    "previewOk": "Everything is filled in correctly. These values would be saved:",
+    "instructions": "Instructions",
+    "instructionsHint": "Every garment has this box on the order.",
+    "imageLater": "The photo is taken on the order screen.",
+    "units": {
+      "inch": "Inches",
+      "cm": "Centimetres"
+    },
+    "layoutErrors": {
+      "EMPTY": "Add at least one field.",
+      "UNKNOWN_FIELD": "Unknown field: {{key}}",
+      "HIDDEN_FIELD": "Hidden field: {{key}}. Remove it to publish.",
+      "REPEATED_FIELD": "Field used twice: {{key}}"
+    },
+    "valueErrors": {
+      "REQUIRED": "Required.",
+      "INVALID": "Not a valid value.",
+      "UNKNOWN_OPTION": "Not one of the choices.",
+      "NOT_A_NUMBER": "Type a number, such as 40 or 40¼.",
+      "NOT_QUARTER_STEP": "Use quarter inches: ¼, ½ or ¾.",
+      "TOO_MANY_DECIMALS": "Use at most one decimal place.",
+      "OUT_OF_RANGE": "This value is not possible."
+    },
+    "valueWarnings": {
+      "BELOW_MIN": "Lower than usual. Please check.",
+      "ABOVE_MAX": "Higher than usual. Please check."
+    }
   }
 }

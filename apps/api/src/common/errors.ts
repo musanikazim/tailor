@@ -17,6 +17,7 @@ export type ErrorCode =
   | 'ALREADY_EXISTS'
   | 'ROLE_IN_USE'
   | 'LAST_SUPER_ADMIN'
+  | 'CNIC_EXISTS'
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'FILE_TOO_LARGE'
   | 'FILE_TYPE_NOT_ALLOWED'
@@ -37,6 +38,7 @@ const STATUS: Record<ErrorCode, number> = {
   ALREADY_EXISTS: 409,
   ROLE_IN_USE: 409,
   LAST_SUPER_ADMIN: 409,
+  CNIC_EXISTS: 409,
   IDEMPOTENCY_KEY_REUSED: 422,
   FILE_TOO_LARGE: 413,
   FILE_TYPE_NOT_ALLOWED: 422,
@@ -59,6 +61,7 @@ const TITLE: Record<ErrorCode, string> = {
   ALREADY_EXISTS: 'This already exists',
   ROLE_IN_USE: 'The role is still given to users',
   LAST_SUPER_ADMIN: 'The last active Super Admin cannot be removed',
+  CNIC_EXISTS: 'Another customer already has this CNIC',
   IDEMPOTENCY_KEY_REUSED: 'The Idempotency-Key was already used for a different request',
   FILE_TOO_LARGE: 'The file is larger than 10 MB',
   FILE_TYPE_NOT_ALLOWED: 'Only JPEG, PNG and WebP images are accepted',
@@ -78,6 +81,8 @@ export class AppError extends Error {
     readonly code: ErrorCode,
     readonly detail?: string,
     readonly errors?: FieldError[],
+    /** Extra members for the problem answer, such as `existing` with CNIC_EXISTS. */
+    readonly extra?: Record<string, unknown>,
   ) {
     super(detail ?? TITLE[code]);
     this.status = STATUS[code];

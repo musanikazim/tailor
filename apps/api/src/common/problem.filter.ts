@@ -54,7 +54,7 @@ function toProblem(error: unknown, requestId: string): ProblemBody {
   });
 
   if (error instanceof AppError) {
-    return make(error.code, error.status, error.detail, error.errors);
+    return { ...make(error.code, error.status, error.detail, error.errors), ...error.extra };
   }
 
   if (error instanceof ThrottlerException) {
