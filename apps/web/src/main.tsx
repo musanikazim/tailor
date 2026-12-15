@@ -1,0 +1,98 @@
+import { StrictMode, useEffect, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Route, Routes } from 'react-router';
+import type { PermissionKey } from '@tailor/rules';
+import '@tailor/ui/theme.css';
+import './app/app.css';
+import './i18n';
+import { AppShell } from './app/AppShell';
+import { can, useMe } from './app/me';
+import { SHOP_MENU } from './app/menu';
+import { CallbackPage } from './auth/CallbackPage';
+import { SignInPage } from './auth/SignInPage';
+import { startSignIn } from './auth/session';
+import { AccountPage } from './pages/AccountPage';
+import { AuditPage } from './pages/AuditPage';
+import { BranchesPage } from './pages/BranchesPage';
+import { ComingLaterPage } from './pages/ComingLaterPage';
+import { HomePage } from './pages/HomePage';
+import { NotAllowedPage } from './pages/NotAllowedPage';
+import { PlatformShopsPage } from './pages/PlatformShopsPage';
+import { RolesPage } from './pages/RolesPage';
+import { ShopSettingsPage } from './pages/ShopSettingsPage';
+import { UsersPage } from './pages/UsersPage';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+/** Loads the user. If there is no valid sign-in, starts one. */
+function SignedIn({ children }: { children: ReactNode }) {
+  const me = useMe();
+
+  useEffect(() => {
+    const onSignedOut = () => void startSignIn(window.location.pathname);
+    window.addEventListener('tailor:signed-out', onSignedOut);
+    return () => window.removeEventListener('tailor:signed-out', onSignedOut);
+  }, []);
+
+  useEffect(() => {
+    if (me.isError) void startSignIn(window.location.pathname);
+  }, [me.isError]);
+
+  if (!me.data) return null;
+  return <>{children}</>;
+}
+
+/** Shows the page only to users holding one of the permissions. The API checks again. */
+function Allow({ permissions, platform, children }: { permissions?: PermissionKey[]; platform?: boolean; children: ReactNode }) {
+  const { data: me } = useMe();
+  if (!me) return null;
+  if (platform !== undefined && platform !== (me.kind === 'platform')) return <NotAllowedPage />;
+  if (permissions && permissions.length > 0 && !can(me, ...permissions)) return <NotAllowedPage />;
+  return <>{children}</>;
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/auth/callback" element={<CallbackPage />} />
+      <Route
+        element={
+          <SignedIn>
+            <AppShell />
+          </SignedIn>
+        }
+      >
+        <Route index element={<HomePage />} />
+        <Route path="account" element={<AccountPage />} />
+        <Route path="users" element={<Allow permissions={['users.manage']}><UsersPage /></Allow>} />
+        <Route path="roles" element={<Allow permissions={['roles.manage']}><RolesPage /></Allow>} />
+        <Route path="settings/shop" element={<Allow permissions={['settings.manage']}><ShopSettingsPage /></Allow>} />
+        <Route path="settings/branches" element={<Allow permissions={['branches.manage']}><BranchesPage /></Allow>} />
+        <Route path="audit" element={<Allow permissions={['audit.view']}><AuditPage /></Allow>} />
+        <Route path="platform/shops" element={<Allow platform><PlatformShopsPage /></Allow>} />
+        {SHOP_MENU.filter((item) => item.later).map((item) => (
+          <Route
+            key={item.path}
+            path={item.path.slice(1)}
+            element={<Allow permissions={item.permissions}><ComingLaterPage label={item.label} /></Allow>}
+          />
+        ))}
+        <Route path="*" element={<NotAllowedPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
+);

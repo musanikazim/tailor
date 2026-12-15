@@ -147,7 +147,7 @@ async function main(): Promise<void> {
       lines.push('');
     }
 
-    const file = join(repoRoot, 'sample-credentials.txt');
+    const file = process.env.SAMPLE_CREDENTIALS_FILE ?? join(repoRoot, 'sample-credentials.txt');
     writeFileSync(file, lines.join('\n'), { mode: 0o600 });
     console.log(`Sample data created. Sign-in details are in ${file}`);
   } finally {

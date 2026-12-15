@@ -24,6 +24,8 @@ export interface AppConfig {
     accessKey: string;
     secretKey: string;
   };
+  /** Sign-in requests allowed per IP address per minute. */
+  signInRateLimit: number;
   /** 32-byte key for AES-256-GCM. */
   encryptionKey: Buffer;
   oidc: {
@@ -73,6 +75,7 @@ export function readConfig(): AppConfig {
       accessKey: required('STORAGE_ACCESS_KEY'),
       secretKey: required('STORAGE_SECRET_KEY'),
     },
+    signInRateLimit: Number(process.env.SIGN_IN_RATE_LIMIT ?? 20),
     encryptionKey,
     oidc: {
       cookieKeys: required('OIDC_COOKIE_KEYS').split(','),

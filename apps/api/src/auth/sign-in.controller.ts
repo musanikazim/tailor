@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { SignInRequest } from '@tailor/contract';
 import { Public } from '../common/decorators.js';
@@ -8,13 +8,12 @@ import { SignInService } from './sign-in.service.js';
 
 /**
  * Sign-in steps used by the sign-in page. Requests are also limited per IP
- * address, on top of the per-account lockout, so one person cannot try many
- * accounts or lock staff out quickly.
+ * address (SIGN_IN_RATE_LIMIT per minute), on top of the per-account lockout,
+ * so one person cannot try many accounts or lock staff out quickly.
  */
 @Controller('auth')
 @Public()
 @UseGuards(ThrottlerGuard)
-@Throttle({ default: { limit: 20, ttl: 60_000 } })
 export class SignInController {
   constructor(
     private readonly signIn: SignInService,

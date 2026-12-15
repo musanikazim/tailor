@@ -10,6 +10,7 @@ allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
   argon2: true
+  msgpackr-extract: false
   prisma: true
 minimumReleaseAgeExclude:
   - '@typescript-eslint/eslint-plugin@8.76.0'
@@ -54,3 +55,6 @@ minimumReleaseAgeExclude:
   - '@swc/core-win32-ia32-msvc@1.16.31'
   - '@swc/core-win32-x64-msvc@1.16.31'
   - '@swc/core@1.16.31'
+  - '@types/react@19.3.4'
+  - i18next@27.2.13
+  - vite@8.4.4

@@ -1,0 +1,325 @@
+/*
+ * Fintizan Tailor theme: maroon, cream and gold (TSD "Colours").
+ *
+ * Every colour used by the screens is defined here once. No black, blue or
+ * green is used anywhere, including focus outlines, links, shadows and
+ * browser defaults such as checkboxes. A second theme can be added later by
+ * overriding these variables only.
+ */
+@import '@fontsource/noto-sans/400.css';
+@import '@fontsource/noto-sans/600.css';
+@import '@fontsource/noto-nastaliq-urdu/400.css';
+@import '@fontsource/noto-nastaliq-urdu/700.css';
+
+:root {
+  /* Base palette, from the TSD */
+  --tl-maroon: #7a1f3d;
+  --tl-gold: #c99a3b;
+  --tl-cream: #fbf6ef;
+  --tl-white: #ffffff;
+  --tl-brown-dark: #3b2a26;
+  --tl-brown-soft: #6f5b54;
+  --tl-red: #b3261e;
+
+  /* Status backgrounds, always with dark brown text */
+  --tl-status-beige: #eadfd6;
+  --tl-status-peach: #f3d9cc;
+  --tl-status-plum: #e9d7e3;
+  --tl-status-gold: #f6e7c8;
+  --tl-status-red: #f7d4d0;
+
+  /* Derived shades of the same hues */
+  --tl-maroon-dark: #5e1730;
+  --tl-maroon-light: #f3e3e8;
+  --tl-border: #e3d5c8;
+  --tl-shadow: 0 1px 3px rgb(59 42 38 / 0.12), 0 1px 2px rgb(59 42 38 / 0.08);
+
+  /* Roles */
+  --tl-page-bg: var(--tl-cream);
+  --tl-surface: var(--tl-white);
+  --tl-text: var(--tl-brown-dark);
+  --tl-text-soft: var(--tl-brown-soft);
+  --tl-primary: var(--tl-maroon);
+  --tl-primary-hover: var(--tl-maroon-dark);
+  --tl-on-primary: var(--tl-white);
+  --tl-highlight: var(--tl-gold);
+  --tl-danger: var(--tl-red);
+  --tl-focus: var(--tl-maroon);
+
+  --tl-radius: 8px;
+  --tl-font: 'Noto Sans', system-ui, sans-serif;
+  --tl-font-urdu: 'Noto Nastaliq Urdu', 'Noto Sans', serif;
+  --tl-line-height: 1.5;
+
+  color-scheme: light;
+  accent-color: var(--tl-maroon);
+}
+
+/* Nastaliq is tall, so Urdu needs more line height. */
+:root[lang='ur'] {
+  --tl-font: var(--tl-font-urdu);
+  --tl-line-height: 2.2;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--tl-page-bg);
+  color: var(--tl-text);
+  font-family: var(--tl-font);
+  font-size: 15px;
+  line-height: var(--tl-line-height);
+}
+
+a {
+  color: var(--tl-primary);
+}
+a:hover {
+  color: var(--tl-primary-hover);
+}
+
+::selection {
+  background: var(--tl-status-gold);
+  color: var(--tl-text);
+}
+
+/* One visible focus style everywhere, in maroon (gold on maroon backgrounds). */
+:focus-visible {
+  outline: 2px solid var(--tl-focus);
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--tl-text-soft);
+  opacity: 1;
+}
+
+/* Numbers, phone numbers and codes stay left to right in Urdu (TSD "Language"). */
+.tl-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'Noto Sans', system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------- Components */
+
+.tl-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--tl-radius);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+}
+.tl-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.tl-button--primary {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+.tl-button--primary:hover:not(:disabled) {
+  background: var(--tl-primary-hover);
+}
+.tl-button--primary:focus-visible {
+  outline-color: var(--tl-gold);
+}
+.tl-button--secondary {
+  background: var(--tl-surface);
+  color: var(--tl-primary);
+  border-color: var(--tl-primary);
+}
+.tl-button--secondary:hover:not(:disabled) {
+  background: var(--tl-maroon-light);
+}
+.tl-button--danger {
+  background: var(--tl-danger);
+  color: var(--tl-white);
+}
+.tl-button--ghost {
+  background: transparent;
+  color: var(--tl-primary);
+}
+.tl-button--ghost:hover:not(:disabled) {
+  background: var(--tl-maroon-light);
+}
+
+.tl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-block-end: 1rem;
+}
+.tl-field__label {
+  font-weight: 600;
+}
+.tl-field__hint {
+  color: var(--tl-text-soft);
+  font-size: 0.875rem;
+}
+.tl-field__error {
+  color: var(--tl-danger);
+  font-size: 0.875rem;
+}
+.tl-input,
+.tl-select,
+.tl-textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  font: inherit;
+}
+.tl-input:focus-visible,
+.tl-select:focus-visible,
+.tl-textarea:focus-visible {
+  outline: 2px solid var(--tl-focus);
+  outline-offset: 0;
+  border-color: var(--tl-focus);
+}
+.tl-input[aria-invalid='true'] {
+  border-color: var(--tl-danger);
+}
+
+.tl-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.tl-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--tl-maroon);
+}
+
+.tl-card {
+  background: var(--tl-surface);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  box-shadow: var(--tl-shadow);
+  padding: 1.25rem;
+  margin-block-end: 1rem;
+}
+.tl-card__title {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.tl-alert {
+  padding: 0.75rem 1rem;
+  border-radius: var(--tl-radius);
+  margin-block-end: 1rem;
+  color: var(--tl-text);
+  border-inline-start: 4px solid;
+}
+.tl-alert--error {
+  background: var(--tl-status-red);
+  border-color: var(--tl-danger);
+}
+/* Success uses gold, never green. */
+.tl-alert--success {
+  background: var(--tl-status-gold);
+  border-color: var(--tl-gold);
+}
+.tl-alert--info {
+  background: var(--tl-maroon-light);
+  border-color: var(--tl-maroon);
+}
+
+.tl-badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--tl-text);
+  background: var(--tl-status-beige);
+}
+.tl-badge--peach {
+  background: var(--tl-status-peach);
+}
+.tl-badge--plum {
+  background: var(--tl-status-plum);
+}
+.tl-badge--gold {
+  background: var(--tl-status-gold);
+}
+.tl-badge--red {
+  background: var(--tl-status-red);
+}
+
+.tl-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--tl-surface);
+}
+.tl-table th,
+.tl-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: start;
+  border-block-end: 1px solid var(--tl-border);
+  vertical-align: top;
+}
+.tl-table th {
+  color: var(--tl-text-soft);
+  font-weight: 600;
+  background: var(--tl-cream);
+}
+.tl-table tbody tr:hover {
+  background: var(--tl-cream);
+}
+
+.tl-dialog {
+  border: none;
+  border-radius: var(--tl-radius);
+  padding: 1.5rem;
+  max-width: min(32rem, 92vw);
+  color: var(--tl-text);
+  background: var(--tl-surface);
+  box-shadow: var(--tl-shadow);
+}
+.tl-dialog::backdrop {
+  background: rgb(59 42 38 / 0.45);
+}
+
+.tl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.tl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0 1.25rem;
+}
+.tl-muted {
+  color: var(--tl-text-soft);
+}
+.tl-secret {
+  font-family: 'Noto Sans', monospace;
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  background: var(--tl-status-gold);
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--tl-radius);
+  direction: ltr;
+  unicode-bidi: isolate;
+}

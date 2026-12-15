@@ -642,7 +642,7 @@ export interface components {
       displayName: string;
       language?: components['schemas']['Language'] | null;
       /** @default false */
-      allBranches: boolean;
+      allBranches?: boolean;
       branchIds?: components['schemas']['Uuid'][];
       roleIds?: components['schemas']['Uuid'][];
       permissions?: components['schemas']['PermissionKey'][];
@@ -759,7 +759,7 @@ export interface components {
       email?: string | null;
       bankDetails?: string | null;
       /** @default false */
-      printBankDetails: boolean;
+      printBankDetails?: boolean;
     };
     BranchUpdate: {
       version: components['schemas']['Version'];
@@ -808,9 +808,9 @@ export interface components {
       code: string;
       name: string;
       /** @default PKR */
-      currency: string;
+      currency?: string;
       /** @default Asia/Karachi */
-      timezone: string;
+      timezone?: string;
       defaultLanguage?: components['schemas']['Language'];
       superAdmin: {
         username: components['schemas']['Username'];

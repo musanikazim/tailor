@@ -43,7 +43,7 @@ export class AppModule {
       imports: [
         CoreModule.forRoot(config),
         // Per-IP limits, applied on the sign-in routes.
-        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 20 }]),
+        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: config.signInRateLimit }]),
         DatabaseModule,
         AuditModule,
         AuthModule,

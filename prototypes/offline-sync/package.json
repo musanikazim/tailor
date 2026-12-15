@@ -1,0 +1,10 @@
+{
+  "name": "@tailor/offline-sync-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Learning prototype for Release 2 offline sync. Not part of the product.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --experimental-strip-types test/"
+  }
+}

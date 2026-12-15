@@ -1,0 +1,96 @@
+# Development stack. Start everything with:
+#
+#   pnpm setup:env          (once, creates .env with random secrets)
+#   docker compose up --build
+#
+# Then open http://localhost:8080. Sample sign-in details are written to
+# sample-credentials.txt by the migrate service on first start.
+
+name: tailor
+
+x-app-env: &app-env
+  env_file:
+    - path: .env
+    - path: .env.custom
+      required: false
+  environment:
+    DATABASE_URL: postgresql://tailor_app:${DB_APP_PASSWORD}@postgres:5432/tailor
+    PLATFORM_DATABASE_URL: postgresql://tailor_platform:${DB_PLATFORM_PASSWORD}@postgres:5432/tailor
+    REDIS_URL: redis://redis:6379
+    STORAGE_URL: http://storage:8333
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file: .env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d tailor']
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    env_file: .env
+    entrypoint: ['/bin/sh', '/start.sh']
+    volumes:
+      - ./deploy/storage/start.sh:/start.sh:ro
+      - storage-data:/data
+
+  # Applies migrations, then loads the sample shops once. Only this service
+  # gets the owner role's password.
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: migrate }
+    env_file:
+      - path: .env
+      - path: .env.custom
+        required: false
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://tailor_owner:${DB_OWNER_PASSWORD}@postgres:5432/tailor
+      SEED_SAMPLE_DATA: 'true'
+      SAMPLE_CREDENTIALS_FILE: /output/sample-credentials.txt
+    volumes:
+      # The seed writes sample-credentials.txt to the repository root.
+      - ./:/output
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: api }
+    <<: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      storage: { condition: service_started }
+
+  worker:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: worker }
+    <<: *app-env
+    depends_on:
+      redis: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: web }
+    ports:
+      - '8080:8080'
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:
