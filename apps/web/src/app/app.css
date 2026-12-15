@@ -218,6 +218,55 @@
   font-weight: 700;
 }
 
+/* A value changed by an alteration: highlighted so the tailor sees it. */
+.values-list .is-changed {
+  background: var(--tl-status-gold);
+  border-block-end: 2px solid var(--tl-gold);
+}
+
+/* Work list (TSD "My work"): large cards that stack on a phone. */
+.work-tabs {
+  align-items: end;
+  margin-block-end: 1rem;
+}
+
+.work-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: 1rem;
+}
+
+.work-cards .tl-button {
+  min-height: 2.75rem;
+}
+
+.piece-row {
+  border-block-start: 1px solid var(--tl-border);
+  padding-block: 0.75rem;
+}
+
+.piece-actions {
+  margin-block-start: 0.5rem;
+}
+
+.piece-panel {
+  border: 1px solid var(--tl-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-block-start: 0.5rem;
+  background: var(--tl-cream);
+}
+
+.alteration-list {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+}
+
+.stage-row {
+  border-block-end: 1px solid var(--tl-border);
+  padding-block: 0.75rem;
+}
+
 .money-form {
   border-block-start: 1px solid var(--tl-border);
   margin-block-start: 1rem;

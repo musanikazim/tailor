@@ -31,4 +31,8 @@ export interface ReceiptLabels {
   yes: string;
   no: string;
   pieceOf: string;
+  /** Heading for an alteration request on the tailor slip. */
+  alteration: string;
+  /** Note under it: values marked * have changed. */
+  changed: string;
 }

@@ -37,7 +37,9 @@
     "account": "My account",
     "shops": "Shops",
     "fields": "Field library",
-    "forms": "Forms"
+    "forms": "Forms",
+    "delivery": "Delivery",
+    "stages": "Work stages"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -155,6 +157,7 @@
     "work.update_status": "Update work status",
     "work.assign": "Reassign work",
     "work.alter": "Record alterations",
+    "work.undo": "Undo the last work step",
     "payments.view": "View payments and amounts",
     "payments.record": "Record payments",
     "payments.refund": "Give refunds",
@@ -274,7 +277,9 @@
     "NO_NUMBER_FORMAT": "Set the receipt number format for this branch first (Branches).",
     "PREFIX_IN_USE": "Another branch already uses this prefix.",
     "NUMBER_CLASH": "This format could repeat a receipt number already used.",
-    "RECEIPT_NOT_READY": "The PDF is being prepared. Try again in a few seconds."
+    "RECEIPT_NOT_READY": "The PDF is being prepared. Try again in a few seconds.",
+    "STATUS_NOT_ALLOWED": "This change is not allowed in the current status.",
+    "BALANCE_DUE": "The full balance must be paid before any piece is handed over."
   },
   "customers": {
     "new": "New customer",
@@ -449,7 +454,9 @@
     "scanNote": "Shop staff can scan this code to open the order.",
     "yes": "Yes",
     "no": "No",
-    "pieceOf": "{{n}} of {{count}}"
+    "pieceOf": "{{n}} of {{count}}",
+    "alteration": "Alteration",
+    "changed": "Values marked * have changed"
   },
   "orders": {
     "addGarment": "Add a garment",
@@ -495,7 +502,11 @@
     "trialDate": "Trial date",
     "statuses": {
       "draft": "Draft",
-      "submitted": "Submitted"
+      "in_progress": "In progress",
+      "ready": "Ready",
+      "partly_delivered": "Partly delivered",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
     },
     "pieceStatuses": {
       "assigned": "Assigned",
@@ -507,7 +518,8 @@
       "ready_for_delivery": "Ready for delivery",
       "delivered": "Delivered",
       "on_hold": "On hold",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "in_stage": "In a work stage"
     },
     "fieldErrors": {
       "REQUIRED": "Required",
@@ -523,6 +535,17 @@
       "TOO_MANY_DECIMALS": "Too many decimals",
       "UNKNOWN_OPTION": "Not one of the choices",
       "OUT_OF_RANGE": "Out of range"
+    },
+    "editOrder": "Edit order",
+    "revisions": "Revisions",
+    "reviseHelp": "Changes need a reason and make a new revision. Tailors are alerted and their slip shows the new revision.",
+    "saveRevision": "Save changes",
+    "handedOverNote": "A piece of this garment was handed over. Its measurements and charge stay as they are: record an alteration instead.",
+    "quantityUpOnly": "Can only go up. To lower it, cancel pieces.",
+    "parts": {
+      "details": "details",
+      "measurements": "measurements",
+      "charges": "charges"
     }
   },
   "payments": {
@@ -574,5 +597,87 @@
       "RESTART_NEEDS_LETTERS_OR_YEAR": "A yearly restart needs a letter suffix (A, B, ...) or a year ({YYYY} or {YY}), so numbers never repeat.",
       "YEAR_TOKEN_NEEDS_RESTART": "A year in the suffix needs the yearly restart switched on."
     }
+  },
+  "work": {
+    "search": "Search by receipt number or name",
+    "empty": "Nothing here.",
+    "late": "Late",
+    "due": "Due",
+    "assignee": "Given to",
+    "unassigned": "Nobody (queue)",
+    "stitchedBy": "Stitched by",
+    "alteration": "Alteration",
+    "changed": "changed",
+    "moveTo": "Move to {{status}}",
+    "fitAccepted": "Fit accepted",
+    "finalize": "Finalize",
+    "ready": "Ready for delivery",
+    "resume": "Resume",
+    "alter": "Alteration",
+    "hold": "Put on hold",
+    "undo": "Undo last step",
+    "cancelPiece": "Cancel piece",
+    "start": "Start",
+    "request": "Customer's request",
+    "newDate": "New delivery date",
+    "newTrial": "New trial date",
+    "newTrialHint": "Leave empty if no trial is needed",
+    "charge": "Alteration charge",
+    "changesHelp": "Enter only the values that change. The original measurements stay on record.",
+    "sendBack": "Send back to the tailor",
+    "cancelStarted": "Work has started: say how much of the charge the shop keeps.",
+    "cancelNotStarted": "Work has not started: the full charge is returned unless you keep a part.",
+    "fabricReturned": "Fabric returned to the customer",
+    "keptCharge": "Amount the shop keeps",
+    "cancelled": "Cancelled",
+    "done": "done",
+    "open": "open",
+    "history": "History",
+    "cancelOrder": "Cancel order",
+    "cancelOrderHelp": "Every piece still in work is cancelled. Pieces already handed over stay as they are. A refund due is paid from the payments card.",
+    "handover": "Hand over",
+    "handOver": "Hand over ticked pieces",
+    "balanceFirst": "The full balance must be paid before any piece is handed over.",
+    "balanceReason": "Reason to hand over with a balance",
+    "nothingReady": "No order has pieces ready for delivery.",
+    "readyCount": "{{count}} ready",
+    "queues": {
+      "mine": "Mine",
+      "unassigned": "Unassigned",
+      "all": "All"
+    },
+    "actions": {
+      "submit": "Created",
+      "advance": "Moved on",
+      "finalize": "Finalized",
+      "ready": "Made ready",
+      "alter": "Alteration",
+      "deliver": "Handed over",
+      "hold": "Put on hold",
+      "resume": "Resumed",
+      "cancel": "Cancelled",
+      "undo": "Undone",
+      "assign": "Given to"
+    }
+  },
+  "stages": {
+    "stitching": "Stitching",
+    "trial": "Trial",
+    "finishing": "Checking and finishing",
+    "delivery": "Delivery",
+    "help": "Each stage hands its pieces to a default person, or to everyone with the default role. Added stages run before or after stitching, in the order shown. Switch a stage off instead of deleting it.",
+    "newStage": "New stage",
+    "up": "Up",
+    "down": "Down",
+    "nameEn": "Name (English)",
+    "nameUr": "Name (Urdu)",
+    "position": "Runs",
+    "before_stitching": "Before stitching",
+    "after_stitching": "After stitching",
+    "defaultUser": "Default person",
+    "defaultRole": "Default role (queue)",
+    "nobody": "Nobody",
+    "enabled": "Switched on",
+    "add": "Add a stage"
   }
 }

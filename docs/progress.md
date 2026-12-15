@@ -375,6 +375,117 @@ reaches users without `payments.view` or the tailor slip.
   queue).
 - C2: the order status list and how each is worked out from the pieces.
 
+## Step 4: work list, stages, alterations, cancellation and delivery (15 Dec 2026)
+
+### Built
+
+- Stages: Stitching, Trial, Finishing and Delivery are built in. The owner can
+  rename them, switch Trial off, set a default person or role per stage, and
+  add stages before or after Stitching (Settings, Stages).
+- My work: three queues, Mine, Unassigned (pieces waiting in a stage of one of
+  my roles) and All (for users who may see every order). Search, late pieces
+  first, then by due date. No amounts anywhere on this screen.
+- Piece moves on the work card and the order page: start, move to the next
+  stage, finalize, ready, hold and resume, alteration, cancel, and undo last
+  step. "Stitched by" is filled from the login, can be any name, and earlier
+  names are suggested.
+- Reassign a piece; the new person sees it at once, the old one does not.
+- Alterations: request text, changed measurements, due date, optional trial
+  date and optional charge. The original values stay on the order; each
+  alteration is listed separately and the tailor slip prints the piece again
+  with the changed values marked.
+- Cancel one piece or the whole order, with reason and "fabric returned".
+- Delivery screen and hand-over card on the order page: tick ready pieces,
+  take the balance, hand over.
+- Edit a submitted order (ORD-7): reason required, a new revision with a full
+  copy, change history (revisions and piece log) on the order page.
+
+### Requirements covered
+
+WRK-1, WRK-2, WRK-4 to WRK-8; CAN-1 and CAN-3; ORD-7; PAY-8. Acceptance test
+"an altered order is delivered and closed" passes through the screens.
+
+Partly or not yet:
+
+- WRK-3: the QR on the slip opens the order page, where staff can move the
+  piece and the log shows who moved it and who stitched it. A separate scan
+  screen inside the app is not built.
+- CAN-2: the answer is stored on every cancellation; the cancellation report
+  comes with reports.
+- ORD-7, CAN-1 "tailor is alerted": the events are written to the outbox
+  (`order.revised`, `piece.cancelled`, `piece.assigned`); sending messages is
+  step 5.
+- ORD-3 fabric photos, ORD-8 to ORD-10 copying orders, CUS-6 customer history:
+  not built yet.
+
+### Tests (all passing at the end of step 4)
+
+| Suite                                       | Tests |
+| ------------------------------------------- | ----- |
+| `packages/rules` (written first)            | 170   |
+| `packages/receipts`                         | 12    |
+| `packages/contract`                         | 4     |
+| `apps/api` (API + database, real app)       | 127   |
+| `apps/worker` (PDF, needs Chromium)         | 2     |
+| `apps/web`                                  | 3     |
+| `packages/ui` translation and colour checks | pass  |
+| `prototypes/offline-sync`                   | 8     |
+| `tests` browser (Playwright)                | 6     |
+
+Done when "an altered order is delivered and closed":
+`tests/e2e/step4.spec.ts` uses three logins at once. The tailor starts the
+piece from the Unassigned queue, the counter finalizes and marks it ready,
+takes the balance and hands it over (order Closed). The owner then adds an
+alteration with a 300 charge: the order reopens with 300 outstanding, the
+tailor sees the changed values marked, the piece goes round again and is
+delivered, and the order closes.
+
+### Choices made
+
+- Decision C1 (shop owner, 15 Dec 2026): Ready and Finalized can go back to
+  Alteration required; "undo last step" needs its own permission
+  (`work.undo`, new, sensitive, owner only at start) and a reason; the trial
+  date is stored on the alteration; added stages sit before or after
+  Stitching; pieces with nobody assigned wait in an Unassigned queue per stage
+  role.
+- Decision C2 (shop owner, 15 Dec 2026): order status is worked out from the
+  pieces: Draft, In progress, Ready, Partly delivered, Closed, Cancelled.
+  Deleted stays a separate flag; "submitted" orders became In progress.
+- All pieces handed over but a balance still owed (only possible with
+  `payments.deliver_with_balance`) stays Partly delivered, not Closed.
+- Undo only reverses a forward step (advance, finalize, ready) and only while
+  the piece has not moved again. Holds, alterations and cancels are not undone.
+- Hold and resume use `work.assign`, as they change who works on the piece.
+- When a piece enters a stage with a default person, it is assigned to them.
+  An unassigned piece is claimed by the first user with the stage's role who
+  moves it.
+- An alteration with a charge needs `payments.view` as well as `work.alter`.
+- The All queue is open to `work.view_all` and to `orders.view`, since order
+  users can already open every order.
+- Form versions can be read by work and order users, so slips and work cards
+  can show labels.
+- An edit after submit refuses value or charge changes on a line that has a
+  piece handed over, and a quantity can only go up (new pieces are added;
+  remove one by cancelling it).
+- Hand-over takes the payment first through the payments endpoint, then
+  checks the C5 rule (`checkHandOver`). With a balance, a reason is required
+  and the audit log gets `order.delivered_with_balance`.
+- Cancel suggests keeping nothing before work starts; after it starts a kept
+  charge must be entered and cannot be more than the piece's charge. Any money
+  to give back is then a normal refund.
+- Migrations now run inside their own transaction (`BEGIN`/`COMMIT` in the
+  file), because Prisma does not wrap them. Enum changes create a new type
+  instead of `ADD VALUE`, which cannot be used in the same transaction.
+
+### Not finished or known issues
+
+- The Counter staff starter role has no `work.alter`, so at the counter only
+  the owner can record an alteration. Needs the shop owner's decision.
+- Urdu text for the new screens (`work.*`, `stages.*`, new `orders.*`) needs
+  the native check.
+- The worker image's Chromium install is still not checked inside Docker
+  (same as step 3).
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

@@ -511,10 +511,14 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Change a draft
-     * @description Only drafts can be changed here. A submitted order returns 409 `ORDER_LOCKED`;
-     *     edits with a reason and a new revision come with step 4 (ORD-7).
-     *     Sending `lines` replaces all lines.
+     * Change a draft, or edit a submitted order with a reason (ORD-7)
+     * @description A draft takes `OrderUpdate` and needs `orders.create`; sending `lines`
+     *     replaces all lines. A submitted order takes `OrderRevise`, needs a reason and
+     *     the permission for each part changed, and saves a new revision. Assigned
+     *     tailors are alerted through the `order.revised` event and their slip shows
+     *     the new revision. Pieces already delivered or cancelled are not changed, so
+     *     values and charges of a line with a delivered piece are refused with 409
+     *     `STATUS_NOT_ALLOWED`: record an alteration instead.
      */
     patch: operations['updateOrder'];
     trace?: never;
@@ -560,6 +564,118 @@ export interface paths {
      *     that are not reversed is refused with 409 `PAYMENTS_EXIST`.
      */
     post: operations['deleteOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/revisions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Revision history of an order (ORD-7)
+     * @description Revision 1 is the order as submitted. Each later revision is an edit with
+     *     its reason and the parts it changed. The list carries no amounts.
+     */
+    get: operations['listOrderRevisions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Status changes, assignments and undos of the order's pieces (WRK-3)
+     * @description Each entry shows who made the change and, for stitching, who stitched it.
+     */
+    get: operations['listOrderEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel every piece still in work (CAN-1 to CAN-3)
+     * @description Pieces already delivered are left as they are. For each piece whose work
+     *     has started, `keptCharges` must say how much of its charge the shop keeps;
+     *     before stitching starts the suggestion is a full refund (nothing kept).
+     *     The tailor is alerted through the `piece.cancelled` event. Money is not
+     *     returned here: a refund due shows as a negative balance and is paid with
+     *     `POST /orders/{id}/refunds`.
+     */
+    post: operations['cancelOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/handover': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What can be handed over now, and the balance to take (Delivery screen)
+     * @description Needs `payments.view` and also `work.update_status`. Lists the order's pieces
+     *     with their status; only Ready for delivery pieces can be ticked.
+     */
+    get: operations['getHandover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/deliveries': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand over pieces (WRK-8, PAY-8)
+     * @description Needs `work.update_status` and also `payments.view`. Shop owner's decision
+     *     C5: the whole order balance must be paid before any piece is handed over,
+     *     even one piece of several. Take the payment first with
+     *     `POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`
+     *     may hand over with a balance and a `reason`; the amount stays outstanding.
+     *     Otherwise 409 `BALANCE_DUE`, with `balance`.
+     */
+    post: operations['deliverPieces'];
     delete?: never;
     options?: never;
     head?: never;
@@ -947,6 +1063,217 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/work-items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * My work, the Unassigned queue, or all work (WRK-1)
+     * @description A work item is one piece. Late work comes first, then by due date. No amounts.
+     *     - `mine`: pieces assigned to me.
+     *     - `unassigned`: pieces with nobody assigned, in stages whose default role I hold.
+     *       With `work.view_all`, every unassigned piece.
+     *     - `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.
+     *     `q` matches a receipt number or the start of the customer's name.
+     *     Finished pieces (delivered, cancelled) are left out unless `status` asks for them.
+     */
+    get: operations['listWorkItems'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One piece, as opened from a scanned slip (WRK-3)
+     * @description Users who see only their own work can open pieces assigned to them, pieces in
+     *     their Unassigned queue, and pieces of orders they can open with `orders.view`.
+     */
+    get: operations['getWorkItem'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}/transitions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change a piece's status
+     * @description The allowed moves and the permission each needs are one table in
+     *     `packages/rules/src/workflow.ts`:
+     *     - `advance` (`work.update_status`): Assigned, then each work step, then
+     *       Stitched. Starting stitching needs `stitchedBy`. When a trial is due the
+     *       piece goes on to Awaiting trial by itself.
+     *     - `finalize` (`work.update_status`): Stitched or Awaiting trial to Finalized.
+     *     - `ready` (`work.update_status`): Finalized to Ready for delivery.
+     *     - `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to
+     *       the same status on resume.
+     *     - `undo` (`work.undo`, decision C1): back to where the last forward step
+     *       started. Needs a `reason`.
+     *     Alterations, cancellation and delivery have their own endpoints. Any other
+     *     move is refused with 409 `STATUS_NOT_ALLOWED`. The tailor of a piece can move
+     *     it only while it is assigned to them or waiting in their Unassigned queue.
+     */
+    post: operations['movePiece'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}/assign': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Give the piece's current stage to someone else (WRK-4)
+     * @description `assigneeId: null` puts the piece back in the stage's Unassigned queue. The
+     *     new person sees it at once and the old one no longer does.
+     */
+    post: operations['assignPiece'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}/alterations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record an alteration and send the piece back to the tailor (WRK-5 to WRK-7)
+     * @description Allowed from Awaiting trial, Finalized, Ready for delivery and Delivered.
+     *     `changes` holds only the values that change; the original values stay on
+     *     record. `trialDate` asks for a new trial before the piece is finalized again.
+     *     A `charge` is added to the order total and needs `payments.view`. An
+     *     alteration on a closed order reopens it.
+     */
+    post: operations['alterPiece'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel one piece (CAN-1 to CAN-3)
+     * @description Needs a reason and whether the fabric was returned. Once work has started,
+     *     `keptCharge` must say how much of the piece charge the shop keeps. A piece
+     *     that was handed over once cannot be cancelled.
+     */
+    post: operations['cancelPiece'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stitchers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Stitcher names used before, for suggestions while typing (WRK-2) */
+    get: operations['listStitchers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/assignees': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Staff and roles that work can be given to
+     * @description Active users with a work permission, optionally only those who can see
+     *     `branchId`, and the shop's roles. Used when reassigning and on the stages screen.
+     */
+    get: operations['listAssignees'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/workflow-stages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The shop's work stages in order */
+    get: operations['listStages'];
+    /**
+     * Save the stages (Proposal "Optional stages", decision C1)
+     * @description Send every stage. Built-in stages keep their place; only the trial can be
+     *     switched off, and each built-in stage takes a default person or role. Added
+     *     stages are placed before or after stitching in the order sent. A stage
+     *     without an `id` is new. Stages are never deleted: switch them off instead.
+     *     A stage switched off is skipped; pieces already in it move on to the next
+     *     enabled step.
+     */
+    put: operations['saveStages'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -974,7 +1301,7 @@ export interface components {
        *     VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
        *     LAST_SUPER_ADMIN, CNIC_EXISTS, ORDER_LOCKED, PAYMENTS_EXIST,
        *     AMOUNT_TOO_HIGH, NO_NUMBER_FORMAT, PREFIX_IN_USE, NUMBER_CLASH,
-       *     RECEIPT_NOT_READY, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+       *     RECEIPT_NOT_READY, STATUS_NOT_ALLOWED, BALANCE_DUE, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
        *     RATE_LIMITED, INTERNAL_ERROR.
        */
       code: string;
@@ -1459,15 +1786,235 @@ export interface components {
       yearlyRestart: boolean;
     };
     /**
-     * @description draft, or submitted. The detailed order status worked out from the pieces
-     *     (In progress, Ready, Closed and so on) is added with the work list in step 4.
+     * @description Worked out from the pieces after every change (decision C2). draft before
+     *     submit; in_progress until every piece still in work is Ready for delivery;
+     *     ready; partly_delivered once some pieces are handed over, and also when all
+     *     are handed over but money is still owed either way; closed when every piece
+     *     is delivered or cancelled and the balance is zero; cancelled when every piece
+     *     is cancelled. Deleted orders are hidden, not a status.
      * @enum {string}
      */
-    OrderStatus: 'draft' | 'submitted';
+    OrderStatus: 'draft' | 'in_progress' | 'ready' | 'partly_delivered' | 'closed' | 'cancelled';
+    /**
+     * @description Actions on a piece. See `POST /work-items/{id}/transitions`.
+     * @enum {string}
+     */
+    MoveAction:
+      | 'advance'
+      | 'finalize'
+      | 'ready'
+      | 'hold'
+      | 'resume'
+      | 'undo'
+      | 'alter'
+      | 'cancel'
+      | 'assign'
+      | 'deliver';
+    StageRef: {
+      id: components['schemas']['Uuid'];
+      /** @description stitching, trial, finishing, delivery, or custom-... for an added stage */
+      key: string;
+      builtIn: boolean;
+      /** @description Added stages only. Built-in names come from the text files. */
+      nameEn: string | null;
+      nameUr: string | null;
+    };
+    Stage: components['schemas']['StageRef'] & {
+      /** @description Added stages only */
+      position: ('before_stitching' | 'after_stitching') | null;
+      sortOrder: number;
+      enabled: boolean;
+      defaultUserId: components['schemas']['Uuid'] | null;
+      defaultRoleId: components['schemas']['Uuid'] | null;
+      version: components['schemas']['Version'];
+    };
+    StageList: {
+      items: components['schemas']['Stage'][];
+    };
+    StageSave: {
+      stages: {
+        id?: components['schemas']['Uuid'];
+        version?: components['schemas']['Version'];
+        nameEn?: string;
+        nameUr?: string | null;
+        /** @enum {string} */
+        position?: 'before_stitching' | 'after_stitching';
+        enabled: boolean;
+        defaultUserId: components['schemas']['Uuid'] | null;
+        defaultRoleId: components['schemas']['Uuid'] | null;
+      }[];
+    };
+    NamedRef: {
+      id: components['schemas']['Uuid'];
+      name: string;
+    };
+    /** @description An alteration request. Its charge is an amount and is listed on `OrderView` only. */
+    Alteration: {
+      id: components['schemas']['Uuid'];
+      requestText: string;
+      changes: components['schemas']['FormValues'];
+      dueDate: components['schemas']['Date'];
+      trialDate: components['schemas']['Date'] | null;
+      fromStatus: components['schemas']['PieceStatus'];
+      createdBy: string | null;
+      createdAt: components['schemas']['Timestamp'];
+      completedAt: components['schemas']['Timestamp'] | null;
+    };
+    /** @description One garment's place in the work. No amounts. */
+    PieceState: {
+      id: components['schemas']['Uuid'];
+      pieceNo: number;
+      /** @description Pieces on the line, so the label reads "pieceNo of quantity" */
+      quantity: number;
+      status: components['schemas']['PieceStatus'];
+      /** @description The stage whose queue the piece is in. Null once finished. */
+      stage: components['schemas']['StageRef'] | null;
+      /** @description On hold only. The status it returns to. */
+      heldFromStatus: components['schemas']['PieceStatus'] | null;
+      assigneeId: components['schemas']['Uuid'] | null;
+      assigneeName: string | null;
+      stitchedBy: string | null;
+      dueDate: components['schemas']['Date'] | null;
+      late: boolean;
+      trialPending: boolean;
+      everDelivered: boolean;
+      cancelReason: string | null;
+      fabricReturned: boolean | null;
+      alterations: components['schemas']['Alteration'][];
+      /** @description Actions this user may take on the piece now */
+      allowed: components['schemas']['MoveAction'][];
+      version: components['schemas']['Version'];
+    };
+    WorkItem: components['schemas']['PieceState'] & {
+      order: {
+        id: components['schemas']['Uuid'];
+        receiptNo: string;
+        revision: number;
+        status: components['schemas']['OrderStatus'];
+        branch: components['schemas']['BranchSummary'];
+        customerName: string;
+        trialDate: components['schemas']['Date'] | null;
+        deliveryDate: components['schemas']['Date'] | null;
+      };
+      line: {
+        id: components['schemas']['Uuid'];
+        form: components['schemas']['LineForm'];
+        instructions: string | null;
+        /** @description The piece's current values, the line's values with its alterations applied in order */
+        values: components['schemas']['FormValues'];
+        /** @description Field keys changed by the open alteration, to highlight */
+        changedKeys: string[];
+      };
+    };
+    PieceMove: {
+      /** @enum {string} */
+      action: 'advance' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
+      version: components['schemas']['Version'];
+      /** @description Needed when stitching starts. Filled from the login and can be changed (WRK-2). */
+      stitchedBy?: string;
+      reason?: string;
+    };
+    PieceAssign: {
+      version: components['schemas']['Version'];
+      assigneeId: components['schemas']['Uuid'] | null;
+    };
+    AlterationCreate: {
+      version: components['schemas']['Version'];
+      requestText: string;
+      changes?: components['schemas']['FormValues'];
+      dueDate: components['schemas']['Date'];
+      trialDate?: components['schemas']['Date'] | null;
+      charge?: components['schemas']['MoneyInput'];
+    };
+    PieceCancel: {
+      version: components['schemas']['Version'];
+      reason: string;
+      fabricReturned: boolean;
+      /** @description Part of the piece charge the shop keeps. Needed once work has started. */
+      keptCharge?: components['schemas']['MoneyInput'];
+    };
+    OrderCancel: {
+      version: components['schemas']['Version'];
+      reason: string;
+      fabricReturned: boolean;
+      keptCharges?: {
+        pieceId: components['schemas']['Uuid'];
+        amount: components['schemas']['MoneyInput'];
+      }[];
+    };
+    Handover: {
+      orderId: components['schemas']['Uuid'];
+      receiptNo: string;
+      customer: components['schemas']['OrderCustomer'];
+      status: components['schemas']['OrderStatus'];
+      currency: string;
+      totals: components['schemas']['OrderTotals'];
+      mayDeliverWithBalance: boolean;
+      pieces: {
+        id: components['schemas']['Uuid'];
+        pieceNo: number;
+        quantity: number;
+        form: components['schemas']['LineForm'];
+        status: components['schemas']['PieceStatus'];
+      }[];
+      version: components['schemas']['Version'];
+    };
+    DeliveryCreate: {
+      version: components['schemas']['Version'];
+      pieceIds: components['schemas']['Uuid'][];
+      /** @description Needed to hand over with a balance (PAY-8) */
+      reason?: string;
+    };
+    /**
+     * @description Edit a submitted order (ORD-7). Needs a reason and the permission for each
+     *     part changed: `orders.edit.details` for dates, notes and instructions,
+     *     `orders.edit.measurements` for values, `orders.edit.charges` for charges,
+     *     discount and more pieces. Lowering a quantity means cancelling pieces.
+     */
+    OrderRevise: {
+      version: components['schemas']['Version'];
+      reason: string;
+      trialDate?: components['schemas']['Date'] | null;
+      deliveryDate?: components['schemas']['Date'] | null;
+      notes?: string | null;
+      discount?: components['schemas']['MoneyInput'];
+      lines?: {
+        id: components['schemas']['Uuid'];
+        values?: components['schemas']['FormValues'];
+        instructions?: string | null;
+        chargePerPiece?: components['schemas']['MoneyInput'];
+        /** @description Can only go up. New pieces start at the first stage. */
+        quantity?: number;
+        trialDate?: components['schemas']['Date'] | null;
+        deliveryDate?: components['schemas']['Date'] | null;
+      }[];
+    };
+    OrderRevision: {
+      revision: number;
+      reason: string | null;
+      parts: ('details' | 'measurements' | 'charges')[];
+      userName: string | null;
+      at: components['schemas']['Timestamp'];
+    };
+    PieceEvent: {
+      id: components['schemas']['Uuid'];
+      pieceId: components['schemas']['Uuid'];
+      /** @description A move action, or submit for the piece being created */
+      action: string;
+      fromStatus: components['schemas']['PieceStatus'] | null;
+      toStatus: components['schemas']['PieceStatus'];
+      stage: components['schemas']['StageRef'] | null;
+      stitchedBy: string | null;
+      assigneeName: string | null;
+      reason: string | null;
+      userName: string | null;
+      at: components['schemas']['Timestamp'];
+    };
     /** @enum {string} */
     PieceStatus:
       | 'assigned'
       | 'in_stitching'
+      | 'in_stage'
       | 'stitched'
       | 'awaiting_trial'
       | 'finalized'
@@ -1544,15 +2091,7 @@ export interface components {
       nameEn: string;
       nameUr: string | null;
     };
-    Piece: {
-      id: components['schemas']['Uuid'];
-      pieceNo: number;
-      /** @description Pieces on the line, so the label reads "pieceNo of quantity" */
-      quantity: number;
-      status: components['schemas']['PieceStatus'];
-      assigneeId: components['schemas']['Uuid'] | null;
-      stitchedBy: string | null;
-    };
+    Piece: components['schemas']['PieceState'];
     OrderWorkLine: {
       id: components['schemas']['Uuid'];
       position: number;
@@ -1619,6 +2158,17 @@ export interface components {
         reference: string | null;
       } | null;
       totals: components['schemas']['OrderTotals'];
+      /** @description Charges for alterations, added to the total */
+      alterationCharges: {
+        alterationId: components['schemas']['Uuid'];
+        pieceId: components['schemas']['Uuid'];
+        amount: components['schemas']['Money'];
+      }[];
+      /** @description Part of a cancelled piece's charge the shop keeps (CAN-3) */
+      keptCharges: {
+        pieceId: components['schemas']['Uuid'];
+        amount: components['schemas']['Money'];
+      }[];
       createdAt: components['schemas']['Timestamp'];
       updatedAt: components['schemas']['Timestamp'];
       version: components['schemas']['Version'];
@@ -1708,6 +2258,15 @@ export interface components {
       garments: {
         name: string;
         quantity: number;
+        /**
+         * @description Set on the extra entry printed for a piece with an open alteration. Its
+         *     values are the piece's current ones, with changed values marked.
+         */
+        alteration: {
+          requestText: string;
+          dueDate: components['schemas']['Date'];
+          trialDate: components['schemas']['Date'] | null;
+        } | null;
         /** @description Piece labels, such as "1 of 3" */
         pieces: string[];
         trialDate: components['schemas']['Date'] | null;
@@ -1715,6 +2274,7 @@ export interface components {
         groups: {
           title: string;
           items: {
+            changed: boolean;
             label: string;
             value: string;
           }[];
@@ -2904,17 +3464,19 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['OrderUpdate'];
+        'application/json':
+          components['schemas']['OrderUpdate'] | components['schemas']['OrderRevise'];
       };
     };
     responses: {
-      /** @description The changed draft */
+      /** @description The changed order */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OrderView'];
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
         };
       };
       400: components['responses']['ValidationFailed'];
@@ -2983,6 +3545,149 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listOrderRevisions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revisions, oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['OrderRevision'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listOrderEvents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Events, oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['PieceEvent'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  cancelOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderCancel'];
+      };
+    };
+    responses: {
+      /** @description The order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  getHandover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Hand-over details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Handover'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deliverPieces: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeliveryCreate'];
+      };
+    };
+    responses: {
+      /** @description The order after the hand-over */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Handover'];
+        };
       };
       400: components['responses']['ValidationFailed'];
       401: components['responses']['Problem'];
@@ -3734,6 +4439,292 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
+    };
+  };
+  listWorkItems: {
+    parameters: {
+      query?: {
+        queue?: 'mine' | 'unassigned' | 'all';
+        status?: components['schemas']['PieceStatus'];
+        q?: string;
+        branchId?: components['schemas']['Uuid'];
+        orderId?: components['schemas']['Uuid'];
+        late?: boolean;
+        limit?: components['parameters']['Limit'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Work items */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['WorkItem'][];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  getWorkItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The work item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  movePiece: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PieceMove'];
+      };
+    };
+    responses: {
+      /** @description The work item after the move */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  assignPiece: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PieceAssign'];
+      };
+    };
+    responses: {
+      /** @description The work item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  alterPiece: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AlterationCreate'];
+      };
+    };
+    responses: {
+      /** @description The work item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  cancelPiece: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PieceCancel'];
+      };
+    };
+    responses: {
+      /** @description The work item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  listStitchers: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Up to 20 names, most used first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: string[];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  listAssignees: {
+    parameters: {
+      query?: {
+        branchId?: components['schemas']['Uuid'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Users and roles */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            users: components['schemas']['NamedRef'][];
+            roles: components['schemas']['NamedRef'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  listStages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Stages */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StageList'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  saveStages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StageSave'];
+      };
+    };
+    responses: {
+      /** @description Stages */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StageList'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
     };
   };
 }

@@ -265,7 +265,7 @@ describe('submit (ORD-6, acceptance test 1)', () => {
   it('three shirts give total 4,000, 3,000 outstanding and three pieces', async () => {
     const order = await submitted();
     expect(order).toMatchObject({
-      status: 'submitted',
+      status: 'in_progress',
       revision: 1,
       totals: {
         activeCharges: '4500.00',
@@ -552,7 +552,7 @@ describe('receipts (RCP-1, RCP-2, RCP-5, acceptance test 2)', () => {
     const keys = keysOf(res.body);
     for (const key of AMOUNT_KEYS) expect(keys.has(key), key).toBe(false);
     const items = res.body.garments[0].groups.flatMap((g: { items: unknown[] }) => g.items);
-    expect(items).toContainEqual({ label: 'Length', value: '29½"' });
+    expect(items).toContainEqual({ label: 'Length', value: '29½"', changed: false });
     expect(res.body.garments[0].pieces).toEqual(['1 of 3', '2 of 3', '3 of 3']);
     expect(res.body.qrUrl).toBe(`http://localhost:8080/orders/${order.id}`);
   });

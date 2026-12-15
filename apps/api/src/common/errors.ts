@@ -25,6 +25,8 @@ export type ErrorCode =
   | 'PREFIX_IN_USE'
   | 'NUMBER_CLASH'
   | 'RECEIPT_NOT_READY'
+  | 'STATUS_NOT_ALLOWED'
+  | 'BALANCE_DUE'
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'FILE_TOO_LARGE'
   | 'FILE_TYPE_NOT_ALLOWED'
@@ -53,6 +55,8 @@ const STATUS: Record<ErrorCode, number> = {
   PREFIX_IN_USE: 409,
   NUMBER_CLASH: 409,
   RECEIPT_NOT_READY: 409,
+  STATUS_NOT_ALLOWED: 409,
+  BALANCE_DUE: 409,
   IDEMPOTENCY_KEY_REUSED: 422,
   FILE_TOO_LARGE: 413,
   FILE_TYPE_NOT_ALLOWED: 422,
@@ -83,6 +87,8 @@ const TITLE: Record<ErrorCode, string> = {
   PREFIX_IN_USE: 'Another branch already uses this prefix',
   NUMBER_CLASH: 'This format could repeat a receipt number already used',
   RECEIPT_NOT_READY: 'The PDF is being prepared. Try again in a few seconds',
+  STATUS_NOT_ALLOWED: 'This change is not allowed in the current status',
+  BALANCE_DUE: 'The order balance must be paid before hand-over',
   IDEMPOTENCY_KEY_REUSED: 'The Idempotency-Key was already used for a different request',
   FILE_TOO_LARGE: 'The file is larger than 10 MB',
   FILE_TYPE_NOT_ALLOWED: 'Only JPEG, PNG and WebP images are accepted',

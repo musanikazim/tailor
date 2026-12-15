@@ -49,6 +49,8 @@ export const PERMISSIONS = [
   { key: 'work.update_status', group: 'work', sensitive: false },
   { key: 'work.assign', group: 'work', sensitive: false },
   { key: 'work.alter', group: 'work', sensitive: false },
+  // Undo last step (decision C1). Sensitive: each use is audited with its reason.
+  { key: 'work.undo', group: 'work', sensitive: true },
 
   // Payments
   { key: 'payments.view', group: 'payments', sensitive: false },
@@ -183,6 +185,7 @@ export const STARTER_ROLES: readonly StarterRole[] = [
       'work.update_status',
       'work.assign',
       'work.alter',
+      'work.undo',
       'payments.view',
       'payments.record',
       'payments.refund',

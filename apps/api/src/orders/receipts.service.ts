@@ -16,6 +16,7 @@ import {
 } from '@tailor/rules';
 import en from '@tailor/ui/i18n/en.json' with { type: 'json' };
 import ur from '@tailor/ui/i18n/ur.json' with { type: 'json' };
+import { currentValues, openAlteration } from './work-view.js';
 import { AuditService } from '../audit/audit.service.js';
 import { APP_CONFIG, type AppConfig } from '../config.js';
 import { AppError } from '../common/errors.js';
@@ -97,32 +98,59 @@ export class ReceiptsService {
     const labels = LABELS[language];
     return {
       ...(await this.header(order, shop, language)),
-      garments: order.lines.map((line) => {
-        const values = lineValues(line) as Record<string, FieldValue>;
-        const groups = versionDefinition(line)
-          .groups.map((group) => ({
-            title: (language === 'ur' && group.titleUr) || group.titleEn,
-            items: group.fields
-              .filter((field) => field.type !== 'image' && values[field.key] !== undefined)
-              .map((field) => ({
-                label: fieldLabel(field, language),
-                value: showValue(field, values[field.key]!, shop.unit, labels, language),
-              })),
-          }))
-          .filter((group) => group.items.length > 0);
-        return {
+      garments: order.lines.flatMap((line) => {
+        const groupsOf = (values: Record<string, FieldValue>, changed: Set<string>) =>
+          versionDefinition(line)
+            .groups.map((group) => ({
+              title: (language === 'ur' && group.titleUr) || group.titleEn,
+              items: group.fields
+                .filter((field) => field.type !== 'image' && values[field.key] !== undefined)
+                .map((field) => ({
+                  label: fieldLabel(field, language),
+                  value: showValue(field, values[field.key]!, shop.unit, labels, language),
+                  changed: changed.has(field.key),
+                })),
+            }))
+            .filter((group) => group.items.length > 0);
+        const label = (pieceNo: number) =>
+          labels.pieceOf
+            .replace('{{n}}', String(pieceNo))
+            .replace('{{count}}', String(line.quantity));
+        const entry = {
           name: garmentName(line.formVersion, language),
           quantity: line.quantity,
-          pieces: line.pieces.map((p) =>
-            labels.pieceOf
-              .replace('{{n}}', String(p.pieceNo))
-              .replace('{{count}}', String(line.quantity)),
-          ),
+          pieces: line.pieces.map((p) => label(p.pieceNo)),
           trialDate: dateText(line.trialDate),
           deliveryDate: dateText(line.deliveryDate),
-          groups,
+          groups: groupsOf(lineValues(line) as Record<string, FieldValue>, new Set()),
           instructions: line.instructions,
+          alteration: null,
         };
+        // Each piece with an open alteration gets its own entry with its current
+        // values, the changes marked (Proposal "Alterations", step 5).
+        const altered = line.pieces.flatMap((piece) => {
+          const open = openAlteration(piece);
+          if (!open) return [];
+          return [
+            {
+              ...entry,
+              quantity: 1,
+              pieces: [label(piece.pieceNo)],
+              trialDate: dateText(open.trialDate),
+              deliveryDate: dateText(open.dueDate),
+              groups: groupsOf(
+                currentValues(piece, line) as Record<string, FieldValue>,
+                new Set(Object.keys(open.changes as object)),
+              ),
+              alteration: {
+                requestText: open.requestText,
+                dueDate: dateText(open.dueDate)!,
+                trialDate: dateText(open.trialDate),
+              },
+            },
+          ];
+        });
+        return [entry, ...altered];
       }),
     };
   }

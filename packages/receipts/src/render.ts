@@ -73,7 +73,9 @@ export function renderTailorReceipt(receipt: TailorReceipt, options: RenderOptio
             <div class="rc-values">${group.items
               .map(
                 (item) =>
-                  `<div><span>${esc(item.label)}</span><span>${ltr(item.value)}</span></div>`,
+                  `<div${item.changed ? ' class="rc-changed"' : ''}><span>${esc(item.label)}${
+                    item.changed ? ' *' : ''
+                  }</span><span>${ltr(item.value)}</span></div>`,
               )
               .join('')}</div>
           </div>`,
@@ -88,6 +90,11 @@ export function renderTailorReceipt(receipt: TailorReceipt, options: RenderOptio
       return `<section class="rc-garment">
         <h2>${esc(g.name)} &times; ${ltr(g.quantity)}</h2>
         <div class="rc-small">${esc(l.pieces)}: ${g.pieces.map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ')}${dates ? ` &nbsp; ${dates}` : ''}</div>
+        ${
+          g.alteration
+            ? `<div class="rc-instructions"><b>${esc(l.alteration)}:</b> ${esc(g.alteration.requestText)}<div class="rc-small">* ${esc(l.changed)}</div></div>`
+            : ''
+        }
         ${groups}
         ${g.instructions ? `<div class="rc-instructions"><b>${esc(l.instructions)}:</b> ${esc(g.instructions)}</div>` : ''}
       </section>`;

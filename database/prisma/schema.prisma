@@ -510,9 +510,14 @@ model NumberSeries {
   @@map("number_series")
 }
 
+/// Worked out from the pieces after every change (decision C2, rules `orderStatus`).
 enum OrderStatus {
   draft
-  submitted
+  in_progress
+  ready
+  partly_delivered
+  closed
+  cancelled
 
   @@map("order_status")
 }
@@ -520,6 +525,8 @@ enum OrderStatus {
 enum PieceStatus {
   assigned
   in_stitching
+  /// In one of the shop's added stages, such as cutting or embroidery.
+  in_stage
   stitched
   awaiting_trial
   finalized
@@ -593,6 +600,7 @@ model Order {
   payments  Payment[]
   revisions OrderRevision[]
   prints    ReceiptPrint[]
+  alterations Alteration[]
 
   @@unique([shopId, id])
   @@unique([shopId, receiptKey])
@@ -639,24 +647,38 @@ model Piece {
   lineId         String       @map("line_id") @db.Uuid
   /// 1 of 3, 2 of 3 and so on.
   pieceNo        Int          @map("piece_no")
-  status         PieceStatus  @default(assigned)
-  heldFromStatus PieceStatus? @map("held_from_status")
-  assigneeId     String?      @map("assignee_id") @db.Uuid
-  stitchedBy     String?      @map("stitched_by")
-  fabricFileId   String?      @map("fabric_file_id") @db.Uuid
-  fabricNote     String?      @map("fabric_note")
-  cancelCharge   Decimal?     @map("cancel_charge") @db.Decimal(12, 2)
-  fabricReturned Boolean?     @map("fabric_returned")
+  status          PieceStatus  @default(assigned)
+  /// The added stage, while status is in_stage.
+  stageId         String?      @map("stage_id") @db.Uuid
+  heldFromStatus  PieceStatus? @map("held_from_status")
+  heldFromStageId String?      @map("held_from_stage_id") @db.Uuid
+  /// The person for the current stage. Null puts it in the stage role's Unassigned queue.
+  assigneeId      String?      @map("assignee_id") @db.Uuid
+  stitchedBy      String?      @map("stitched_by")
+  fabricFileId    String?      @map("fabric_file_id") @db.Uuid
+  fabricNote      String?      @map("fabric_note")
+  cancelCharge    Decimal?     @map("cancel_charge") @db.Decimal(12, 2)
+  fabricReturned  Boolean?     @map("fabric_returned")
+  cancelReason    String?      @map("cancel_reason")
+  cancelledAt     DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  /// First hand-over. Set once; a piece back for alteration keeps it.
+  deliveredAt     DateTime?    @map("delivered_at") @db.Timestamptz(3)
+  /// First time the fit was accepted. The order's trial date is then used up.
+  finalizedAt     DateTime?    @map("finalized_at") @db.Timestamptz(3)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   version        Int          @default(1)
 
-  order Order     @relation(fields: [shopId, orderId], references: [shopId, id])
-  line  OrderLine @relation(fields: [shopId, lineId], references: [shopId, id])
+  order       Order          @relation(fields: [shopId, orderId], references: [shopId, id])
+  line        OrderLine      @relation(fields: [shopId, lineId], references: [shopId, id])
+  stage       WorkflowStage? @relation(fields: [shopId, stageId], references: [shopId, id])
+  alterations Alteration[]
+  events      PieceEvent[]
 
   @@unique([shopId, id])
   @@unique([lineId, pieceNo])
   @@index([shopId, assigneeId, status])
+  @@index([shopId, status])
   @@map("pieces")
 }
 
@@ -735,4 +757,99 @@ model OutboxEvent {
 
   @@index([processedAt, sequence])
   @@map("outbox_events")
+}
+
+enum StagePosition {
+  before_stitching
+  after_stitching
+
+  @@map("stage_position")
+}
+
+/// Work stages of a shop (TSD workflow_stages). Built-in stages: stitching,
+/// trial, finishing and delivery. Shops add their own, such as cutting or
+/// embroidery, before or after stitching (decision C1). Stages are switched off,
+/// never deleted, so old events keep their meaning.
+model WorkflowStage {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  shopId        String         @map("shop_id") @db.Uuid
+  /// Built-in key, or "custom-..." for an added stage.
+  key           String
+  builtIn       Boolean        @map("built_in")
+  /// Added stages only. Built-in names come from the text files.
+  nameEn        String?        @map("name_en")
+  nameUr        String?        @map("name_ur")
+  /// Added stages only.
+  position      StagePosition?
+  sortOrder     Int            @default(0) @map("sort_order")
+  enabled       Boolean        @default(true)
+  defaultUserId String?        @map("default_user_id") @db.Uuid
+  defaultRoleId String?        @map("default_role_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version       Int            @default(1)
+
+  pieces Piece[]
+
+  @@unique([shopId, id])
+  @@unique([shopId, key])
+  @@map("workflow_stages")
+}
+
+/// An alteration request on one piece (WRK-5, WRK-6). The line's original
+/// values stay as they were; a piece's current values are the line's values
+/// with its alterations applied in order. One open alteration per piece.
+model Alteration {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  shopId      String    @map("shop_id") @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  pieceId     String    @map("piece_id") @db.Uuid
+  requestText String    @map("request_text")
+  /// Changed values only, by field key, in the same shape as the line's values.
+  changes     Json      @default("{}")
+  dueDate     DateTime  @map("due_date") @db.Date
+  /// Set when this alteration needs its own trial (decision C1).
+  trialDate   DateTime? @map("trial_date") @db.Date
+  charge      Decimal   @default(0) @db.Decimal(12, 2)
+  /// Status the piece was in when the request was made.
+  fromStatus  PieceStatus @map("from_status")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Set when the fit is accepted again, or a newer request replaces it.
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [shopId, orderId], references: [shopId, id])
+  piece Piece @relation(fields: [shopId, pieceId], references: [shopId, id])
+
+  @@unique([shopId, id])
+  @@index([pieceId])
+  @@map("alterations")
+}
+
+/// Every status change, assignment and undo of a piece. Add only (WRK-3: who
+/// updated it and who stitched it).
+model PieceEvent {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  shopId      String       @map("shop_id") @db.Uuid
+  orderId     String       @map("order_id") @db.Uuid
+  pieceId     String       @map("piece_id") @db.Uuid
+  /// A rules MoveAction, or "assign".
+  action      String
+  fromStatus  PieceStatus? @map("from_status")
+  toStatus    PieceStatus  @map("to_status")
+  fromStageId String?      @map("from_stage_id") @db.Uuid
+  toStageId   String?      @map("to_stage_id") @db.Uuid
+  stitchedBy  String?      @map("stitched_by")
+  /// Assignee before and after the change, so undo can give the piece back.
+  fromAssigneeId String?   @map("from_assignee_id") @db.Uuid
+  assigneeId  String?      @map("assignee_id") @db.Uuid
+  reason      String?
+  userId      String?      @map("user_id") @db.Uuid
+  at          DateTime     @default(now()) @db.Timestamptz(3)
+
+  piece Piece @relation(fields: [shopId, pieceId], references: [shopId, id])
+
+  @@index([pieceId, at])
+  @@index([shopId, stitchedBy])
+  @@map("piece_events")
 }

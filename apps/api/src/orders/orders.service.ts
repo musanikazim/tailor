@@ -3,6 +3,9 @@ import type {
   OrderDraft,
   OrderLineInput,
   OrderSummary,
+  OrderRevise,
+  OrderRevision as OrderRevisionView,
+  OrderStatus,
   OrderUpdate,
   OrderView,
   OrderWorkView,
@@ -13,6 +16,7 @@ import {
   checkFormValues,
   checkPayment,
   formatMoney,
+  orderStatus,
   parseMoney,
   phoneSearchPrefix,
   type FieldValue,
@@ -34,9 +38,14 @@ import {
   toFullView,
   toSummary,
   toWorkView,
+  versionDefinition,
   type OrderRow,
 } from './order-view.js';
 import { OutboxService } from './outbox.service.js';
+import { WorkContextService } from './work-context.service.js';
+import { stageRow } from './work-view.js';
+
+type RevisionPart = 'details' | 'measurements' | 'charges';
 
 interface Actor {
   principal: ShopPrincipal;
@@ -58,7 +67,7 @@ interface PreparedLine {
 
 export type OrderQuery = PageQuery & {
   q?: string;
-  status?: 'draft' | 'submitted';
+  status?: OrderStatus;
   customerId?: string;
   branchId?: string;
 };
@@ -76,6 +85,7 @@ export class OrdersService {
     private readonly audit: AuditService,
     private readonly numbering: NumberingService,
     private readonly outbox: OutboxService,
+    private readonly context: WorkContextService,
   ) {}
 
   // ------------------------------------------------------------- reading
@@ -104,9 +114,17 @@ export class OrdersService {
   /** The full view with amounts for users with payments.view, the work view for everyone else. */
   async get(principal: ShopPrincipal, id: string): Promise<OrderView | OrderWorkView> {
     const order = await this.find(principal, id);
+    const ctx = await this.context.forPieces(principal, allPieces(order));
     return principal.permissions.has('payments.view')
-      ? toFullView(order, await this.currency())
-      : toWorkView(order);
+      ? toFullView(order, await this.currency(), ctx)
+      : toWorkView(order, ctx);
+  }
+
+  /** The full view of an order just changed, for responses and revision copies. */
+  async fullView(principal: ShopPrincipal, id: string): Promise<OrderView> {
+    const order = await this.reload(id);
+    const ctx = await this.context.forPieces(principal, allPieces(order));
+    return toFullView(order, await this.currency(), ctx);
   }
 
   /** Loads an order the user may see. Deleted orders are not found. */
@@ -158,7 +176,7 @@ export class OrdersService {
       recordId: order.id,
       requestId: actor.requestId,
     });
-    return toFullView(await this.reload(order.id), await this.currency());
+    return this.fullView(actor.principal, order.id);
   }
 
   /** Changes a draft. Sending `lines` replaces every line. */
@@ -204,7 +222,7 @@ export class OrdersService {
     });
     const order = await this.reload(id);
     await this.saveTotal(order);
-    return toFullView(await this.reload(id), await this.currency());
+    return this.fullView(actor.principal, id);
   }
 
   // ------------------------------------------------------------- submit
@@ -236,17 +254,10 @@ export class OrdersService {
     });
     if (errors.length) throw AppError.validation(errors);
 
-    // Pieces: quantity 3 gives 1 of 3, 2 of 3 and 3 of 3 (ORD-2). Assigning
-    // a tailor by default comes with the work list in step 4.
+    // Pieces: quantity 3 gives 1 of 3, 2 of 3 and 3 of 3 (ORD-2), each given
+    // to the default person of the first stage (TSD "Submitting an order").
     for (const line of draft.lines) {
-      await this.db.tx.piece.createMany({
-        data: Array.from({ length: line.quantity }, (_, i) => ({
-          shopId: this.db.shopId,
-          orderId: id,
-          lineId: line.id,
-          pieceNo: i + 1,
-        })),
-      });
+      await this.addPieces(id, line.id, 1, line.quantity, actor);
     }
 
     const number = await this.numbering.issue(this.db.tx, draft.branchId);
@@ -278,7 +289,7 @@ export class OrdersService {
       await this.db.tx.order.update({
         where: { id },
         data: {
-          status: 'submitted',
+          status: 'in_progress',
           receiptNo: number.receiptNo,
           receiptKey: number.receiptKey,
           seriesId: number.seriesId,
@@ -302,7 +313,7 @@ export class OrdersService {
 
     const submitted = await this.reload(id);
     await this.saveTotal(submitted);
-    const view = toFullView(await this.reload(id), await this.currency());
+    const view = await this.fullView(actor.principal, id);
 
     // Revision 1 is a full copy of the order as submitted.
     await this.db.tx.orderRevision.create({
@@ -310,7 +321,7 @@ export class OrdersService {
         shopId: this.db.shopId,
         orderId: id,
         revision: 1,
-        snapshot: view as unknown as Prisma.InputJsonValue,
+        snapshot: { parts: [], order: view } as unknown as Prisma.InputJsonValue,
         userId: actor.principal.userId,
       },
     });
@@ -328,6 +339,228 @@ export class OrdersService {
       revision: 1,
     });
     return view;
+  }
+
+  // ------------------------------------------------------------- edit after submit
+
+  /**
+   * ORD-7, TSD "Editing a submitted order": a reason, the permission for each
+   * part changed, and a new revision saved as a full copy. Pieces already
+   * delivered or cancelled are not changed, so values and charges of a line
+   * with a piece handed over are refused: that is an alteration. Lowering a
+   * quantity means cancelling pieces; raising it adds pieces at the first stage.
+   */
+  async revise(id: string, input: OrderRevise, actor: Actor): Promise<OrderView | OrderWorkView> {
+    await this.find(actor.principal, id);
+    await this.db.tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+    const order = await this.find(actor.principal, id);
+    if (order.status === 'draft') throw new AppError('STATUS_NOT_ALLOWED');
+    if (order.version !== input.version) throw new AppError('VERSION_CONFLICT');
+
+    const errors: FieldError[] = [];
+    const parts = new Set<RevisionPart>();
+    const orderData: Prisma.OrderUncheckedUpdateInput = {};
+    const fields = checkOrderFields(
+      { trialDate: input.trialDate, deliveryDate: input.deliveryDate, discount: input.discount },
+      errors,
+    );
+
+    if (fields.trialDate !== undefined && !sameDate(fields.trialDate, order.trialDate)) {
+      orderData.trialDate = fields.trialDate;
+      parts.add('details');
+    }
+    if (fields.deliveryDate !== undefined && !sameDate(fields.deliveryDate, order.deliveryDate)) {
+      if (fields.deliveryDate === null) errors.push({ field: 'deliveryDate', message: 'REQUIRED' });
+      orderData.deliveryDate = fields.deliveryDate;
+      parts.add('details');
+    }
+    const trial =
+      orderData.trialDate === undefined ? order.trialDate : (orderData.trialDate as Date | null);
+    const delivery =
+      orderData.deliveryDate === undefined
+        ? order.deliveryDate
+        : (orderData.deliveryDate as Date | null);
+    if (trial && delivery && delivery < trial)
+      errors.push({ field: 'deliveryDate', message: 'BEFORE_TRIAL' });
+    if (input.notes !== undefined && (input.notes?.trim() || null) !== order.notes) {
+      orderData.notes = input.notes?.trim() || null;
+      parts.add('details');
+    }
+    if (fields.discount !== undefined && fields.discount !== paisa(order.discount)) {
+      orderData.discount = money(fields.discount);
+      parts.add('charges');
+    }
+
+    // Line changes, checked before anything is saved.
+    const lineUpdates: {
+      id: string;
+      data: Prisma.OrderLineUncheckedUpdateInput;
+      addFrom: number;
+      addTo: number;
+    }[] = [];
+    for (const [i, change] of (input.lines ?? []).entries()) {
+      const at = `lines/${i}`;
+      const line = order.lines.find((l) => l.id === change.id);
+      if (!line) {
+        errors.push({ field: `${at}/id`, message: 'NOT_FOUND' });
+        continue;
+      }
+      const handedOver = line.pieces.some((p) => p.deliveredAt !== null);
+      const data: Prisma.OrderLineUncheckedUpdateInput = {};
+      let addTo = line.quantity;
+
+      if (
+        change.instructions !== undefined &&
+        (change.instructions?.trim() || null) !== line.instructions
+      ) {
+        data.instructions = change.instructions?.trim() || null;
+        parts.add('details');
+      }
+      const lineTrial = dateValue(change.trialDate);
+      const lineDelivery = dateValue(change.deliveryDate);
+      if (lineTrial !== undefined && !sameDate(lineTrial, line.trialDate)) {
+        data.trialDate = lineTrial;
+        parts.add('details');
+      }
+      if (lineDelivery !== undefined && !sameDate(lineDelivery, line.deliveryDate)) {
+        data.deliveryDate = lineDelivery;
+        parts.add('details');
+      }
+      const t = lineTrial === undefined ? line.trialDate : lineTrial;
+      const d = lineDelivery === undefined ? line.deliveryDate : lineDelivery;
+      if (t && d && d < t) errors.push({ field: `${at}/deliveryDate`, message: 'BEFORE_TRIAL' });
+
+      if (change.values !== undefined) {
+        const definition = versionDefinition(line);
+        const check = checkFormValues(definition, change.values);
+        for (const e of check.errors)
+          errors.push({ field: `${at}/values/${e.key}`, message: e.code });
+        const split = splitValues(definition, check.values);
+        if (
+          JSON.stringify(split) !==
+          JSON.stringify({ measurements: line.measurements, choices: line.choices })
+        ) {
+          if (handedOver) throw new AppError('STATUS_NOT_ALLOWED');
+          data.measurements = split.measurements as Prisma.InputJsonValue;
+          data.choices = split.choices as Prisma.InputJsonValue;
+          parts.add('measurements');
+        }
+      }
+      if (change.chargePerPiece !== undefined) {
+        const charge = parseMoney(change.chargePerPiece);
+        if (charge === null) errors.push({ field: `${at}/chargePerPiece`, message: 'INVALID' });
+        else if (charge !== paisa(line.chargePerPiece)) {
+          if (handedOver) throw new AppError('STATUS_NOT_ALLOWED');
+          data.chargePerPiece = money(charge);
+          parts.add('charges');
+        }
+      }
+      if (change.quantity !== undefined && change.quantity !== line.quantity) {
+        if (change.quantity < line.quantity) {
+          errors.push({ field: `${at}/quantity`, message: 'CANCEL_PIECES_INSTEAD' });
+        } else {
+          data.quantity = change.quantity;
+          addTo = change.quantity;
+          parts.add('charges');
+        }
+      }
+      if (Object.keys(data).length) {
+        lineUpdates.push({ id: line.id, data, addFrom: line.quantity + 1, addTo });
+      }
+    }
+
+    if (errors.length) throw AppError.validation(errors);
+    if (parts.size === 0) throw AppError.validation([{ field: 'reason', message: 'NO_CHANGES' }]);
+    for (const part of parts) {
+      if (!actor.principal.permissions.has(`orders.edit.${part}`)) {
+        throw new AppError('PERMISSION_DENIED');
+      }
+    }
+
+    const before = await this.fullView(actor.principal, id);
+    for (const update of lineUpdates) {
+      await this.db.tx.orderLine.update({
+        where: { id: update.id },
+        data: { ...update.data, version: { increment: 1 } },
+      });
+      if (update.addTo >= update.addFrom) {
+        await this.addPieces(id, update.id, update.addFrom, update.addTo, actor);
+      }
+    }
+    const revision = order.revision + 1;
+    await this.db.tx.order.update({
+      where: { id },
+      data: { ...orderData, revision, version: { increment: 1 } },
+    });
+
+    // PAY-1: the discount never exceeds the charges of active pieces.
+    const changed = await this.reload(id);
+    const totals = orderTotals(changed);
+    if (paisa(changed.discount) > totals.activeCharges) {
+      throw AppError.validation([{ field: 'discount', message: 'MORE_THAN_CHARGES' }]);
+    }
+    await this.saveTotal(changed);
+    const after = await this.fullView(actor.principal, id);
+
+    const reason = input.reason.trim();
+    await this.db.tx.orderRevision.create({
+      data: {
+        shopId: this.db.shopId,
+        orderId: id,
+        revision,
+        snapshot: { parts: [...parts], order: after } as unknown as Prisma.InputJsonValue,
+        reason,
+        userId: actor.principal.userId,
+      },
+    });
+    await this.audit.record({
+      userId: actor.principal.userId,
+      action: 'order.revised',
+      record: 'order',
+      recordId: id,
+      oldValue: { revision: order.revision, total: before.totals.total },
+      newValue: { revision, parts: [...parts], total: after.totals.total },
+      reason,
+      requestId: actor.requestId,
+    });
+    // Assigned tailors are alerted, and their slip shows the new revision.
+    await this.outbox.add('order.revised', {
+      orderId: id,
+      revision,
+      parts: [...parts],
+      assignees: [
+        ...new Set(
+          allPieces(changed)
+            .map((p) => p.assigneeId)
+            .filter((x): x is string => !!x),
+        ),
+      ],
+    });
+    return this.get(actor.principal, id);
+  }
+
+  /** Revision history, oldest first. No amounts. */
+  async revisions(principal: ShopPrincipal, id: string): Promise<{ items: OrderRevisionView[] }> {
+    await this.find(principal, id);
+    const rows = await this.db.tx.orderRevision.findMany({
+      where: { orderId: id },
+      orderBy: { revision: 'asc' },
+      select: { revision: true, reason: true, userId: true, at: true, snapshot: true },
+    });
+    const users = await this.db.tx.user.findMany({
+      where: { id: { in: rows.map((r) => r.userId).filter((x): x is string => !!x) } },
+      select: { id: true, displayName: true },
+    });
+    const names = new Map(users.map((u) => [u.id, u.displayName]));
+    return {
+      items: rows.map((r) => ({
+        revision: r.revision,
+        reason: r.reason,
+        parts: (r.snapshot as { parts?: RevisionPart[] }).parts ?? [],
+        userName: r.userId ? (names.get(r.userId) ?? null) : null,
+        at: r.at.toISOString(),
+      })),
+    };
   }
 
   // ------------------------------------------------------------- delete
@@ -381,13 +614,56 @@ export class OrdersService {
 
   // ------------------------------------------------------------- helpers
 
-  /** Keeps orders.total and orders.paid in step with the lines and payments. */
+  /**
+   * Keeps orders.total, orders.paid and the order status in step with the
+   * lines, pieces and payments. Called in the same transaction as every change.
+   * The status is worked out from the pieces (decision C2).
+   */
   async saveTotal(order: OrderRow): Promise<void> {
     const totals = orderTotals(order);
+    const status =
+      order.status === 'draft' ? 'draft' : orderStatus(allPieces(order), totals.balance);
     await this.db.tx.order.update({
       where: { id: order.id },
-      data: { total: money(totals.total), paid: money(totals.paid) },
+      data: { total: money(totals.total), paid: money(totals.paid), status },
     });
+  }
+
+  /**
+   * New pieces of a line, numbered from `from`, at the first stage and with its
+   * default person. Each gets a "submit" event to start its history.
+   */
+  private async addPieces(
+    orderId: string,
+    lineId: string,
+    from: number,
+    to: number,
+    actor: Actor,
+  ): Promise<void> {
+    const ctx = await this.context.build(actor.principal);
+    const first = stageRow({ status: 'assigned', stageId: null }, ctx);
+    for (let pieceNo = from; pieceNo <= to; pieceNo++) {
+      const piece = await this.db.tx.piece.create({
+        data: {
+          shopId: this.db.shopId,
+          orderId,
+          lineId,
+          pieceNo,
+          assigneeId: first?.defaultUserId ?? null,
+        },
+      });
+      await this.db.tx.pieceEvent.create({
+        data: {
+          shopId: this.db.shopId,
+          orderId,
+          pieceId: piece.id,
+          action: 'submit',
+          toStatus: 'assigned',
+          assigneeId: piece.assigneeId,
+          userId: actor.principal.userId,
+        },
+      });
+    }
   }
 
   reload(id: string): Promise<OrderRow> {
@@ -454,18 +730,7 @@ export class OrdersService {
         errors.push({ field: `${at}/deliveryDate`, message: 'BEFORE_TRIAL' });
       }
 
-      // Measurements and other values are kept in separate columns (TSD data model).
-      const measurementKeys = new Set(
-        definition.groups
-          .flatMap((g) => g.fields)
-          .filter((f) => f.type === 'measurement')
-          .map((f) => f.key),
-      );
-      const measurements: Record<string, FieldValue> = {};
-      const choices: Record<string, FieldValue> = {};
-      for (const [key, value] of Object.entries(check.values)) {
-        (measurementKeys.has(key) ? measurements : choices)[key] = value;
-      }
+      const { measurements, choices } = splitValues(definition, check.values);
       prepared.push({
         position: i + 1,
         formVersionId: line.formVersionId,
@@ -508,7 +773,7 @@ export function branchFilter(principal: ShopPrincipal): Prisma.OrderWhereInput {
  * Search by receipt number or customer. A receipt number matches whatever
  * separator, leading zeros or letter case is typed: "mb-1" finds MB/001.
  */
-function searchFilters(q: string): Prisma.OrderWhereInput[] {
+export function searchFilters(q: string): Prisma.OrderWhereInput[] {
   const filters: Prisma.OrderWhereInput[] = [
     { customer: { name: { contains: q, mode: 'insensitive' } } },
   ];
@@ -534,7 +799,10 @@ interface OrderFields {
 }
 
 /** Dates, discount and advance. Undefined means "not sent". */
-function checkOrderFields(input: OrderUpdate | OrderDraft, errors: FieldError[]): OrderFields {
+function checkOrderFields(
+  input: Pick<OrderUpdate, 'trialDate' | 'deliveryDate' | 'discount' | 'advance'>,
+  errors: FieldError[],
+): OrderFields {
   const fields: OrderFields = {
     trialDate: dateValue(input.trialDate),
     deliveryDate: dateValue(input.deliveryDate),
@@ -578,6 +846,30 @@ function checkAmounts(
   else if (advance !== null && advance > charges - discount) {
     errors.push({ field: 'advance/amount', message: 'AMOUNT_TOO_HIGH' });
   }
+}
+
+/** Measurements and other values are kept in separate columns (TSD data model). */
+function splitValues(definition: FormVersionDefinition, values: Record<string, FieldValue>) {
+  const measurementKeys = new Set(
+    definition.groups
+      .flatMap((g) => g.fields)
+      .filter((f) => f.type === 'measurement')
+      .map((f) => f.key),
+  );
+  const measurements: Record<string, FieldValue> = {};
+  const choices: Record<string, FieldValue> = {};
+  for (const [key, value] of Object.entries(values)) {
+    (measurementKeys.has(key) ? measurements : choices)[key] = value;
+  }
+  return { measurements, choices };
+}
+
+function sameDate(a: Date | null, b: Date | null): boolean {
+  return (a?.getTime() ?? null) === (b?.getTime() ?? null);
+}
+
+function allPieces(order: OrderRow) {
+  return order.lines.flatMap((line) => line.pieces);
 }
 
 function existingLines(order: OrderRow) {
