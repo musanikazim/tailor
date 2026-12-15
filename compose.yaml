@@ -87,6 +87,8 @@ services:
     <<: *app-env
     depends_on:
       redis: { condition: service_healthy }
+      # The worker reads the outbox and messages (step 5), so the database must be ready.
+      migrate: { condition: service_completed_successfully }
 
   web:
     build: { context: ., dockerfile: deploy/Dockerfile, target: web }

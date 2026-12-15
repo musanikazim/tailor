@@ -968,6 +968,144 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/settings/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Channels, trial reminder hour and wording (MSG-1 to MSG-3)
+     * @description Every event has wording per channel and language. Wording the shop never
+     *     changed is the built-in text (`custom` is false).
+     */
+    get: operations['getMessageSettings'];
+    /**
+     * Switch channels on or off and change wording (MSG-1, MSG-3)
+     * @description Templates listed are saved; a `null` body, or the built-in text, goes back
+     *     to the built-in wording. Placeholders: `{customer}`, `{shop}`, `{receipt}`,
+     *     `{trialDate}`, `{deliveryDate}`, `{amount}`, `{balance}`. Any other is refused.
+     */
+    put: operations['saveMessageSettings'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/messages/test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send wording to a number or address before saving it (MSG-3)
+     * @description Placeholders are filled with sample values. Works with the channel still off.
+     */
+    post: operations['sendTestMessage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Messages sent to customers, newest first (MSG-5)
+     * @description With `messages.manage`, every message. With `orders.view` only, `orderId`
+     *     is required and the order must be one the user may open.
+     */
+    get: operations['listMessages'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/messages/{id}/resend': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send a message again (MSG-5) */
+    post: operations['resendMessage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/dashboard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dashboard figures for a period (BRD "Dashboard")
+     * @description Dates default to the current month in the shop's time zone. Each figure is
+     *     worked out from the rows of the report it opens. `amounts` is null for
+     *     users without `payments.view`.
+     */
+    get: operations['getDashboard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/reports/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A report as JSON, Excel or PDF (REP-1 to REP-7)
+     * @description - `activity`: orders, pieces handed over and payments per day (REP-1).
+     *     - `order-status`: count and value per order status, orders booked in the period (REP-2).
+     *     - `payments`: payments, refunds and reversals with method and user (REP-3).
+     *     - `outstanding`: balance owed now, with age; dates do not apply (REP-4).
+     *     - `delivery`: orders due or fully handed over in the period, with days late (REP-5).
+     *     - `cancelled`: cancelled pieces and deleted orders (REP-6).
+     *     - `stitching`: pieces and alterations by stitcher and garment (REP-7).
+     *
+     *     Amount columns are left out for users without `payments.view`; the
+     *     `payments` and `outstanding` reports need it. Ask for
+     *     `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (Excel)
+     *     or `application/pdf`; files need `reports.export`.
+     */
+    get: operations['getReport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform/shops': {
     parameters: {
       query?: never;
@@ -2306,6 +2444,127 @@ export interface components {
         displayName: string;
       };
     };
+    /** @enum {string} */
+    MessageChannel: 'sms' | 'whatsapp' | 'email';
+    /** @enum {string} */
+    MessageStatus: 'queued' | 'sent' | 'delivered' | 'failed';
+    /** @enum {string} */
+    MessageEvent:
+      | 'order_submitted'
+      | 'trial_reminder'
+      | 'ready'
+      | 'payment_received'
+      | 'date_changed'
+      | 'order_cancelled';
+    MessageSettings: {
+      channels: components['schemas']['MessageChannelSetting'][];
+      /** @description Connectors available per channel. `test` records the message without sending it. */
+      providers: {
+        sms: string[];
+        whatsapp: string[];
+        email: string[];
+      };
+      /** @description Hour of the day, shop time, when trial reminders go out. */
+      trialReminderHour: number;
+      templates: (components['schemas']['MessageTemplate'] & {
+        custom: boolean;
+      })[];
+    };
+    MessageChannelSetting: {
+      channel: components['schemas']['MessageChannel'];
+      enabled: boolean;
+      provider: string;
+    };
+    MessageTemplate: {
+      event: components['schemas']['MessageEvent'];
+      channel: components['schemas']['MessageChannel'];
+      language: components['schemas']['Language'];
+      body: string;
+    };
+    MessageSettingsSave: {
+      channels: components['schemas']['MessageChannelSetting'][];
+      trialReminderHour: number;
+      templates: {
+        event: components['schemas']['MessageEvent'];
+        channel: components['schemas']['MessageChannel'];
+        language: components['schemas']['Language'];
+        body: string | null;
+      }[];
+    };
+    MessageTest: {
+      channel: components['schemas']['MessageChannel'];
+      language: components['schemas']['Language'];
+      recipient: string;
+      body: string;
+    };
+    Message: {
+      id: components['schemas']['Uuid'];
+      orderId: components['schemas']['Uuid'] | null;
+      /** @description One of MessageEvent, or `test`. */
+      event: string;
+      channel: components['schemas']['MessageChannel'];
+      language: components['schemas']['Language'];
+      recipient: string;
+      body: string;
+      status: components['schemas']['MessageStatus'];
+      attempts: number;
+      error: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      sentAt: string | null;
+      /** Format: date-time */
+      deliveredAt: string | null;
+    };
+    /** @enum {string} */
+    ReportName:
+      | 'activity'
+      | 'order-status'
+      | 'payments'
+      | 'outstanding'
+      | 'delivery'
+      | 'cancelled'
+      | 'stitching';
+    Report: {
+      name: components['schemas']['ReportName'];
+      from: components['schemas']['Date'];
+      to: components['schemas']['Date'];
+      columns: {
+        key: string;
+        /** @enum {string} */
+        type: 'text' | 'number' | 'money' | 'date' | 'yesno';
+      }[];
+      /** @description One object per row, keyed by column. Money is text such as "1500.00". */
+      rows: {
+        [key: string]: string | number | boolean | null;
+      }[];
+      /** @description Sums of the number and money columns. */
+      totals: {
+        [key: string]: string | number | boolean | null;
+      };
+    };
+    Dashboard: {
+      from: components['schemas']['Date'];
+      to: components['schemas']['Date'];
+      counts: {
+        totalOrders: number;
+        pendingOrders: number;
+        underStitching: number;
+        awaitingTrial: number;
+        completed: number;
+        readyForDelivery: number;
+        delivered: number;
+        latePieces: number;
+        trialsToday: number;
+      };
+      /** @description Null without `payments.view`. */
+      amounts: null | {
+        totalOrderValue: components['schemas']['Money'];
+        advancePayments: components['schemas']['Money'];
+        totalPaymentsReceived: components['schemas']['Money'];
+        outstanding: components['schemas']['Money'];
+      };
+    };
   };
   responses: {
     /** @description Problem details */
@@ -2347,6 +2606,13 @@ export interface components {
     IdempotencyKey: string;
     /** @description Language of the receipt. Defaults to the shop's language. */
     ReceiptLanguage: components['schemas']['Language'];
+    /** @description First day, in the shop's time zone. Defaults to the first of this month. */
+    ReportFrom: components['schemas']['Date'];
+    /** @description Last day, at most 366 days after `from`. Defaults to today. */
+    ReportTo: components['schemas']['Date'];
+    ReportBranch: components['schemas']['Uuid'];
+    /** @description Garment type (a form). Orders with at least one such garment. */
+    ReportForm: components['schemas']['Uuid'];
   };
   requestBodies: never;
   headers: never;
@@ -4258,6 +4524,211 @@ export interface operations {
       };
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
+    };
+  };
+  getMessageSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Message settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MessageSettings'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  saveMessageSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MessageSettingsSave'];
+      };
+    };
+    responses: {
+      /** @description The saved settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MessageSettings'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  sendTestMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MessageTest'];
+      };
+    };
+    responses: {
+      /** @description The queued test message */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Message'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  listMessages: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+        orderId?: components['schemas']['Uuid'];
+        status?: components['schemas']['MessageStatus'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Messages */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Message'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  resendMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The message, queued again */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Message'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  getDashboard: {
+    parameters: {
+      query?: {
+        /** @description First day, in the shop's time zone. Defaults to the first of this month. */
+        from?: components['parameters']['ReportFrom'];
+        /** @description Last day, at most 366 days after `from`. Defaults to today. */
+        to?: components['parameters']['ReportTo'];
+        branchId?: components['parameters']['ReportBranch'];
+        /** @description Garment type (a form). Orders with at least one such garment. */
+        formId?: components['parameters']['ReportForm'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Figures */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Dashboard'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  getReport: {
+    parameters: {
+      query?: {
+        /** @description First day, in the shop's time zone. Defaults to the first of this month. */
+        from?: components['parameters']['ReportFrom'];
+        /** @description Last day, at most 366 days after `from`. Defaults to today. */
+        to?: components['parameters']['ReportTo'];
+        branchId?: components['parameters']['ReportBranch'];
+        /** @description Garment type (a form). Orders with at least one such garment. */
+        formId?: components['parameters']['ReportForm'];
+        /** @description Language of the receipt. Defaults to the shop's language. */
+        lang?: components['parameters']['ReceiptLanguage'];
+      };
+      header?: never;
+      path: {
+        name: components['schemas']['ReportName'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The report */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Report'];
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+          'application/pdf': string;
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
     };
   };
   listShops: {

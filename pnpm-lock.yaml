@@ -394,6 +394,12 @@ importers:
       '@nestjs/platform-express':
         specifier: ^12.7.0
         version: 12.7.0(@nestjs/common@12.7.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@10.2.2))(@nestjs/core@12.7.0)(rxjs@7.8.2)(supports-color@10.2.2)
+      '@tailor/database':
+        specifier: workspace:*
+        version: link:../../database
+      '@tailor/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       bullmq:
         specifier: ^6.7.14
         version: 6.7.14(ioredis@6.2.0(supports-color@10.2.2))(pg@8.23.1)

@@ -52,22 +52,24 @@ enum MeasurementUnit {
 /// A shop (tenant). Managed by the Platform Admin. Shop staff can read and
 /// change only their own row.
 model Shop {
-  id              String          @id @default(uuid(7)) @db.Uuid
+  id                String          @id @default(uuid(7)) @db.Uuid
   /// Typed at sign-in. Stored in upper case.
-  code            String          @unique
-  name            String
-  status          ShopStatus      @default(active)
-  logoFileId      String?         @map("logo_file_id") @db.Uuid
+  code              String          @unique
+  name              String
+  status            ShopStatus      @default(active)
+  logoFileId        String?         @map("logo_file_id") @db.Uuid
   /// ISO 4217 code. Amounts are numeric(12,2) in this currency.
-  currency        String          @default("PKR")
-  timezone        String          @default("Asia/Karachi")
-  defaultLanguage Language        @default(en) @map("default_language")
-  unit            MeasurementUnit @default(inch)
+  currency          String          @default("PKR")
+  timezone          String          @default("Asia/Karachi")
+  /// Hour of the day (shop time) when trial reminders are sent (TSD "Messages").
+  trialReminderHour Int             @default(10) @map("trial_reminder_hour")
+  defaultLanguage   Language        @default(en) @map("default_language")
+  unit              MeasurementUnit @default(inch)
   /// Other business settings. Shape is defined by ShopSettings in openapi.yaml.
-  settings        Json            @default("{}")
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version         Int             @default(1)
+  settings          Json            @default("{}")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version           Int             @default(1)
 
   branches Branch[]
   users    User[]
@@ -593,13 +595,13 @@ model Order {
   updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int            @default(1)
 
-  branch    Branch          @relation(fields: [shopId, branchId], references: [shopId, id])
-  customer  Customer        @relation(fields: [shopId, customerId], references: [shopId, id])
-  lines     OrderLine[]
-  pieces    Piece[]
-  payments  Payment[]
-  revisions OrderRevision[]
-  prints    ReceiptPrint[]
+  branch      Branch          @relation(fields: [shopId, branchId], references: [shopId, id])
+  customer    Customer        @relation(fields: [shopId, customerId], references: [shopId, id])
+  lines       OrderLine[]
+  pieces      Piece[]
+  payments    Payment[]
+  revisions   OrderRevision[]
+  prints      ReceiptPrint[]
   alterations Alteration[]
 
   @@unique([shopId, id])
@@ -641,12 +643,12 @@ model OrderLine {
 
 /// One garment to stitch. Status belongs to each piece (BRD "Work").
 model Piece {
-  id             String       @id @default(uuid(7)) @db.Uuid
-  shopId         String       @map("shop_id") @db.Uuid
-  orderId        String       @map("order_id") @db.Uuid
-  lineId         String       @map("line_id") @db.Uuid
+  id              String       @id @default(uuid(7)) @db.Uuid
+  shopId          String       @map("shop_id") @db.Uuid
+  orderId         String       @map("order_id") @db.Uuid
+  lineId          String       @map("line_id") @db.Uuid
   /// 1 of 3, 2 of 3 and so on.
-  pieceNo        Int          @map("piece_no")
+  pieceNo         Int          @map("piece_no")
   status          PieceStatus  @default(assigned)
   /// The added stage, while status is in_stage.
   stageId         String?      @map("stage_id") @db.Uuid
@@ -665,9 +667,9 @@ model Piece {
   deliveredAt     DateTime?    @map("delivered_at") @db.Timestamptz(3)
   /// First time the fit was accepted. The order's trial date is then used up.
   finalizedAt     DateTime?    @map("finalized_at") @db.Timestamptz(3)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version        Int          @default(1)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int          @default(1)
 
   order       Order          @relation(fields: [shopId, orderId], references: [shopId, id])
   line        OrderLine      @relation(fields: [shopId, lineId], references: [shopId, id])
@@ -800,23 +802,23 @@ model WorkflowStage {
 /// values stay as they were; a piece's current values are the line's values
 /// with its alterations applied in order. One open alteration per piece.
 model Alteration {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  shopId      String    @map("shop_id") @db.Uuid
-  orderId     String    @map("order_id") @db.Uuid
-  pieceId     String    @map("piece_id") @db.Uuid
-  requestText String    @map("request_text")
+  id          String      @id @default(uuid(7)) @db.Uuid
+  shopId      String      @map("shop_id") @db.Uuid
+  orderId     String      @map("order_id") @db.Uuid
+  pieceId     String      @map("piece_id") @db.Uuid
+  requestText String      @map("request_text")
   /// Changed values only, by field key, in the same shape as the line's values.
-  changes     Json      @default("{}")
-  dueDate     DateTime  @map("due_date") @db.Date
+  changes     Json        @default("{}")
+  dueDate     DateTime    @map("due_date") @db.Date
   /// Set when this alteration needs its own trial (decision C1).
-  trialDate   DateTime? @map("trial_date") @db.Date
-  charge      Decimal   @default(0) @db.Decimal(12, 2)
+  trialDate   DateTime?   @map("trial_date") @db.Date
+  charge      Decimal     @default(0) @db.Decimal(12, 2)
   /// Status the piece was in when the request was made.
   fromStatus  PieceStatus @map("from_status")
-  createdById String?   @map("created_by_id") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String?     @map("created_by_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Set when the fit is accepted again, or a newer request replaces it.
-  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  completedAt DateTime?   @map("completed_at") @db.Timestamptz(3)
 
   order Order @relation(fields: [shopId, orderId], references: [shopId, id])
   piece Piece @relation(fields: [shopId, pieceId], references: [shopId, id])
@@ -829,27 +831,111 @@ model Alteration {
 /// Every status change, assignment and undo of a piece. Add only (WRK-3: who
 /// updated it and who stitched it).
 model PieceEvent {
-  id          String       @id @default(uuid(7)) @db.Uuid
-  shopId      String       @map("shop_id") @db.Uuid
-  orderId     String       @map("order_id") @db.Uuid
-  pieceId     String       @map("piece_id") @db.Uuid
+  id             String       @id @default(uuid(7)) @db.Uuid
+  shopId         String       @map("shop_id") @db.Uuid
+  orderId        String       @map("order_id") @db.Uuid
+  pieceId        String       @map("piece_id") @db.Uuid
   /// A rules MoveAction, or "assign".
-  action      String
-  fromStatus  PieceStatus? @map("from_status")
-  toStatus    PieceStatus  @map("to_status")
-  fromStageId String?      @map("from_stage_id") @db.Uuid
-  toStageId   String?      @map("to_stage_id") @db.Uuid
-  stitchedBy  String?      @map("stitched_by")
+  action         String
+  fromStatus     PieceStatus? @map("from_status")
+  toStatus       PieceStatus  @map("to_status")
+  fromStageId    String?      @map("from_stage_id") @db.Uuid
+  toStageId      String?      @map("to_stage_id") @db.Uuid
+  stitchedBy     String?      @map("stitched_by")
   /// Assignee before and after the change, so undo can give the piece back.
-  fromAssigneeId String?   @map("from_assignee_id") @db.Uuid
-  assigneeId  String?      @map("assignee_id") @db.Uuid
-  reason      String?
-  userId      String?      @map("user_id") @db.Uuid
-  at          DateTime     @default(now()) @db.Timestamptz(3)
+  fromAssigneeId String?      @map("from_assignee_id") @db.Uuid
+  assigneeId     String?      @map("assignee_id") @db.Uuid
+  reason         String?
+  userId         String?      @map("user_id") @db.Uuid
+  at             DateTime     @default(now()) @db.Timestamptz(3)
 
   piece Piece @relation(fields: [shopId, pieceId], references: [shopId, id])
 
   @@index([pieceId, at])
   @@index([shopId, stitchedBy])
   @@map("piece_events")
+}
+
+// ---------------------------------------------------------------- Messages (step 5)
+
+enum MessageChannel {
+  sms
+  whatsapp
+  email
+
+  @@map("message_channel")
+}
+
+enum MessageStatus {
+  queued
+  sent
+  delivered
+  failed
+
+  @@map("message_status")
+}
+
+/// One row per channel the shop has set up. A channel with no row is off (MSG-1).
+model MessageChannelSetting {
+  shopId               String         @map("shop_id") @db.Uuid
+  channel              MessageChannel
+  enabled              Boolean        @default(false)
+  /// Connector name in the worker, such as "test".
+  provider             String         @default("test")
+  /// Provider credentials, AES-256-GCM. Never returned by the API.
+  credentialsEncrypted String?        @map("credentials_encrypted")
+  updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version              Int            @default(1)
+
+  @@id([shopId, channel])
+  @@map("message_channels")
+}
+
+/// Wording the shop changed. Events without a row use the built-in wording
+/// from packages/rules (DEFAULT_TEMPLATES).
+model MessageTemplate {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  shopId    String         @map("shop_id") @db.Uuid
+  /// One of MESSAGE_EVENTS in packages/rules.
+  event     String
+  channel   MessageChannel
+  language  Language
+  body      String
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([shopId, event, channel, language])
+  @@map("message_templates")
+}
+
+/// A message to a customer (MSG-5). Written by the worker, never by a screen
+/// directly, apart from test messages and resends.
+model Message {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  shopId      String         @map("shop_id") @db.Uuid
+  orderId     String?        @map("order_id") @db.Uuid
+  customerId  String?        @map("customer_id") @db.Uuid
+  /// One of MESSAGE_EVENTS, or "test".
+  event       String
+  channel     MessageChannel
+  language    Language
+  recipient   String
+  body        String
+  status      MessageStatus  @default(queued)
+  attempts    Int            @default(0)
+  providerId  String?        @map("provider_id")
+  error       String?
+  /// The outbox event or reminder that caused it. Unique per channel, so the
+  /// same event never sends twice.
+  sourceKey   String?        @map("source_key")
+  createdById String?        @map("created_by_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt      DateTime?      @map("sent_at") @db.Timestamptz(3)
+  deliveredAt DateTime?      @map("delivered_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([shopId, id])
+  @@unique([shopId, sourceKey, channel])
+  @@index([shopId, orderId])
+  @@index([shopId, createdAt])
+  @@map("messages")
 }

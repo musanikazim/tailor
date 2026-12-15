@@ -54,6 +54,24 @@ export class JobsService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Asks the worker to send one queued message. If this job is lost, the
+   * worker's sweep finds the message still queued and sends it anyway.
+   */
+  async sendMessage(shopId: string, messageId: string): Promise<void> {
+    await this.queue.add(
+      'message.send',
+      { shopId, messageId },
+      {
+        jobId: `message-${messageId}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 30_000 },
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.events.close();
     await this.queue.close();

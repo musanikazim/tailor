@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHOP_SETTINGS, readShopSettings } from '../src/shop-settings.js';
+import { DEFAULT_SHOP_SETTINGS, formatDate, readShopSettings } from '../src/shop-settings.js';
 
 describe('shop settings', () => {
   it('starts with two-step sign-in off (ACC-4)', () => {
@@ -37,5 +37,13 @@ describe('customer fields setting', () => {
     expect(readShopSettings(stored).customerFields).toEqual([
       { key: 'tribe', labelEn: 'Tribe', labelUr: null },
     ]);
+  });
+});
+
+describe('formatDate', () => {
+  it('writes a date in each shop format', () => {
+    expect(formatDate('2027-01-15', 'DD/MM/YYYY')).toBe('15/01/2027');
+    expect(formatDate('2027-01-15', 'MM/DD/YYYY')).toBe('01/15/2027');
+    expect(formatDate('2027-01-15', 'YYYY-MM-DD')).toBe('2027-01-15');
   });
 });

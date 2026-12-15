@@ -312,3 +312,55 @@
     box-shadow: none;
   }
 }
+
+/* ---------------------------------------------------------------- Dashboard and reports (step 5) */
+.figure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  background: var(--tl-surface);
+  color: inherit;
+  text-decoration: none;
+}
+.figure:hover,
+.figure:focus-visible {
+  border-color: var(--tl-gold);
+}
+.figure-label {
+  font-size: 0.85rem;
+}
+.figure-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--tl-maroon);
+}
+.report-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+.report-table .is-number {
+  text-align: end;
+}
+.report-total td {
+  font-weight: 700;
+  border-block-start: 2px solid var(--tl-maroon);
+}
+.message-template {
+  margin-block-end: 0.75rem;
+}
+@media print {
+  .report-table {
+    font-size: 0.8rem;
+  }
+}

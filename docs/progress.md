@@ -486,6 +486,111 @@ delivered, and the order closes.
 - The worker image's Chromium install is still not checked inside Docker
   (same as step 3).
 
+## Step 5: messages, dashboard and reports (15 Dec 2026)
+
+### Built
+
+- Message settings screen: SMS, WhatsApp and email each switched on or off,
+  a provider per channel, the trial reminder hour, and the wording of every
+  event per channel in English and Urdu, with a test send before saving.
+- Six events: order received, trial reminder, order ready, payment received,
+  date changed and order cancelled. Wording the shop never changed comes from
+  the built-in text in `packages/rules` (`DEFAULT_TEMPLATES`).
+- The worker reads the outbox in order, writes one queued message per
+  switched-on channel for customers who agreed, and sends each through the
+  channel's connector. Three failed attempts mark it failed. Messages list
+  (all messages) and a Messages card on each order page, with Resend.
+- Trial reminders: once a day in the shop's chosen hour, for open orders and
+  open alterations with a trial today; never sent twice.
+- "Share PDF" on the receipt page: the phone's share sheet (WhatsApp, email)
+  where the browser supports it, otherwise a download. Works with every
+  channel off (MSG-6).
+- Dashboard with every BRD figure; each figure opens the report behind it.
+- Reports REP-1 to REP-7 with period, branch and garment filters; view,
+  print, save as Excel (.xlsx) or PDF (printed by the worker).
+
+### Requirements covered
+
+MSG-1 to MSG-6, REP-1 to REP-7, the dashboard table. Acceptance test "a
+ready message arrives and the figures match" passes through the screens.
+
+### Tests (all passing at the end of step 5)
+
+| Suite                                       | Tests |
+| ------------------------------------------- | ----- |
+| `packages/rules` (written first)            | 179   |
+| `packages/receipts`                         | 12    |
+| `packages/contract`                         | 4     |
+| `apps/api` (API + database, real app)       | 141   |
+| `apps/worker` (PDF, needs Chromium)         | 2     |
+| `apps/web`                                  | 3     |
+| `packages/ui` translation and colour checks | pass  |
+| `prototypes/offline-sync`                   | 8     |
+| `tests` browser (Playwright)                | 7     |
+
+`apps/api/test/reports.test.ts` checks that each dashboard figure equals the
+total of its report, that amounts never reach users without
+`payments.view`, branch limits, Excel output, settings validation and the
+outbox events messages are made from. `tests/e2e/step5.spec.ts` switches SMS
+on, makes an order ready and waits for the "Order ready" message to show as
+delivered, then compares the dashboard with the reports and downloads Excel
+and PDF.
+
+### Choices made
+
+- No SMS, WhatsApp or email company has been chosen yet (TSD checklist), so
+  the only connector is `test`: it records the message as delivered and sends
+  nothing. A number ending in 0000 fails, to try failure handling. A real
+  company is one new class in `apps/worker/src/messages/connectors.ts` plus
+  its name in `PROVIDERS` (API). Credentials will be stored encrypted in
+  `message_channels.credentials_encrypted`.
+- "Ready" and "cancelled" follow the whole order's status (new outbox event
+  `order.status_changed`), so a customer gets one message, not one per piece.
+- "Date changed" is sent when an edit after submit moves a trial or delivery
+  date (`datesChanged` on `order.revised`).
+- Messages go out in the shop's main language. Customers have no language
+  field yet.
+- The worker uses the restricted database role like the API. To know which
+  shop to open next it calls three database functions that return only IDs
+  (`pending_outbox_events`, `queued_messages`, `shops_for_reminders`).
+- An outbox event is locked and marked processed in the same transaction as
+  the messages it creates, so two workers never send it twice.
+- Report amounts: the `payments` and `outstanding` reports need
+  `payments.view`; other reports leave their money columns out for users
+  without it. The dashboard's amounts are null for them.
+- Saving a report as Excel or PDF needs `reports.export`; viewing and
+  printing need `reports.view`.
+- Excel files are written by a small built-in writer
+  (`apps/api/src/reports/xlsx.ts`) instead of a large spreadsheet library.
+- Dashboard: "Under stitching" also counts pieces in an added stage
+  (`in_stage`). "Delivered" counts orders whose last piece was handed over in
+  the period. "Advance payments" are payments taken before the order's first
+  hand-over. Pending, stitching, trial, ready, late and trial-today figures are
+  "now" and ignore the period.
+- Reports are limited to 366 days at a time.
+- The Owner starter role does not hold `messages.manage` (Administration
+  group, step 1 decision); the Super Admin and IT Admin set up messages, and
+  everyone who can open an order sees its messages.
+
+### Decisions made without Kazim (easy to change)
+
+Kazim was away and asked for work to continue without waiting. These were
+decided by the safest option and can be changed on request:
+
+- Counter staff starter role now holds `work.alter` (answer to the step 4
+  question; applied to existing shops by the step 5 migration). The owner
+  role of existing shops also gets `work.undo`.
+- Message connector is `test` only until providers are chosen (above).
+- Resend is allowed to users with `messages.manage` or `orders.create`.
+
+### Not finished or known issues
+
+- Real SMS, WhatsApp and email providers: waiting for the choice of companies
+  and their accounts. Delivery reports from providers (`readStatus`) have the
+  interface but no route yet, since no provider exists.
+- Urdu wording of the built-in messages and the new screens needs the native
+  check.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

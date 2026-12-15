@@ -211,6 +211,8 @@ export const STARTER_ROLES: readonly StarterRole[] = [
       'orders.submit',
       'work.view_assigned',
       'work.update_status',
+      // Customers bring garments back to the counter (shop owner, 15 Dec 2026).
+      'work.alter',
       'payments.view',
       'payments.record',
     ],

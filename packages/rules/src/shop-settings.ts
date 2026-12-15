@@ -83,3 +83,11 @@ function isCustomerField(value: unknown): value is CustomerFieldSetting {
     (f.labelUr === null || typeof f.labelUr === 'string')
   );
 }
+
+/** "2027-01-15" in the shop's date format, for messages and printouts. */
+export function formatDate(isoDate: string, format: DateFormat): string {
+  const [y, m, d] = isoDate.slice(0, 10).split('-');
+  if (format === 'MM/DD/YYYY') return `${m}/${d}/${y}`;
+  if (format === 'YYYY-MM-DD') return `${y}-${m}-${d}`;
+  return `${d}/${m}/${y}`;
+}
