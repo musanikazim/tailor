@@ -1,7 +1,7 @@
 /* Page frame. Uses logical properties (start/end) so Urdu mirrors without extra rules. */
 .shell {
   display: grid;
-  grid-template-columns: 15rem 1fr;
+  grid-template-columns: 15rem minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   grid-template-areas:
     'top top'
@@ -80,7 +80,7 @@
 /* Phones: the menu folds away behind a button. */
 @media (max-width: 48rem) {
   .shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'top'
       'nav'

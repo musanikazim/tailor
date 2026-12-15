@@ -1,0 +1,48 @@
+# Checks run on every pull request and on main (TSD "Release process", step 1):
+# formatting, lint, type checks, the contract check, unit and API tests
+# against a real database, and a dependency security scan.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Random secrets for this run only, then the database, cache, storage
+      # and migrations with the sample shops.
+      - run: node deploy/init-env.mjs
+      - run: docker compose up -d --build --wait postgres redis storage
+      - run: docker compose up --build --exit-code-from migrate migrate
+
+      - run: pnpm exec prettier --check .
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm typecheck
+
+      # The generated types must match openapi.yaml, so the API and the
+      # contract cannot drift apart (BRD API-6).
+      - run: pnpm contract:types && git diff --exit-code -- packages/contract
+
+      - run: pnpm test
+
+      # Known vulnerabilities in production dependencies fail the build.
+      - run: pnpm audit --prod --audit-level high

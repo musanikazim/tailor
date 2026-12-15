@@ -811,6 +811,49 @@ automated test that covers it, and says which parts still need a person.
 - Checking that the worker image's Chromium works (the sandbox could not
   download Alpine packages).
 
+## Final check against the BRD (15 Dec 2026)
+
+Every BRD requirement ID was compared with the code, tests and documents.
+Gaps found and fixed:
+
+- **No automatic checks on GitHub** (TSD release process step 1, API-6).
+  Added `.github/workflows/checks.yml`: formatting, lint, build, type checks,
+  generated contract types must match `openapi.yaml`, all unit and API tests
+  against a real database, and `pnpm audit` on production dependencies.
+- **Dependency scan found one high issue**: an old `effect` package pulled
+  in by Prisma's command-line tool. Forced the fixed release with a pnpm
+  override.
+- **Sign-in behind a load balancer**: Nginx replaced the load balancer's
+  `X-Forwarded-Proto: https` with `http`, so secure sign-in cookies would
+  have failed in production. Nginx now passes the incoming value on. New
+  setting `TRUST_PROXY_HOPS` (1 for Nginx alone, 2 behind a load balancer)
+  keeps per-address limits and API client address lists using the real
+  client address.
+- **HTTPS only** (SEC-2): the web server sends `Strict-Transport-Security`.
+- **Health checks on every container** (TSD monitoring): `web` now answers
+  `/health/live` and `/health/ready`.
+- **One request ID from the screen** (TSD tracing): the web app sends
+  `X-Request-Id` with every call.
+- **Backups and restore** (PRF-3): docs/operations.md covers the Docker
+  commands, production layout, backups, the quarterly restore test and
+  alerts. Backups themselves are set up on the managed cloud services.
+- **Phones** (PRF-4): on a phone the customers, orders and delivery lists made
+  the whole page scroll sideways. Wide lists now scroll inside their own box.
+  tests/e2e/phone.spec.ts checks 13 screens at phone width in Urdu.
+
+### Decisions made without Kazim
+
+- Message providers stay switched off for now (Kazim: no accounts yet). All
+  channels start off and every order function works without them.
+- `TRUST_PROXY_HOPS` default 1; production behind a load balancer sets 2.
+
+### Still needs a person
+
+- Urdu text review and printer check (Kazim, later).
+- Safari and Edge on real phones and tablets (only Chromium was available).
+- Outside security tester, load test on the real server, worker image
+  Chromium check, pilot.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

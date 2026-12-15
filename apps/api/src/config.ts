@@ -13,6 +13,8 @@ import { join } from 'node:path';
 export interface AppConfig {
   production: boolean;
   publicUrl: string;
+  /** Proxies in front of the API: 1 for Nginx alone, 2 with a load balancer. */
+  trustProxyHops: number;
   port: number;
   databaseUrl: string;
   /** Database connections each API copy keeps open (DATABASE_POOL_SIZE). */
@@ -73,6 +75,7 @@ export function readConfig(): AppConfig {
   return {
     production: process.env.NODE_ENV === 'production',
     publicUrl: required('PUBLIC_URL').replace(/\/$/, ''),
+    trustProxyHops: Number(process.env.TRUST_PROXY_HOPS ?? 1),
     port: Number(process.env.API_PORT ?? 3000),
     databaseUrl: required('DATABASE_URL'),
     databasePoolSize: Number(process.env.DATABASE_POOL_SIZE ?? 20),

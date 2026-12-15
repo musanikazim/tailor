@@ -58,3 +58,7 @@ minimumReleaseAgeExclude:
   - '@types/react@19.3.4'
   - i18next@27.2.13
   - vite@8.4.4
+# Prisma's command-line tool pulls in an older "effect" with a known
+# regular-expression slowdown (GHSA-7589-6fvf-x4pw). Force the fixed release.
+overrides:
+  effect: '>=3.22.1 <4'

@@ -8,8 +8,13 @@ import { forgetToken, getAccessToken, refresh } from '../auth/session';
  * use nothing else to talk to the server.
  */
 
-/** Adds the sign-in token and language, and retries once after a refresh on 401. */
+/**
+ * Adds the sign-in token, language and a request ID, and retries once after a
+ * refresh on 401. The request ID ties a screen action to the server logs and
+ * the audit entry; a retry keeps the same ID.
+ */
 async function apiFetch(request: Request): Promise<Response> {
+  request.headers.set('X-Request-Id', `web_${crypto.randomUUID()}`);
   const send = async () => {
     const token = await getAccessToken();
     const attempt = request.clone();

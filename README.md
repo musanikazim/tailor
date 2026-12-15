@@ -42,6 +42,9 @@ Settings: technical settings live in `.env`. Put per-installation changes in
 `.env.custom`, which overrides `.env`. Business settings live in the database
 and are changed on screen.
 
+For updates, backups, restore and production setup see
+[docs/operations.md](docs/operations.md).
+
 ## Develop
 
 ```sh
