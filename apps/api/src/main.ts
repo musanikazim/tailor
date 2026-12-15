@@ -29,8 +29,9 @@ export async function createApp(
         ? ['log', 'warn', 'error']
         : ['log', 'warn', 'error', 'debug'],
   });
-  // Behind Nginx: trust X-Forwarded-For for rate limits and X-Forwarded-Proto for cookies.
-  app.set('trust proxy', 1);
+  // Behind Nginx (and in production a load balancer as well): trust that many
+  // X-Forwarded-For hops for rate limits and X-Forwarded-Proto for cookies.
+  app.set('trust proxy', config.trustProxyHops);
   app.disable('x-powered-by');
 
   const contract = loadContract(config.publicUrl);

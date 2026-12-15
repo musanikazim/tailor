@@ -285,6 +285,15 @@ a:hover {
 .tl-table tbody tr:hover {
   background: var(--tl-cream);
 }
+/* On a phone a wide list scrolls sideways inside its own box, so the menu and
+   the rest of the page keep the screen width (PRF-4). */
+@media (max-width: 48rem) {
+  .tl-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
 
 .tl-dialog {
   border: none;
