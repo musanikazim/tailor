@@ -204,6 +204,9 @@ describe('in the database', () => {
         'messages',
         'message_templates',
         'message_channels',
+        'api_clients',
+        'webhook_subscriptions',
+        'webhook_deliveries',
       ]) {
         const { rows } = await appDb.query(`SELECT count(*)::int AS n FROM ${table}`);
         expect(rows[0].n, table).toBe(0);

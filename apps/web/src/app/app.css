@@ -364,3 +364,26 @@
     font-size: 0.8rem;
   }
 }
+
+/* Integrations (step 6) */
+.integration-form {
+  border: 1px solid var(--tl-border);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-block-end: 1rem;
+}
+.name-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.25rem 1rem;
+  border: 0;
+  padding: 0;
+}
+.secret-value {
+  display: block;
+  word-break: break-all;
+  background: var(--tl-cream);
+  padding: 0.5rem;
+  border-radius: 4px;
+  user-select: all;
+}

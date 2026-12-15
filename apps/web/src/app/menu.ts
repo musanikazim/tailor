@@ -40,6 +40,11 @@ export const SHOP_MENU: MenuItem[] = [
   { path: '/settings/branches', label: 'branches', permissions: ['branches.manage'] },
   { path: '/settings/stages', label: 'stages', permissions: ['settings.manage'] },
   { path: '/settings/messages', label: 'messageSettings', permissions: ['messages.manage'] },
+  {
+    path: '/settings/integrations',
+    label: 'integrations',
+    permissions: ['integrations.manage'],
+  },
   { path: '/settings/forms', label: 'forms', permissions: ['forms.manage'] },
   { path: '/settings/fields', label: 'fields', permissions: ['forms.manage'] },
   { path: '/audit', label: 'audit', permissions: ['audit.view'] },

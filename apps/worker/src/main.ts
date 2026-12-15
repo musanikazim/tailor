@@ -19,14 +19,15 @@ import { MessagesService } from './messages/messages.service.js';
 import { OutboxDispatcher } from './outbox.js';
 import { PdfRenderer } from './pdf.js';
 import { Storage } from './storage.js';
+import { WebhookSender } from './webhooks.js';
 
 /**
  * Background worker (TSD "Receipts, messages and webhooks").
  *
  * Each job name is one kind of work: "receipt.pdf" (step 3) and
  * "message.send" (step 5). Timers read the outbox, re-queue messages whose job
- * was lost, and send trial reminders, so a slow provider never delays the
- * counter.
+ * was lost, send trial reminders and send due webhooks (step 6), so a slow
+ * provider or receiver never delays the counter.
  */
 
 /** Queue shared with the API. Each job name is one kind of work. */
@@ -41,6 +42,7 @@ for (const file of ['.env.custom', '.env']) {
 
 /** How often the timers run, in milliseconds. Technical settings, so in .env. */
 const OUTBOX_POLL_MS = Number(process.env.OUTBOX_POLL_MS ?? 2_000);
+const WEBHOOK_POLL_MS = Number(process.env.WEBHOOK_POLL_MS ?? 5_000);
 const SWEEP_MS = 60_000;
 const REMINDER_MS = 10 * 60_000;
 
@@ -70,6 +72,7 @@ class JobRunner implements OnModuleDestroy {
     private readonly storage: Storage,
     private readonly outbox: OutboxDispatcher,
     private readonly messages: MessagesService,
+    private readonly webhooks: WebhookSender,
   ) {
     const connection = redis.duplicate({ maxRetriesPerRequest: null });
     this.worker = new Worker(QUEUE_NAME, (job) => this.run(job), { connection });
@@ -79,6 +82,10 @@ class JobRunner implements OnModuleDestroy {
     );
     this.every(OUTBOX_POLL_MS, 'outbox', async () => {
       for (const d of await this.outbox.run()) await this.queueMessages(d.shopId, d.messageIds);
+    });
+    this.every(WEBHOOK_POLL_MS, 'webhooks', async () => {
+      // Keep sending while full batches come back, then wait for the next tick.
+      while ((await this.webhooks.sendDue()) === 50);
     });
     this.every(SWEEP_MS, 'sweep', () => this.sweep());
     this.every(REMINDER_MS, 'reminders', async () => {
@@ -189,6 +196,7 @@ class HealthController {
     ConnectorRegistry,
     MessagesService,
     OutboxDispatcher,
+    WebhookSender,
   ],
 })
 class WorkerModule {}

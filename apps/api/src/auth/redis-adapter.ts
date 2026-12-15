@@ -15,7 +15,14 @@ const GRANTABLE = new Set([
   'BackchannelAuthenticationRequest',
 ]);
 
-export function redisAdapterFactory(redis: Redis): new (name: string) => Adapter {
+/**
+ * `findClient` answers for the "Client" model: registered API clients are
+ * read from the database instead of Redis (step 6).
+ */
+export function redisAdapterFactory(
+  redis: Redis,
+  findClient: (id: string) => Promise<AdapterPayload | undefined>,
+): new (name: string) => Adapter {
   return class RedisAdapter implements Adapter {
     constructor(private readonly name: string) {}
 
@@ -42,6 +49,7 @@ export function redisAdapterFactory(redis: Redis): new (name: string) => Adapter
     }
 
     async find(id: string): Promise<AdapterPayload | undefined> {
+      if (this.name === 'Client') return findClient(id);
       const data = await redis.get(this.key(id));
       return data ? (JSON.parse(data) as AdapterPayload) : undefined;
     }

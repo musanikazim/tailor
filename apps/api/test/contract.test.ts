@@ -13,6 +13,8 @@ import {
   PERMISSIONS_KEY,
   PLATFORM_KEY,
   PUBLIC_KEY,
+  STAFF_ONLY_KEY,
+  ANY_ACCOUNT_KEY,
 } from '../src/common/decorators.js';
 import { PUBLIC_URL, startApp, type TestContext } from './helpers.js';
 
@@ -21,6 +23,7 @@ interface RouteInfo {
   platform: boolean;
   public: boolean;
   idempotent: boolean;
+  staffOnly: boolean;
 }
 
 let ctx: TestContext;
@@ -51,6 +54,8 @@ beforeAll(async () => {
           platform: read<boolean>(PLATFORM_KEY) === true,
           public: read<boolean>(PUBLIC_KEY) === true,
           idempotent: read<boolean>(IDEMPOTENT_KEY) === true,
+          staffOnly:
+            read<boolean>(STAFF_ONLY_KEY) === true || read<boolean>(ANY_ACCOUNT_KEY) === true,
         });
       }
     }
@@ -60,6 +65,7 @@ afterAll(() => ctx.app.close());
 
 interface Operation {
   'x-permissions'?: string[];
+  'x-staff-only'?: boolean;
   security?: unknown[];
   parameters?: { $ref?: string }[];
 }
@@ -108,6 +114,16 @@ describe('openapi.yaml matches the code', () => {
             `${key}: contract ${JSON.stringify(declared)} vs code ${JSON.stringify(actual)}`,
           );
       }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('operations closed to API clients are marked x-staff-only', () => {
+    const mismatches: string[] = [];
+    for (const [key, operation] of operations) {
+      const route = routes.get(key);
+      if (route && !route.platform && route.staffOnly !== (operation['x-staff-only'] === true))
+        mismatches.push(key);
     }
     expect(mismatches).toEqual([]);
   });

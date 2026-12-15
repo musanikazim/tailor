@@ -26,6 +26,13 @@ export interface AppConfig {
   };
   /** Sign-in requests allowed per IP address per minute. */
   signInRateLimit: number;
+  /** Requests a minute allowed to one API client (step 6). */
+  apiClientRateLimit: number;
+  /**
+   * Lets webhooks reach private addresses and plain http. Development and
+   * automated tests only; never in production (TSD "Webhooks").
+   */
+  webhookAllowPrivate: boolean;
   /** 32-byte key for AES-256-GCM. */
   encryptionKey: Buffer;
   oidc: {
@@ -76,6 +83,8 @@ export function readConfig(): AppConfig {
       secretKey: required('STORAGE_SECRET_KEY'),
     },
     signInRateLimit: Number(process.env.SIGN_IN_RATE_LIMIT ?? 20),
+    apiClientRateLimit: Number(process.env.API_CLIENT_RATE_LIMIT ?? 120),
+    webhookAllowPrivate: process.env.WEBHOOK_ALLOW_PRIVATE === 'true',
     encryptionKey,
     oidc: {
       cookieKeys: required('OIDC_COOKIE_KEYS').split(','),

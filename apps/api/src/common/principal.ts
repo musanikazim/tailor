@@ -1,9 +1,16 @@
 import type { PermissionKey } from '@tailor/rules';
 
-/** A signed-in shop user, as checked by AuthGuard on every request. */
+/**
+ * A caller inside one shop, as checked by AuthGuard on every request: a
+ * signed-in user, or an outside system using an API client (step 6).
+ */
 export interface ShopPrincipal {
   kind: 'shop';
   shopId: string;
+  /**
+   * The user, or for an outside system the API client's ID. It is recorded as
+   * the actor in the audit log and on records the caller creates.
+   */
   userId: string;
   username: string;
   permissions: ReadonlySet<PermissionKey>;
@@ -12,6 +19,8 @@ export interface ShopPrincipal {
   branchIds: readonly string[];
   /** Roles the user holds. A stage's Unassigned queue is shown to its default role. */
   roleIds: readonly string[];
+  /** Set when the caller is an outside system rather than a user. */
+  client?: { id: string; name: string; scopes: readonly string[] };
 }
 
 /** A signed-in Fintizan Platform Admin. Has no access to any shop's data. */

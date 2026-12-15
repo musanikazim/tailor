@@ -207,9 +207,14 @@ export class OrdersController {
     @Req() req: Request,
     @CurrentUser() principal: ShopPrincipal,
   ) {
-    return wantsPdf(req)
-      ? this.receipts.pdf(principal, id, 'tailor', lang).then(pdfFile)
-      : this.receipts.tailor(principal, id, lang);
+    if (wantsPdf(req)) {
+      // The slip's PDF is all measurements; outside systems need measurements:read.
+      if (principal.client && !principal.client.scopes.includes('measurements:read')) {
+        throw new AppError('PERMISSION_DENIED');
+      }
+      return this.receipts.pdf(principal, id, 'tailor', lang).then(pdfFile);
+    }
+    return this.receipts.tailor(principal, id, lang);
   }
 
   @Post(':id/receipts/:kind/prints')

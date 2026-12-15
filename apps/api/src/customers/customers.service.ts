@@ -9,6 +9,7 @@ import {
   readShopSettings,
 } from '@tailor/rules';
 import { AuditService } from '../audit/audit.service.js';
+import { OutboxService } from '../orders/outbox.service.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { AppError, type FieldError } from '../common/errors.js';
 import { pageArgs, toPage, type Page, type PageQuery } from '../common/pagination.js';
@@ -36,6 +37,7 @@ export class CustomersService {
     private readonly db: DatabaseService,
     private readonly crypto: CryptoService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   /** Search by phone (start of the number), exact CNIC or words of the name (CUS-2, CUS-5). */
@@ -104,6 +106,8 @@ export class CustomersService {
       newValue: { name: row.name },
       requestId: actor.requestId,
     });
+    // For webhooks: the ID only, never the customer's details.
+    await this.outbox.add('customer.created', { customerId: row.id });
     return this.get(actor.principal, row.id);
   }
 
@@ -153,6 +157,7 @@ export class CustomersService {
       newValue: { changed },
       requestId: actor.requestId,
     });
+    await this.outbox.add('customer.updated', { customerId: id });
     return this.get(actor.principal, id);
   }
 

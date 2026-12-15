@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tailor Shop Management API
-  version: 1.0.0-step5
+  version: 1.0.0-step6
   description: |
     Public API of the Fintizan Tailor Shop Management System, Release 1.
 
@@ -21,6 +21,15 @@ info:
     any one of them is enough. An empty list means any signed-in user, and `platform`
     means the Platform Admin only. The keys are defined once in
     `packages/rules/src/permissions.ts`.
+
+    Outside systems
+    An outside system uses an API client made by the shop's Super Admin: OAuth 2.0
+    client credentials at `/oidc/token`, or an API key in `X-Api-Key`. Its scopes
+    (listed under `x-scopes` on each operation) decide what it may do, always inside
+    one shop. Amounts are left out without `payments:read`, and measurements come
+    back empty without `measurements:read`. Operations marked `x-staff-only` are for
+    signed-in users only. Each client may send `API_CLIENT_RATE_LIMIT` requests a
+    minute (120 by default); more get 429 `RATE_LIMITED`.
 
     Sign-in
     Staff sign in with OAuth 2.0 authorization code and PKCE at `/oidc`. The sign-in
@@ -44,10 +53,14 @@ tags:
   - name: Files
   - name: Messages
   - name: Reports
+  - name: Integrations
+  - name: Webhooks
   - name: Audit
   - name: Platform
 security:
   - staff: []
+  - client: []
+  - apiKey: []
 paths:
   # ---------------------------------------------------------------- Sign-in
   /auth/interactions/{uid}/sign-in:
@@ -146,6 +159,7 @@ paths:
       operationId: getMe
       summary: Current user, permissions and branches
       x-permissions: []
+      x-staff-only: true
       responses:
         '200':
           description: The signed-in user
@@ -159,6 +173,7 @@ paths:
       operationId: updateMe
       summary: Change the user's own screen language (SHP-5)
       x-permissions: []
+      x-staff-only: true
       requestBody:
         required: true
         content:
@@ -187,6 +202,7 @@ paths:
       operationId: changeMyPassword
       summary: Change the user's own password
       x-permissions: []
+      x-staff-only: true
       requestBody:
         required: true
         content:
@@ -209,6 +225,7 @@ paths:
       operationId: listMyNotifications
       summary: In-app notices for the user, newest first (ACC-10)
       x-permissions: []
+      x-staff-only: true
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -233,6 +250,7 @@ paths:
       operationId: markNotificationRead
       summary: Mark a notice as read
       x-permissions: []
+      x-staff-only: true
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -1848,6 +1866,277 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
 
+  # ---------------------------------------------------------------- Integrations
+  /api-clients:
+    get:
+      tags: [Integrations]
+      operationId: listApiClients
+      summary: Registered outside systems (API-3)
+      x-permissions: [integrations.manage]
+      x-staff-only: true
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: API clients. Secrets are never listed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ApiClient' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Integrations]
+      operationId: createApiClient
+      summary: Register an outside system and tick its scopes (API-2, API-3)
+      description: |
+        `oauth` gives a client ID and secret for the client credentials grant at
+        `/oidc/token` (HTTP Basic authentication). `api_key` gives a key for the
+        `X-Api-Key` header. The secret or key is in this answer only; it is not
+        stored in a readable form and cannot be shown again.
+      x-permissions: [integrations.manage]
+      x-staff-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApiClientCreate' }
+            example:
+              name: Shop website
+              kind: oauth
+              scopes: [customers:write, orders:write, measurements:read]
+      responses:
+        '201':
+          description: The client and its secret, shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiClientSecret' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api-clients/{id}:
+    patch:
+      tags: [Integrations]
+      operationId: updateApiClient
+      summary: Change name, scopes, allowed addresses or expiry
+      x-permissions: [integrations.manage]
+      x-staff-only: true
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApiClientUpdate' }
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiClient' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api-clients/{id}/rotate:
+    post:
+      tags: [Integrations]
+      operationId: rotateApiClient
+      summary: Replace the secret or key; the old one stops working at once
+      x-permissions: [integrations.manage]
+      x-staff-only: true
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The client and its new secret, shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiClientSecret' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api-clients/{id}/revoke:
+    post:
+      tags: [Integrations]
+      operationId: revokeApiClient
+      summary: Stop an outside system at once. Cannot be undone
+      x-permissions: [integrations.manage]
+      x-staff-only: true
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The revoked client
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiClient' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /webhook-subscriptions:
+    get:
+      tags: [Webhooks]
+      operationId: listWebhookSubscriptions
+      summary: Addresses that receive events (API-5)
+      x-permissions: [integrations.manage]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Subscriptions. Secrets are never listed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WebhookSubscription' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Webhooks]
+      operationId: createWebhookSubscription
+      summary: Receive events at an HTTPS address (API-5)
+      description: |
+        Only HTTPS addresses on the public internet are accepted. Each delivery is a
+        POST of a `WebhookEnvelope` with headers `X-Event-Id`, `X-Timestamp` (Unix
+        seconds) and `X-Signature: sha256=<hex>`, the HMAC-SHA256 of
+        `<timestamp>.<body>` with the secret returned here (shown once). A delivery
+        has 10 seconds; failures are tried again after 1, 5 and 30 minutes, then 2, 6
+        and 15 hours, then wait in the failed list for a replay. An event may arrive
+        more than once: skip IDs already seen.
+      x-permissions: [integrations.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookSubscriptionCreate' }
+            example:
+              url: https://example.com/tailor/webhook
+              events: [order.submitted, piece.ready, payment.received]
+      responses:
+        '201':
+          description: The subscription and its signing secret, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription, secret]
+                properties:
+                  subscription: { $ref: '#/components/schemas/WebhookSubscription' }
+                  secret: { type: string }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /webhook-subscriptions/{id}:
+    patch:
+      tags: [Webhooks]
+      operationId: updateWebhookSubscription
+      summary: Change the address or events, or switch it off
+      x-permissions: [integrations.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: { type: integer }
+                url: { type: string, maxLength: 500 }
+                events:
+                  type: array
+                  maxItems: 30
+                  items: { $ref: '#/components/schemas/WebhookEvent' }
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The subscription
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookSubscription' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /webhook-deliveries:
+    get:
+      tags: [Webhooks]
+      operationId: listWebhookDeliveries
+      summary: Deliveries and their attempts, newest first (API-5)
+      x-permissions: [integrations.manage]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: subscriptionId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, succeeded, failed] }
+      responses:
+        '200':
+          description: Deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WebhookDelivery' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /webhook-deliveries/{id}/replay:
+    post:
+      tags: [Webhooks]
+      operationId: replayWebhookDelivery
+      summary: Send a delivery again, with the same body and event ID (API-5)
+      x-permissions: [integrations.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The delivery, waiting to be sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookDelivery' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
   # ---------------------------------------------------------------- Platform
   /platform/shops:
     get:
@@ -2304,6 +2593,36 @@ components:
           refreshUrl: /oidc/token
           scopes:
             openid: Identify the user
+    client:
+      type: oauth2
+      description: |
+        Outside systems registered as API clients (`oauth` kind). Ask for a token at
+        `/oidc/token` with `grant_type=client_credentials`, sending the client ID and
+        secret with HTTP Basic authentication. Tokens last 15 minutes. Leave `scope`
+        out to get every scope the client was given.
+      flows:
+        clientCredentials:
+          tokenUrl: /oidc/token
+          scopes:
+            customers:read: View customers
+            customers:write: Create and update customers
+            orders:read: View orders
+            orders:write: Create, submit and edit orders
+            measurements:read: See measurements and choices (empty without it)
+            workflow:write: Update work status
+            payments:read: See amounts and payments (left out without it)
+            payments:write: Record payments
+            forms:read: View measurement forms
+            forms:write: Manage measurement forms
+            reports:read: Run reports and the dashboard
+            webhooks:manage: Manage webhook subscriptions
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: |
+        Scripts and devices registered as API clients (`api_key` kind). Send the whole
+        key, `key_<id>.<secret>`, shown once when the client is made.
   parameters:
     Id:
       name: id
@@ -4516,3 +4835,207 @@ components:
                 advancePayments: { $ref: '#/components/schemas/Money' }
                 totalPaymentsReceived: { $ref: '#/components/schemas/Money' }
                 outstanding: { $ref: '#/components/schemas/Money' }
+    ApiScope:
+      type: string
+      enum:
+        [
+          customers:read,
+          customers:write,
+          orders:read,
+          orders:write,
+          measurements:read,
+          workflow:write,
+          payments:read,
+          payments:write,
+          forms:read,
+          forms:write,
+          reports:read,
+          webhooks:manage,
+        ]
+    ApiClient:
+      type: object
+      required:
+        [
+          id,
+          name,
+          kind,
+          publicId,
+          scopes,
+          allowedIps,
+          expiresAt,
+          revokedAt,
+          lastUsedAt,
+          createdAt,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        kind: { type: string, enum: [oauth, api_key] }
+        publicId:
+          type: string
+          description: The client ID ("cli_...") or the API key's ID ("key_...").
+        scopes:
+          type: array
+          items: { $ref: '#/components/schemas/ApiScope' }
+        allowedIps:
+          type: array
+          items: { type: string }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+        lastUsedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    ApiClientCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind, scopes]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        kind: { type: string, enum: [oauth, api_key] }
+        scopes:
+          type: array
+          maxItems: 12
+          items: { $ref: '#/components/schemas/ApiScope' }
+        allowedIps:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 45 }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    ApiClientUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        scopes:
+          type: array
+          maxItems: 12
+          items: { $ref: '#/components/schemas/ApiScope' }
+        allowedIps:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 45 }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    ApiClientSecret:
+      type: object
+      required: [client, clientId, clientSecret, apiKey]
+      description: Shown once. Store it in the outside system's own secret store.
+      properties:
+        client: { $ref: '#/components/schemas/ApiClient' }
+        clientId: { type: [string, 'null'] }
+        clientSecret: { type: [string, 'null'] }
+        apiKey:
+          type: [string, 'null']
+          description: The whole value for the X-Api-Key header.
+      example:
+        client:
+          id: 0193b5a4-1f00-7000-8000-000000000001
+          name: Shop website
+          kind: oauth
+          publicId: cli_3f9a2b7c1d4e5f60
+          scopes: [customers:write, orders:write, measurements:read]
+          allowedIps: []
+          expiresAt: null
+          revokedAt: null
+          lastUsedAt: null
+          createdAt: '2027-01-14T09:00:00.000Z'
+          version: 1
+        clientId: cli_3f9a2b7c1d4e5f60
+        clientSecret: kq2...shown-once...Xw
+        apiKey: null
+    WebhookEvent:
+      type: string
+      enum:
+        [
+          customer.created,
+          customer.updated,
+          order.submitted,
+          order.revised,
+          order.cancelled,
+          order.deleted,
+          order.closed,
+          piece.assigned,
+          piece.stitched,
+          piece.alteration_requested,
+          piece.ready,
+          piece.delivered,
+          piece.cancelled,
+          payment.received,
+          payment.refunded,
+          payment.reversed,
+        ]
+    WebhookSubscription:
+      type: object
+      required: [id, url, events, enabled, createdAt, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        url: { type: string }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/WebhookEvent' }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    WebhookSubscriptionCreate:
+      type: object
+      additionalProperties: false
+      required: [url, events]
+      properties:
+        url: { type: string, minLength: 8, maxLength: 500 }
+        events:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { $ref: '#/components/schemas/WebhookEvent' }
+    WebhookDelivery:
+      type: object
+      required:
+        [
+          id,
+          subscriptionId,
+          eventId,
+          event,
+          status,
+          attempts,
+          nextTryAt,
+          lastStatusCode,
+          lastError,
+          createdAt,
+          deliveredAt,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        subscriptionId: { $ref: '#/components/schemas/Uuid' }
+        eventId: { $ref: '#/components/schemas/Uuid' }
+        event: { $ref: '#/components/schemas/WebhookEvent' }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        attempts: { type: integer }
+        nextTryAt: { type: [string, 'null'], format: date-time }
+        lastStatusCode: { type: [integer, 'null'] }
+        lastError: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+    WebhookEnvelope:
+      type: object
+      description: |
+        Body of every webhook POST. `data` holds record IDs and a few plain facts,
+        never names, phone numbers or amounts; fetch the record with your scopes.
+      required: [id, type, apiVersion, occurredAt, data]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        type: { $ref: '#/components/schemas/WebhookEvent' }
+        apiVersion: { type: string, enum: [v1] }
+        occurredAt: { type: string, format: date-time }
+        data: { type: object, additionalProperties: true }
+      example:
+        id: 0193b5a4-2a00-7000-8000-00000000000a
+        type: piece.ready
+        apiVersion: v1
+        occurredAt: '2027-01-14T11:20:00.000Z'
+        data:
+          orderId: 0193b5a4-2b00-7000-8000-00000000000b
+          pieceId: 0193b5a4-2c00-7000-8000-00000000000c
+          from: finalized
+          to: ready_for_delivery
