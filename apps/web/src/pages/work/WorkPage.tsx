@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import type { WorkItem } from '@tailor/contract';
+import { formatDate } from '@tailor/receipts';
+import type { Language } from '@tailor/rules';
+import { Alert, Badge, Card, Ltr, TextField } from '@tailor/ui';
+import { api, errorText, unwrap } from '../../api/client';
+import { can, useMe } from '../../app/me';
+import { ValuesList } from '../ValuesList';
+import { PieceActions, StatusBadge } from './pieces';
+
+type Queue = 'mine' | 'unassigned' | 'all';
+
+/**
+ * My work (WRK-1, TSD "My work"): large cards for phone use, late work first,
+ * the next step as one main button. No amounts anywhere on this page.
+ */
+export function WorkPage() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const [queue, setQueue] = useState<Queue>('mine');
+  const [q, setQ] = useState('');
+  const queryClient = useQueryClient();
+  const items = useQuery({
+    queryKey: ['work-items', queue, q],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/work-items', {
+          params: { query: { queue, ...(q.trim() ? { q: q.trim() } : {}) } },
+        }),
+      ),
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['work-items'] });
+  const queues: Queue[] = can(me.data, 'work.view_all', 'orders.view')
+    ? ['mine', 'unassigned', 'all']
+    : ['mine', 'unassigned'];
+
+  return (
+    <>
+      <h1 className="page-title">{t('menu.myWork')}</h1>
+      <div className="tl-row work-tabs" role="tablist">
+        {queues.map((name) => (
+          <button
+            key={name}
+            role="tab"
+            aria-selected={queue === name}
+            className={`tl-button ${queue === name ? '' : 'tl-button--secondary'}`}
+            onClick={() => setQueue(name)}
+          >
+            {t(`work.queues.${name}`)}
+          </button>
+        ))}
+        <TextField
+          label={t('work.search')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t('orders.searchHint')}
+        />
+      </div>
+      {items.error && <Alert kind="error">{errorText(items.error)}</Alert>}
+      {items.data?.items.length === 0 && <p className="tl-muted">{t('work.empty')}</p>}
+      <div className="work-cards">
+        {items.data?.items.map((item) => (
+          <WorkCard key={item.id} item={item} onChanged={refresh} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function WorkCard({
+  item,
+  onChanged,
+}: {
+  item: WorkItem;
+  onChanged: () => Promise<unknown>;
+}) {
+  const { t, i18n } = useTranslation();
+  const me = useMe();
+  const language: Language = i18n.language === 'ur' ? 'ur' : 'en';
+  const garment = (language === 'ur' && item.line.form.nameUr) || item.line.form.nameEn;
+  const open = item.alterations.find((a) => !a.completedAt);
+
+  return (
+    <Card
+      title={`${garment} · ${t('orders.pieceOf', { n: item.pieceNo, count: item.quantity })}`}
+      actions={
+        <div className="tl-row">
+          {item.late && <Badge tone="red">{t('work.late')}</Badge>}
+          <StatusBadge piece={item} />
+        </div>
+      }
+    >
+      <p>
+        {can(me.data, 'orders.view') ? (
+          <Link to={`/orders/${item.order.id}`}>
+            <Ltr>{item.order.receiptNo}</Ltr>
+          </Link>
+        ) : (
+          <Ltr>{item.order.receiptNo}</Ltr>
+        )}{' '}
+        · {item.order.customerName}
+        {item.order.revision > 1 && (
+          <>
+            {' '}
+            · {t('orders.revision')} {item.order.revision}
+          </>
+        )}
+      </p>
+      <p>
+        {t('work.due')}: <Ltr>{formatDate(item.dueDate)}</Ltr>
+        {item.assigneeName && (
+          <>
+            {' '}
+            · {t('work.assignee')}: {item.assigneeName}
+          </>
+        )}
+        {item.stitchedBy && (
+          <>
+            {' '}
+            · {t('work.stitchedBy')}: {item.stitchedBy}
+          </>
+        )}
+      </p>
+      {open && (
+        <Alert kind="info">
+          <strong>{t('work.alteration')}:</strong> {open.requestText}
+        </Alert>
+      )}
+      <ValuesList
+        versionId={item.line.form.versionId}
+        values={item.line.values}
+        language={language}
+        changed={item.line.changedKeys}
+      />
+      {item.line.instructions && (
+        <p>
+          <strong>{t('forms.instructions')}:</strong> {item.line.instructions}
+        </p>
+      )}
+      <PieceActions
+        piece={item}
+        versionId={item.line.form.versionId}
+        branchId={item.order.branch.id}
+        showMoney={can(me.data, 'payments.view')}
+        onChanged={onChanged}
+      />
+    </Card>
+  );
+}

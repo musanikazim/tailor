@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tailor Shop Management API
-  version: 1.0.0-step3
+  version: 1.0.0-step4
   description: |
     Public API of the Fintizan Tailor Shop Management System, Release 1.
 
@@ -36,6 +36,7 @@ tags:
   - name: Customers
   - name: Forms
   - name: Orders
+  - name: Work
   - name: Payments
   - name: Receipts
   - name: Settings
@@ -841,7 +842,7 @@ paths:
       tags: [Forms]
       operationId: getFormVersion
       summary: Read a published version, as used by an order (FRM-10)
-      x-permissions: [forms.view]
+      x-permissions: [forms.view, orders.view, work.view_assigned, work.view_all]
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -949,25 +950,36 @@ paths:
     patch:
       tags: [Orders]
       operationId: updateOrder
-      summary: Change a draft
+      summary: Change a draft, or edit a submitted order with a reason (ORD-7)
       description: |
-        Only drafts can be changed here. A submitted order returns 409 `ORDER_LOCKED`;
-        edits with a reason and a new revision come with step 4 (ORD-7).
-        Sending `lines` replaces all lines.
-      x-permissions: [orders.create]
+        A draft takes `OrderUpdate` and needs `orders.create`; sending `lines`
+        replaces all lines. A submitted order takes `OrderRevise`, needs a reason and
+        the permission for each part changed, and saves a new revision. Assigned
+        tailors are alerted through the `order.revised` event and their slip shows
+        the new revision. Pieces already delivered or cancelled are not changed, so
+        values and charges of a line with a delivered piece are refused with 409
+        `STATUS_NOT_ALLOWED`: record an alteration instead.
+      x-permissions:
+        [orders.create, orders.edit.details, orders.edit.measurements, orders.edit.charges]
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/OrderUpdate' }
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/OrderUpdate'
+                - $ref: '#/components/schemas/OrderRevise'
       responses:
         '200':
-          description: The changed draft
+          description: The changed order
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrderView' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrderView'
+                  - $ref: '#/components/schemas/OrderWorkView'
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1031,6 +1043,142 @@ paths:
             schema: { $ref: '#/components/schemas/Reason' }
       responses:
         '204': { description: Erased or hidden }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/revisions:
+    get:
+      tags: [Orders]
+      operationId: listOrderRevisions
+      summary: Revision history of an order (ORD-7)
+      description: |
+        Revision 1 is the order as submitted. Each later revision is an edit with
+        its reason and the parts it changed. The list carries no amounts.
+      x-permissions: [orders.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Revisions, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/OrderRevision' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/events:
+    get:
+      tags: [Work]
+      operationId: listOrderEvents
+      summary: Status changes, assignments and undos of the order's pieces (WRK-3)
+      description: Each entry shows who made the change and, for stitching, who stitched it.
+      x-permissions: [orders.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Events, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PieceEvent' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/cancel:
+    post:
+      tags: [Work]
+      operationId: cancelOrder
+      summary: Cancel every piece still in work (CAN-1 to CAN-3)
+      description: |
+        Pieces already delivered are left as they are. For each piece whose work
+        has started, `keptCharges` must say how much of its charge the shop keeps;
+        before stitching starts the suggestion is a full refund (nothing kept).
+        The tailor is alerted through the `piece.cancelled` event. Money is not
+        returned here: a refund due shows as a negative balance and is paid with
+        `POST /orders/{id}/refunds`.
+      x-permissions: [orders.cancel]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderCancel' }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrderView'
+                  - $ref: '#/components/schemas/OrderWorkView'
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/handover:
+    get:
+      tags: [Work]
+      operationId: getHandover
+      summary: What can be handed over now, and the balance to take (Delivery screen)
+      description: |
+        Needs `payments.view` and also `work.update_status`. Lists the order's pieces
+        with their status; only Ready for delivery pieces can be ticked.
+      x-permissions: [payments.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Hand-over details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Handover' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/deliveries:
+    post:
+      tags: [Work]
+      operationId: deliverPieces
+      summary: Hand over pieces (WRK-8, PAY-8)
+      description: |
+        Needs `work.update_status` and also `payments.view`. Shop owner's decision
+        C5: the whole order balance must be paid before any piece is handed over,
+        even one piece of several. Take the payment first with
+        `POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`
+        may hand over with a balance and a `reason`; the amount stays outstanding.
+        Otherwise 409 `BALANCE_DUE`, with `balance`.
+      x-permissions: [work.update_status]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryCreate' }
+      responses:
+        '200':
+          description: The order after the hand-over
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Handover' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1667,6 +1815,295 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
 
+  /work-items:
+    get:
+      tags: [Work]
+      operationId: listWorkItems
+      summary: My work, the Unassigned queue, or all work (WRK-1)
+      description: |
+        A work item is one piece. Late work comes first, then by due date. No amounts.
+        - `mine`: pieces assigned to me.
+        - `unassigned`: pieces with nobody assigned, in stages whose default role I hold.
+          With `work.view_all`, every unassigned piece.
+        - `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.
+        `q` matches a receipt number or the start of the customer's name.
+        Finished pieces (delivered, cancelled) are left out unless `status` asks for them.
+      x-permissions: [work.view_assigned, work.view_all]
+      parameters:
+        - name: queue
+          in: query
+          schema: { type: string, enum: [mine, unassigned, all], default: mine }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PieceStatus' }
+        - name: q
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: branchId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: orderId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: late
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Work items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}:
+    get:
+      tags: [Work]
+      operationId: getWorkItem
+      summary: One piece, as opened from a scanned slip (WRK-3)
+      description: |
+        Users who see only their own work can open pieces assigned to them, pieces in
+        their Unassigned queue, and pieces of orders they can open with `orders.view`.
+      x-permissions: [work.view_assigned, work.view_all, orders.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/transitions:
+    post:
+      tags: [Work]
+      operationId: movePiece
+      summary: Change a piece's status
+      description: |
+        The allowed moves and the permission each needs are one table in
+        `packages/rules/src/workflow.ts`:
+        - `advance` (`work.update_status`): Assigned, then each work step, then
+          Stitched. Starting stitching needs `stitchedBy`. When a trial is due the
+          piece goes on to Awaiting trial by itself.
+        - `finalize` (`work.update_status`): Stitched or Awaiting trial to Finalized.
+        - `ready` (`work.update_status`): Finalized to Ready for delivery.
+        - `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to
+          the same status on resume.
+        - `undo` (`work.undo`, decision C1): back to where the last forward step
+          started. Needs a `reason`.
+        Alterations, cancellation and delivery have their own endpoints. Any other
+        move is refused with 409 `STATUS_NOT_ALLOWED`. The tailor of a piece can move
+        it only while it is assigned to them or waiting in their Unassigned queue.
+      x-permissions: [work.update_status, work.assign, work.undo]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceMove' }
+      responses:
+        '200':
+          description: The work item after the move
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/assign:
+    post:
+      tags: [Work]
+      operationId: assignPiece
+      summary: Give the piece's current stage to someone else (WRK-4)
+      description: |
+        `assigneeId: null` puts the piece back in the stage's Unassigned queue. The
+        new person sees it at once and the old one no longer does.
+      x-permissions: [work.assign]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceAssign' }
+      responses:
+        '200':
+          description: The work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/alterations:
+    post:
+      tags: [Work]
+      operationId: alterPiece
+      summary: Record an alteration and send the piece back to the tailor (WRK-5 to WRK-7)
+      description: |
+        Allowed from Awaiting trial, Finalized, Ready for delivery and Delivered.
+        `changes` holds only the values that change; the original values stay on
+        record. `trialDate` asks for a new trial before the piece is finalized again.
+        A `charge` is added to the order total and needs `payments.view`. An
+        alteration on a closed order reopens it.
+      x-permissions: [work.alter]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlterationCreate' }
+      responses:
+        '200':
+          description: The work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/cancel:
+    post:
+      tags: [Work]
+      operationId: cancelPiece
+      summary: Cancel one piece (CAN-1 to CAN-3)
+      description: |
+        Needs a reason and whether the fabric was returned. Once work has started,
+        `keptCharge` must say how much of the piece charge the shop keeps. A piece
+        that was handed over once cannot be cancelled.
+      x-permissions: [orders.cancel]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceCancel' }
+      responses:
+        '200':
+          description: The work item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /stitchers:
+    get:
+      tags: [Work]
+      operationId: listStitchers
+      summary: Stitcher names used before, for suggestions while typing (WRK-2)
+      x-permissions: [work.update_status]
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Up to 20 names, most used first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /assignees:
+    get:
+      tags: [Work]
+      operationId: listAssignees
+      summary: Staff and roles that work can be given to
+      description: |
+        Active users with a work permission, optionally only those who can see
+        `branchId`, and the shop's roles. Used when reassigning and on the stages screen.
+      x-permissions: [work.assign, settings.manage]
+      parameters:
+        - name: branchId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Users and roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, roles]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/NamedRef' }
+                  roles:
+                    type: array
+                    items: { $ref: '#/components/schemas/NamedRef' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /workflow-stages:
+    get:
+      tags: [Settings]
+      operationId: listStages
+      summary: The shop's work stages in order
+      x-permissions: [settings.manage, work.view_assigned, work.view_all, orders.view]
+      responses:
+        '200':
+          description: Stages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StageList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Settings]
+      operationId: saveStages
+      summary: Save the stages (Proposal "Optional stages", decision C1)
+      description: |
+        Send every stage. Built-in stages keep their place; only the trial can be
+        switched off, and each built-in stage takes a default person or role. Added
+        stages are placed before or after stitching in the order sent. A stage
+        without an `id` is new. Stages are never deleted: switch them off instead.
+        A stage switched off is skipped; pieces already in it move on to the next
+        enabled step.
+      x-permissions: [settings.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StageSave' }
+      responses:
+        '200':
+          description: Stages
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StageList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     staff:
@@ -1768,7 +2205,7 @@ components:
             VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
             LAST_SUPER_ADMIN, CNIC_EXISTS, ORDER_LOCKED, PAYMENTS_EXIST,
             AMOUNT_TOO_HIGH, NO_NUMBER_FORMAT, PREFIX_IN_USE, NUMBER_CLASH,
-            RECEIPT_NOT_READY, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+            RECEIPT_NOT_READY, STATUS_NOT_ALLOWED, BALANCE_DUE, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
             RATE_LIMITED, INTERNAL_ERROR.
         detail: { type: string }
         requestId: { type: string }
@@ -2665,15 +3102,446 @@ components:
     OrderStatus:
       type: string
       description: |
-        draft, or submitted. The detailed order status worked out from the pieces
-        (In progress, Ready, Closed and so on) is added with the work list in step 4.
-      enum: [draft, submitted]
+        Worked out from the pieces after every change (decision C2). draft before
+        submit; in_progress until every piece still in work is Ready for delivery;
+        ready; partly_delivered once some pieces are handed over, and also when all
+        are handed over but money is still owed either way; closed when every piece
+        is delivered or cancelled and the balance is zero; cancelled when every piece
+        is cancelled. Deleted orders are hidden, not a status.
+      enum: [draft, in_progress, ready, partly_delivered, closed, cancelled]
+    MoveAction:
+      type: string
+      description: Actions on a piece. See `POST /work-items/{id}/transitions`.
+      enum: [advance, finalize, ready, hold, resume, undo, alter, cancel, assign, deliver]
+    StageRef:
+      type: object
+      required: [id, key, builtIn, nameEn, nameUr]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        key:
+          type: string
+          description: stitching, trial, finishing, delivery, or custom-... for an added stage
+        builtIn: { type: boolean }
+        nameEn:
+          type: ['string', 'null']
+          description: Added stages only. Built-in names come from the text files.
+        nameUr: { type: ['string', 'null'] }
+    Stage:
+      allOf:
+        - $ref: '#/components/schemas/StageRef'
+        - type: object
+          required: [position, sortOrder, enabled, defaultUserId, defaultRoleId, version]
+          properties:
+            position:
+              description: Added stages only
+              oneOf:
+                - type: string
+                  enum: [before_stitching, after_stitching]
+                - type: 'null'
+            sortOrder: { type: integer }
+            enabled: { type: boolean }
+            defaultUserId:
+              oneOf:
+                - $ref: '#/components/schemas/Uuid'
+                - type: 'null'
+            defaultRoleId:
+              oneOf:
+                - $ref: '#/components/schemas/Uuid'
+                - type: 'null'
+            version: { $ref: '#/components/schemas/Version' }
+    StageList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Stage' }
+    StageSave:
+      type: object
+      additionalProperties: false
+      required: [stages]
+      properties:
+        stages:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [enabled, defaultUserId, defaultRoleId]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              version: { $ref: '#/components/schemas/Version' }
+              nameEn: { type: string, minLength: 1, maxLength: 60 }
+              nameUr: { type: ['string', 'null'], maxLength: 60 }
+              position: { type: string, enum: [before_stitching, after_stitching] }
+              enabled: { type: boolean }
+              defaultUserId:
+                oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+              defaultRoleId:
+                oneOf:
+                  - $ref: '#/components/schemas/Uuid'
+                  - type: 'null'
+    NamedRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+    Alteration:
+      type: object
+      description: An alteration request. Its charge is an amount and is listed on `OrderView` only.
+      required:
+        [
+          id,
+          requestText,
+          changes,
+          dueDate,
+          trialDate,
+          fromStatus,
+          createdBy,
+          createdAt,
+          completedAt,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        requestText: { type: string }
+        changes: { $ref: '#/components/schemas/FormValues' }
+        dueDate: { $ref: '#/components/schemas/Date' }
+        trialDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        fromStatus: { $ref: '#/components/schemas/PieceStatus' }
+        createdBy: { type: ['string', 'null'] }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        completedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    PieceState:
+      type: object
+      description: One garment's place in the work. No amounts.
+      required:
+        [
+          id,
+          pieceNo,
+          quantity,
+          status,
+          stage,
+          heldFromStatus,
+          assigneeId,
+          assigneeName,
+          stitchedBy,
+          dueDate,
+          late,
+          trialPending,
+          everDelivered,
+          cancelReason,
+          fabricReturned,
+          alterations,
+          allowed,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        pieceNo: { type: integer, minimum: 1 }
+        quantity:
+          type: integer
+          description: Pieces on the line, so the label reads "pieceNo of quantity"
+        status: { $ref: '#/components/schemas/PieceStatus' }
+        stage:
+          description: The stage whose queue the piece is in. Null once finished.
+          oneOf:
+            - $ref: '#/components/schemas/StageRef'
+            - type: 'null'
+        heldFromStatus:
+          description: On hold only. The status it returns to.
+          oneOf:
+            - $ref: '#/components/schemas/PieceStatus'
+            - type: 'null'
+        assigneeId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        assigneeName: { type: ['string', 'null'] }
+        stitchedBy: { type: ['string', 'null'] }
+        dueDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        late: { type: boolean }
+        trialPending: { type: boolean }
+        everDelivered: { type: boolean }
+        cancelReason: { type: ['string', 'null'] }
+        fabricReturned: { type: ['boolean', 'null'] }
+        alterations:
+          type: array
+          items: { $ref: '#/components/schemas/Alteration' }
+        allowed:
+          type: array
+          description: Actions this user may take on the piece now
+          items: { $ref: '#/components/schemas/MoveAction' }
+        version: { $ref: '#/components/schemas/Version' }
+    WorkItem:
+      allOf:
+        - $ref: '#/components/schemas/PieceState'
+        - type: object
+          required: [order, line]
+          properties:
+            order:
+              type: object
+              required:
+                [id, receiptNo, revision, status, branch, customerName, trialDate, deliveryDate]
+              properties:
+                id: { $ref: '#/components/schemas/Uuid' }
+                receiptNo: { type: string }
+                revision: { type: integer }
+                status: { $ref: '#/components/schemas/OrderStatus' }
+                branch: { $ref: '#/components/schemas/BranchSummary' }
+                customerName: { type: string }
+                trialDate:
+                  oneOf:
+                    - $ref: '#/components/schemas/Date'
+                    - type: 'null'
+                deliveryDate:
+                  oneOf:
+                    - $ref: '#/components/schemas/Date'
+                    - type: 'null'
+            line:
+              type: object
+              required: [id, form, instructions, values, changedKeys]
+              properties:
+                id: { $ref: '#/components/schemas/Uuid' }
+                form: { $ref: '#/components/schemas/LineForm' }
+                instructions: { type: ['string', 'null'] }
+                values:
+                  description: The piece's current values, the line's values with its alterations applied in order
+                  allOf:
+                    - $ref: '#/components/schemas/FormValues'
+                changedKeys:
+                  type: array
+                  description: Field keys changed by the open alteration, to highlight
+                  items: { type: string }
+    PieceMove:
+      type: object
+      additionalProperties: false
+      required: [action, version]
+      properties:
+        action: { type: string, enum: [advance, finalize, ready, hold, resume, undo] }
+        version: { $ref: '#/components/schemas/Version' }
+        stitchedBy:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Needed when stitching starts. Filled from the login and can be changed (WRK-2).
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    PieceAssign:
+      type: object
+      additionalProperties: false
+      required: [version, assigneeId]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        assigneeId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+    AlterationCreate:
+      type: object
+      additionalProperties: false
+      required: [version, requestText, dueDate]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        requestText: { type: string, minLength: 3, maxLength: 1000 }
+        changes: { $ref: '#/components/schemas/FormValues' }
+        dueDate: { $ref: '#/components/schemas/Date' }
+        trialDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        charge: { $ref: '#/components/schemas/MoneyInput' }
+    PieceCancel:
+      type: object
+      additionalProperties: false
+      required: [version, reason, fabricReturned]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        fabricReturned: { type: boolean }
+        keptCharge:
+          description: Part of the piece charge the shop keeps. Needed once work has started.
+          allOf:
+            - $ref: '#/components/schemas/MoneyInput'
+    OrderCancel:
+      type: object
+      additionalProperties: false
+      required: [version, reason, fabricReturned]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        fabricReturned: { type: boolean }
+        keptCharges:
+          type: array
+          maxItems: 300
+          items:
+            type: object
+            additionalProperties: false
+            required: [pieceId, amount]
+            properties:
+              pieceId: { $ref: '#/components/schemas/Uuid' }
+              amount: { $ref: '#/components/schemas/MoneyInput' }
+    Handover:
+      type: object
+      required:
+        [
+          orderId,
+          receiptNo,
+          customer,
+          status,
+          currency,
+          totals,
+          mayDeliverWithBalance,
+          pieces,
+          version,
+        ]
+      properties:
+        orderId: { $ref: '#/components/schemas/Uuid' }
+        receiptNo: { type: string }
+        customer: { $ref: '#/components/schemas/OrderCustomer' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        currency: { type: string }
+        totals: { $ref: '#/components/schemas/OrderTotals' }
+        mayDeliverWithBalance: { type: boolean }
+        pieces:
+          type: array
+          items:
+            type: object
+            required: [id, pieceNo, quantity, form, status]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              pieceNo: { type: integer }
+              quantity: { type: integer }
+              form: { $ref: '#/components/schemas/LineForm' }
+              status: { $ref: '#/components/schemas/PieceStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+    DeliveryCreate:
+      type: object
+      additionalProperties: false
+      required: [version, pieceIds]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        pieceIds:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items: { $ref: '#/components/schemas/Uuid' }
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Needed to hand over with a balance (PAY-8)
+    OrderRevise:
+      type: object
+      description: |
+        Edit a submitted order (ORD-7). Needs a reason and the permission for each
+        part changed: `orders.edit.details` for dates, notes and instructions,
+        `orders.edit.measurements` for values, `orders.edit.charges` for charges,
+        discount and more pieces. Lowering a quantity means cancelling pieces.
+      additionalProperties: false
+      required: [version, reason]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        trialDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        deliveryDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        notes: { type: ['string', 'null'], maxLength: 1000 }
+        discount: { $ref: '#/components/schemas/MoneyInput' }
+        lines:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              values: { $ref: '#/components/schemas/FormValues' }
+              instructions: { type: ['string', 'null'], maxLength: 1000 }
+              chargePerPiece: { $ref: '#/components/schemas/MoneyInput' }
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 100
+                description: Can only go up. New pieces start at the first stage.
+              trialDate:
+                oneOf:
+                  - $ref: '#/components/schemas/Date'
+                  - type: 'null'
+              deliveryDate:
+                oneOf:
+                  - $ref: '#/components/schemas/Date'
+                  - type: 'null'
+    OrderRevision:
+      type: object
+      required: [revision, reason, parts, userName, at]
+      properties:
+        revision: { type: integer }
+        reason: { type: ['string', 'null'] }
+        parts:
+          type: array
+          items: { type: string, enum: [details, measurements, charges] }
+        userName: { type: ['string', 'null'] }
+        at: { $ref: '#/components/schemas/Timestamp' }
+    PieceEvent:
+      type: object
+      required:
+        [
+          id,
+          pieceId,
+          action,
+          fromStatus,
+          toStatus,
+          stage,
+          stitchedBy,
+          assigneeName,
+          reason,
+          userName,
+          at,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        pieceId: { $ref: '#/components/schemas/Uuid' }
+        action:
+          type: string
+          description: A move action, or submit for the piece being created
+        fromStatus:
+          oneOf:
+            - $ref: '#/components/schemas/PieceStatus'
+            - type: 'null'
+        toStatus: { $ref: '#/components/schemas/PieceStatus' }
+        stage:
+          oneOf:
+            - $ref: '#/components/schemas/StageRef'
+            - type: 'null'
+        stitchedBy: { type: ['string', 'null'] }
+        assigneeName: { type: ['string', 'null'] }
+        reason: { type: ['string', 'null'] }
+        userName: { type: ['string', 'null'] }
+        at: { $ref: '#/components/schemas/Timestamp' }
     PieceStatus:
       type: string
       enum:
         [
           assigned,
           in_stitching,
+          in_stage,
           stitched,
           awaiting_trial,
           finalized,
@@ -2806,20 +3674,8 @@ components:
         nameEn: { type: string }
         nameUr: { type: ['string', 'null'] }
     Piece:
-      type: object
-      required: [id, pieceNo, quantity, status, assigneeId, stitchedBy]
-      properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        pieceNo: { type: integer, minimum: 1 }
-        quantity:
-          type: integer
-          description: Pieces on the line, so the label reads "pieceNo of quantity"
-        status: { $ref: '#/components/schemas/PieceStatus' }
-        assigneeId:
-          oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
-        stitchedBy: { type: ['string', 'null'] }
+      allOf:
+        - $ref: '#/components/schemas/PieceState'
     OrderWorkLine:
       type: object
       required:
@@ -2932,6 +3788,8 @@ components:
           discount,
           advance,
           totals,
+          alterationCharges,
+          keptCharges,
           createdAt,
           updatedAt,
           version,
@@ -2973,6 +3831,25 @@ components:
                 reference: { type: ['string', 'null'] }
             - type: 'null'
         totals: { $ref: '#/components/schemas/OrderTotals' }
+        alterationCharges:
+          type: array
+          description: Charges for alterations, added to the total
+          items:
+            type: object
+            required: [alterationId, pieceId, amount]
+            properties:
+              alterationId: { $ref: '#/components/schemas/Uuid' }
+              pieceId: { $ref: '#/components/schemas/Uuid' }
+              amount: { $ref: '#/components/schemas/Money' }
+        keptCharges:
+          type: array
+          description: Part of a cancelled piece's charge the shop keeps (CAN-3)
+          items:
+            type: object
+            required: [pieceId, amount]
+            properties:
+              pieceId: { $ref: '#/components/schemas/Uuid' }
+              amount: { $ref: '#/components/schemas/Money' }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
         version: { $ref: '#/components/schemas/Version' }
@@ -3143,10 +4020,35 @@ components:
               type: array
               items:
                 type: object
-                required: [name, quantity, pieces, trialDate, deliveryDate, groups, instructions]
+                required:
+                  [
+                    name,
+                    quantity,
+                    pieces,
+                    trialDate,
+                    deliveryDate,
+                    groups,
+                    instructions,
+                    alteration,
+                  ]
                 properties:
                   name: { type: string }
                   quantity: { type: integer }
+                  alteration:
+                    description: |
+                      Set on the extra entry printed for a piece with an open alteration. Its
+                      values are the piece's current ones, with changed values marked.
+                    oneOf:
+                      - type: object
+                        required: [requestText, dueDate, trialDate]
+                        properties:
+                          requestText: { type: string }
+                          dueDate: { $ref: '#/components/schemas/Date' }
+                          trialDate:
+                            oneOf:
+                              - $ref: '#/components/schemas/Date'
+                              - type: 'null'
+                      - type: 'null'
                   pieces:
                     type: array
                     description: Piece labels, such as "1 of 3"
@@ -3170,8 +4072,9 @@ components:
                           type: array
                           items:
                             type: object
-                            required: [label, value]
+                            required: [label, value, changed]
                             properties:
+                              changed: { type: boolean }
                               label: { type: string }
                               value: { type: string }
                   instructions: { type: ['string', 'null'] }

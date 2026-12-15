@@ -14,7 +14,12 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hash } from 'argon2';
-import { createPrismaClient, insertStarterForms, insertStarterRoles } from '../index.js';
+import {
+  createPrismaClient,
+  insertStarterForms,
+  insertStarterRoles,
+  insertStarterStages,
+} from '../index.js';
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 for (const file of ['.env.custom', '.env']) {
@@ -191,6 +196,8 @@ async function main(): Promise<void> {
 
         const roleIds = await insertStarterRoles(tx, shop.id);
         await insertStarterForms(tx, shop.id);
+
+        await insertStarterStages(tx, shop.id, roleIds);
 
         for (const user of sample.users) {
           const password = newPassword();

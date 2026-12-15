@@ -4,17 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { OrderView, OrderWorkView, Payment, PaymentMethod } from '@tailor/contract';
 import { formatAmount, formatDate } from '@tailor/receipts';
-import {
-  fieldLabel,
-  formatMeasurement,
-  type FieldValue,
-  type FormVersionDefinition,
-  type Language,
-} from '@tailor/rules';
-import { Alert, Badge, Button, Card, Ltr, SelectField, TextField } from '@tailor/ui';
+import type { Language } from '@tailor/rules';
+import { Alert, Badge, Button, Card, Checkbox, Ltr, SelectField, TextField } from '@tailor/ui';
 import { ApiError, api, errorText, newIdempotencyKey, unwrap } from '../api/client';
 import { can, useMe } from '../app/me';
 import { PAYMENT_METHODS } from './OrderEditorPage';
+import { ValuesList } from './ValuesList';
+import { HandoverCard } from './work/HandoverCard';
+import { PieceActions, StatusBadge, stageName } from './work/pieces';
 
 /**
  * Order details (TSD "Other screens"): garments and pieces, then payments.
@@ -46,7 +43,10 @@ export function OrderPage() {
   return (
     <>
       <h1 className="page-title">
-        {t('orders.receiptNo')} <Ltr>{o.receiptNo}</Ltr>
+        {t('orders.receiptNo')} <Ltr>{o.receiptNo}</Ltr>{' '}
+        <Badge tone={o.status === 'ready' ? 'gold' : 'beige'}>
+          {t(`orders.statuses.${o.status}`)}
+        </Badge>
       </h1>
       {params.get('submitted') && (
         <Alert kind="success">{t('orders.submitted', { no: o.receiptNo })}</Alert>
@@ -66,6 +66,16 @@ export function OrderPage() {
             {can(me.data, 'orders.view', 'work.view_all') && (
               <Link className="tl-button tl-button--secondary" to={`/orders/${o.id}/print/tailor`}>
                 {t('orders.printTailor')}
+              </Link>
+            )}
+            {can(
+              me.data,
+              'orders.edit.details',
+              'orders.edit.measurements',
+              'orders.edit.charges',
+            ) && (
+              <Link className="tl-button tl-button--secondary" to={`/orders/${o.id}/revise`}>
+                {t('orders.editOrder')}
               </Link>
             )}
           </div>
@@ -97,12 +107,16 @@ export function OrderPage() {
         <GarmentCard
           key={line.id}
           line={line}
+          branchId={o.branch.id}
           charge={full?.lines[i]?.chargePerPiece}
           language={language}
         />
       ))}
 
+      {can(me.data, 'work.update_status') && full && <HandoverCard orderId={o.id} />}
       {full && <PaymentsCard order={full} />}
+      <HistoryCard orderId={o.id} />
+      {can(me.data, 'orders.cancel') && <CancelOrderCard order={o} />}
       {can(me.data, 'orders.delete') && <DeleteCard orderId={o.id} />}
     </>
   );
@@ -117,28 +131,26 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One garment line with its values and pieces. The form version gives the labels. */
+/**
+ * One garment line: its values, then each piece with its status, due date and
+ * the actions the user may take (TSD "Order details": only permitted actions).
+ */
 function GarmentCard({
   line,
+  branchId,
   charge,
   language,
 }: {
   line: OrderWorkView['lines'][number];
+  branchId: string;
   charge?: string;
   language: Language;
 }) {
   const { t } = useTranslation();
-  const version = useQuery({
-    queryKey: ['form-versions', line.form.versionId],
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/form-versions/{id}', { params: { path: { id: line.form.versionId } } }),
-      ),
-    staleTime: Infinity,
-  });
-  const definition = version.data?.definition as unknown as FormVersionDefinition | undefined;
-  const values = line.values as Record<string, FieldValue>;
+  const me = useMe();
+  const queryClient = useQueryClient();
   const name = (language === 'ur' && line.form.nameUr) || line.form.nameEn;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['orders'] });
 
   return (
     <Card title={`${name} × ${line.quantity}`}>
@@ -147,50 +159,205 @@ function GarmentCard({
           {t('orders.chargePerPiece')}: <Ltr>{formatAmount(charge)}</Ltr>
         </p>
       )}
-      <div className="tl-row">
-        {line.pieces.map((p) => (
-          <Badge key={p.id} tone="beige">
-            {t('orders.pieceOf', { n: p.pieceNo, count: p.quantity })} ·{' '}
-            {t(`orders.pieceStatuses.${p.status}`)}
-          </Badge>
-        ))}
-      </div>
-      {definition && (
-        <dl className="values-list">
-          {definition.groups
-            .flatMap((g) => g.fields)
-            .filter((f) => values[f.key] !== undefined && f.type !== 'image')
-            .map((f) => {
-              const v = values[f.key]!;
-              const option = (k: string) => {
-                const found = f.options.find((o) => o.key === k);
-                return found ? fieldLabel(found, language) : k;
-              };
-              const shown =
-                typeof v === 'boolean'
-                  ? t(v ? 'customers.yes' : 'customers.no')
-                  : Array.isArray(v)
-                    ? v.map(option).join(', ')
-                    : typeof v === 'object'
-                      ? formatMeasurement(v.value, v.unit)
-                      : f.type === 'single_choice'
-                        ? option(v)
-                        : v;
-              return (
-                <div key={f.key}>
-                  <dt>{fieldLabel(f, language)}</dt>
-                  <dd>
-                    <Ltr>{shown}</Ltr>
-                  </dd>
-                </div>
-              );
-            })}
-        </dl>
-      )}
+      <ValuesList versionId={line.form.versionId} values={line.values} language={language} />
       {line.instructions && (
         <p>
           <strong>{t('forms.instructions')}:</strong> {line.instructions}
         </p>
+      )}
+      {line.pieces.map((p) => (
+        <section key={p.id} className="piece-row">
+          <div className="tl-row">
+            <strong>{t('orders.pieceOf', { n: p.pieceNo, count: p.quantity })}</strong>
+            <StatusBadge piece={p} />
+            {p.late && <Badge tone="red">{t('work.late')}</Badge>}
+            {p.dueDate && (
+              <span className="tl-muted">
+                {t('work.due')}: <Ltr>{formatDate(p.dueDate)}</Ltr>
+              </span>
+            )}
+            {p.stage && p.status !== 'in_stage' && (
+              <span className="tl-muted">{stageName(p.stage, t, language)}</span>
+            )}
+            {p.assigneeName && <span className="tl-muted">· {p.assigneeName}</span>}
+            {p.stitchedBy && (
+              <span className="tl-muted">
+                · {t('work.stitchedBy')}: {p.stitchedBy}
+              </span>
+            )}
+          </div>
+          {p.cancelReason && (
+            <p className="tl-muted">
+              {t('work.cancelled')}: {p.cancelReason}
+            </p>
+          )}
+          {p.alterations.length > 0 && (
+            <ul className="alteration-list">
+              {p.alterations.map((a) => (
+                <li key={a.id}>
+                  <strong>{a.requestText}</strong> · {t('work.due')}{' '}
+                  <Ltr>{formatDate(a.dueDate)}</Ltr>
+                  {a.completedAt ? ` · ${t('work.done')}` : ` · ${t('work.open')}`}
+                  {Object.keys(a.changes).length > 0 && (
+                    <ValuesList
+                      versionId={line.form.versionId}
+                      values={a.changes}
+                      language={language}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <PieceActions
+            piece={p}
+            versionId={line.form.versionId}
+            branchId={branchId}
+            showMoney={can(me.data, 'payments.view')}
+            onChanged={refresh}
+          />
+        </section>
+      ))}
+    </Card>
+  );
+}
+
+/** Revisions (ORD-7) and every status change with who made it (WRK-3). */
+function HistoryCard({ orderId }: { orderId: string }) {
+  const { t, i18n } = useTranslation();
+  const language: Language = i18n.language === 'ur' ? 'ur' : 'en';
+  const revisions = useQuery({
+    queryKey: ['orders', orderId, 'revisions'],
+    queryFn: async () =>
+      unwrap(await api.GET('/orders/{id}/revisions', { params: { path: { id: orderId } } })),
+  });
+  const events = useQuery({
+    queryKey: ['orders', orderId, 'events'],
+    queryFn: async () =>
+      unwrap(await api.GET('/orders/{id}/events', { params: { path: { id: orderId } } })),
+  });
+  return (
+    <Card title={t('work.history')}>
+      {revisions.data && revisions.data.items.length > 1 && (
+        <>
+          <h3>{t('orders.revisions')}</h3>
+          <ul>
+            {revisions.data.items.slice(1).map((r) => (
+              <li key={r.revision}>
+                {t('orders.revision')} {r.revision}: {r.reason} ·{' '}
+                {r.parts.map((part) => t(`orders.parts.${part}`)).join(', ')} · {r.userName} ·{' '}
+                <Ltr>{new Date(r.at).toLocaleString()}</Ltr>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <table className="tl-table">
+        <tbody>
+          {events.data?.items.map((e) => (
+            <tr key={e.id}>
+              <td>
+                <Ltr>{new Date(e.at).toLocaleString()}</Ltr>
+              </td>
+              <td>
+                {t(`work.actions.${e.action}`, { defaultValue: e.action })} →{' '}
+                {e.toStatus === 'in_stage' && e.stage
+                  ? stageName(e.stage, t, language)
+                  : t(`orders.pieceStatuses.${e.toStatus}`)}
+                {e.reason && <span className="tl-muted"> · {e.reason}</span>}
+              </td>
+              <td>
+                {e.userName}
+                {e.stitchedBy && (
+                  <span className="tl-muted">
+                    {' '}
+                    · {t('work.stitchedBy')}: {e.stitchedBy}
+                  </span>
+                )}
+                {e.action === 'assign' && (
+                  <span className="tl-muted"> · {e.assigneeName ?? t('work.unassigned')}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+/** CAN-1: cancel every piece still in work, with what the shop keeps of each started one. */
+function CancelOrderCard({ order }: { order: OrderView | OrderWorkView }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [fabricReturned, setFabricReturned] = useState(false);
+  const [kept, setKept] = useState<Record<string, string>>({});
+  const pieces = order.lines.flatMap((l) =>
+    l.pieces.filter((p) => p.allowed.includes('cancel')).map((p) => ({ ...p, line: l })),
+  );
+  const started = pieces.filter((p) => (p.heldFromStatus ?? p.status) !== 'assigned');
+  const cancel = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/orders/{id}/cancel', {
+          params: { path: { id: order.id } },
+          body: {
+            version: order.version,
+            reason,
+            fabricReturned,
+            keptCharges: started.map((p) => ({ pieceId: p.id, amount: kept[p.id] ?? '' })),
+          },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orders'] }),
+  });
+  if (pieces.length === 0) return null;
+  const showMoney = order.view === 'full';
+  return (
+    <Card title={t('work.cancelOrder')}>
+      {!open ? (
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          {t('work.cancelOrder')}
+        </Button>
+      ) : (
+        <>
+          <p className="tl-muted">{t('work.cancelOrderHelp')}</p>
+          {cancel.error && <Alert kind="error">{errorText(cancel.error)}</Alert>}
+          <TextField
+            label={t('payments.reason')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Checkbox
+            label={t('work.fabricReturned')}
+            checked={fabricReturned}
+            onChange={(e) => setFabricReturned(e.target.checked)}
+          />
+          {showMoney &&
+            started.map((p) => (
+              <TextField
+                key={p.id}
+                label={`${t('work.keptCharge')} · ${p.line.form.nameEn} ${t('orders.pieceOf', { n: p.pieceNo, count: p.quantity })}`}
+                value={kept[p.id] ?? ''}
+                inputMode="decimal"
+                dir="ltr"
+                onChange={(e) => setKept((k) => ({ ...k, [p.id]: e.target.value }))}
+              />
+            ))}
+          <Button
+            variant="danger"
+            disabled={
+              reason.trim().length < 3 ||
+              cancel.isPending ||
+              (started.length > 0 && (!showMoney || started.some((p) => !kept[p.id])))
+            }
+            onClick={() => cancel.mutate()}
+          >
+            {t('work.cancelOrder')}
+          </Button>
+        </>
       )}
     </Card>
   );
@@ -336,7 +503,7 @@ function PaymentRow({ payment, onChanged }: { payment: Payment; onChanged: () =>
 }
 
 /** Take a payment (PAY-3 to PAY-5) or give a refund (PAY-6). */
-function MoneyForm({
+export function MoneyForm({
   kind,
   orderId,
   limit,

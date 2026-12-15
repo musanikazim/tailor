@@ -87,8 +87,10 @@ export class FormsController {
     return this.forms.publish(id, body.version, { principal, requestId });
   }
 
+  // Labels of a published form carry no customer data. Staff who read orders
+  // or work need them to show measurements.
   @Get('form-versions/:id')
-  @RequirePermissions('forms.view')
+  @RequirePermissions('forms.view', 'orders.view', 'work.view_assigned', 'work.view_all')
   getVersion(@Param('id') id: string) {
     return this.forms.getVersion(id);
   }

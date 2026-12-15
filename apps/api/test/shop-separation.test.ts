@@ -198,6 +198,9 @@ describe('in the database', () => {
         'orders',
         'payments',
         'number_series',
+        'workflow_stages',
+        'alterations',
+        'piece_events',
       ]) {
         const { rows } = await appDb.query(`SELECT count(*)::int AS n FROM ${table}`);
         expect(rows[0].n, table).toBe(0);

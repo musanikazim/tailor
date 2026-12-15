@@ -29,6 +29,10 @@ import { OrderEditorPage } from './pages/OrderEditorPage';
 import { OrderPage } from './pages/OrderPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { PrintPage } from './pages/PrintPage';
+import { RevisePage } from './pages/RevisePage';
+import { StagesPage } from './pages/StagesPage';
+import { DeliveryPage } from './pages/work/DeliveryPage';
+import { WorkPage } from './pages/work/WorkPage';
 import { ShopSettingsPage } from './pages/ShopSettingsPage';
 import { UsersPage } from './pages/UsersPage';
 
@@ -173,6 +177,44 @@ function App() {
           element={
             <Allow permissions={['orders.view']}>
               <OrderPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="orders/:id/revise"
+          element={
+            <Allow
+              permissions={[
+                'orders.edit.details',
+                'orders.edit.measurements',
+                'orders.edit.charges',
+              ]}
+            >
+              <RevisePage />
+            </Allow>
+          }
+        />
+        <Route
+          path="work"
+          element={
+            <Allow permissions={['work.view_assigned', 'work.view_all']}>
+              <WorkPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="delivery"
+          element={
+            <Allow permissions={['work.update_status']}>
+              <DeliveryPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/stages"
+          element={
+            <Allow permissions={['settings.manage']}>
+              <StagesPage />
             </Allow>
           }
         />

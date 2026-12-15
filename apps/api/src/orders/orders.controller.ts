@@ -13,20 +13,30 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import type {
+  AlterationCreate,
+  DeliveryCreate,
   NumberSeriesSave,
+  OrderCancel,
   OrderDraft,
+  OrderRevise,
   OrderUpdate,
+  PieceAssign,
+  PieceCancel,
+  PieceMove,
+  StageSave,
   PaymentCreate,
   ReceiptKind,
   RefundCreate,
 } from '@tailor/contract';
 import type { Language } from '@tailor/rules';
 import { CurrentUser, Idempotent, RequestId, RequirePermissions } from '../common/decorators.js';
+import { AppError } from '../common/errors.js';
 import type { ShopPrincipal } from '../common/principal.js';
 import { NumberingService } from './numbering.service.js';
 import { OrdersService, type OrderQuery } from './orders.service.js';
 import { PaymentsService } from './payments.service.js';
 import { ReceiptsService } from './receipts.service.js';
+import { WorkService, type WorkQuery } from './work.service.js';
 
 @Controller('orders')
 export class OrdersController {
@@ -34,6 +44,7 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly payments: PaymentsService,
     private readonly receipts: ReceiptsService,
+    private readonly work: WorkService,
   ) {}
 
   @Get()
@@ -59,15 +70,65 @@ export class OrdersController {
     return this.orders.get(principal, id);
   }
 
+  /** A body with a reason edits a submitted order (ORD-7); otherwise it changes a draft. */
   @Patch(':id')
-  @RequirePermissions('orders.create')
+  @RequirePermissions(
+    'orders.create',
+    'orders.edit.details',
+    'orders.edit.measurements',
+    'orders.edit.charges',
+  )
   update(
     @Param('id') id: string,
-    @Body() body: OrderUpdate,
+    @Body() body: OrderUpdate | OrderRevise,
     @CurrentUser() principal: ShopPrincipal,
     @RequestId() requestId: string,
   ) {
+    if ('reason' in body) return this.orders.revise(id, body, { principal, requestId });
+    if (!principal.permissions.has('orders.create')) throw new AppError('PERMISSION_DENIED');
     return this.orders.updateDraft(id, body, { principal, requestId });
+  }
+
+  @Get(':id/revisions')
+  @RequirePermissions('orders.view')
+  revisions(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal) {
+    return this.orders.revisions(principal, id);
+  }
+
+  @Get(':id/events')
+  @RequirePermissions('orders.view')
+  events(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal) {
+    return this.work.events(principal, id);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions('orders.cancel')
+  @HttpCode(200)
+  cancel(
+    @Param('id') id: string,
+    @Body() body: OrderCancel,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.cancelOrder(id, body, { principal, requestId });
+  }
+
+  @Get(':id/handover')
+  @RequirePermissions('payments.view')
+  handover(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal) {
+    return this.work.handover(principal, id);
+  }
+
+  @Post(':id/deliveries')
+  @RequirePermissions('work.update_status')
+  @HttpCode(200)
+  deliver(
+    @Param('id') id: string,
+    @Body() body: DeliveryCreate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.deliver(id, body, { principal, requestId });
   }
 
   @Post(':id/submit')
@@ -200,6 +261,106 @@ export class NumberingController {
     @RequestId() requestId: string,
   ) {
     return this.numbering.save(id, body, { principal, requestId });
+  }
+}
+
+/** The work list and everything that moves a piece (build step 4). */
+@Controller('work-items')
+export class WorkController {
+  constructor(private readonly work: WorkService) {}
+
+  @Get()
+  @RequirePermissions('work.view_assigned', 'work.view_all')
+  list(@Query() query: WorkQuery, @CurrentUser() principal: ShopPrincipal) {
+    return this.work.list(principal, query);
+  }
+
+  @Get(':id')
+  @RequirePermissions('work.view_assigned', 'work.view_all', 'orders.view')
+  get(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal) {
+    return this.work.get(principal, id);
+  }
+
+  @Post(':id/transitions')
+  @RequirePermissions('work.update_status', 'work.assign', 'work.undo')
+  @HttpCode(200)
+  move(
+    @Param('id') id: string,
+    @Body() body: PieceMove,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.move(id, body, { principal, requestId });
+  }
+
+  @Post(':id/assign')
+  @RequirePermissions('work.assign')
+  @HttpCode(200)
+  assign(
+    @Param('id') id: string,
+    @Body() body: PieceAssign,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.assign(id, body, { principal, requestId });
+  }
+
+  @Post(':id/alterations')
+  @RequirePermissions('work.alter')
+  @HttpCode(200)
+  alter(
+    @Param('id') id: string,
+    @Body() body: AlterationCreate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.alter(id, body, { principal, requestId });
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions('orders.cancel')
+  @HttpCode(200)
+  cancel(
+    @Param('id') id: string,
+    @Body() body: PieceCancel,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.cancelPiece(id, body, { principal, requestId });
+  }
+}
+
+/** Small lookups for the work screens. */
+@Controller()
+export class WorkLookupController {
+  constructor(private readonly work: WorkService) {}
+
+  @Get('stitchers')
+  @RequirePermissions('work.update_status')
+  stitchers(@Query('q') q: string | undefined) {
+    return this.work.stitchers(q);
+  }
+
+  @Get('assignees')
+  @RequirePermissions('work.assign', 'settings.manage')
+  assignees(@Query('branchId') branchId: string | undefined) {
+    return this.work.assignees(branchId);
+  }
+
+  @Get('workflow-stages')
+  @RequirePermissions('settings.manage', 'work.view_assigned', 'work.view_all', 'orders.view')
+  stages() {
+    return this.work.listStages();
+  }
+
+  @Put('workflow-stages')
+  @RequirePermissions('settings.manage')
+  saveStages(
+    @Body() body: StageSave,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.work.saveStages(body, { principal, requestId });
   }
 }
 

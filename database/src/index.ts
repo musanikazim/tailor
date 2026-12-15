@@ -10,6 +10,7 @@ import { PrismaClient } from './generated/client.js';
 
 export * from './generated/client.js';
 export { insertStarterRoles } from './starter-roles.js';
+export { insertStarterStages, STARTER_STAGES } from './starter-stages.js';
 export {
   insertStarterForms,
   starterFields,

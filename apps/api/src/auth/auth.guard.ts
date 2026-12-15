@@ -88,7 +88,10 @@ export class AuthGuard implements CanActivate {
           permissions: { select: { permissionKey: true } },
           branches: { select: { branchId: true } },
           roles: {
-            select: { role: { select: { permissions: { select: { permissionKey: true } } } } },
+            select: {
+              roleId: true,
+              role: { select: { permissions: { select: { permissionKey: true } } } },
+            },
           },
         },
       });
@@ -119,6 +122,7 @@ export class AuthGuard implements CanActivate {
       ),
       allBranches: user.allBranches,
       branchIds: user.branches.map((b) => b.branchId),
+      roleIds: user.roles.map((r) => r.roleId),
     };
   }
 }

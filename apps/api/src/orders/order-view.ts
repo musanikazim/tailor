@@ -1,5 +1,4 @@
 import type {
-  FormValues,
   OrderLine,
   OrderSummary,
   OrderTotals,
@@ -15,6 +14,10 @@ import {
   type LedgerEntry,
   type Totals,
 } from '@tailor/rules';
+import { dateText, lineValues, paisa } from './format.js';
+import { PIECE_INCLUDE, pieceView, type WorkContext } from './work-view.js';
+
+export { dateText, dateValue, lineValues, paisa } from './format.js';
 
 /** Everything needed to show an order. Load with ORDER_INCLUDE. */
 export const ORDER_INCLUDE = {
@@ -33,7 +36,7 @@ export const ORDER_INCLUDE = {
           definition: true,
         },
       },
-      pieces: { orderBy: { pieceNo: 'asc' } },
+      pieces: { orderBy: { pieceNo: 'asc' }, include: PIECE_INCLUDE },
     },
   },
   payments: { orderBy: { at: 'asc' } },
@@ -41,24 +44,6 @@ export const ORDER_INCLUDE = {
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 type LineRow = OrderRow['lines'][number];
-
-/** Amounts in the database are numeric(12,2). Prisma gives Decimal; read it as text. */
-export function paisa(amount: Prisma.Decimal | { toFixed(digits: number): string }): bigint {
-  const [whole, fraction] = amount.toFixed(2).split('.');
-  const sign = whole!.startsWith('-') ? -1n : 1n;
-  return sign * (BigInt(whole!.replace('-', '')) * 100n + BigInt(fraction!));
-}
-
-/** A date column as YYYY-MM-DD. */
-export function dateText(value: Date | null): string | null {
-  return value ? value.toISOString().slice(0, 10) : null;
-}
-
-/** "2027-01-15" as a date column value. */
-export function dateValue(text: string | null | undefined): Date | null | undefined {
-  if (text === undefined) return undefined;
-  return text === null ? null : new Date(`${text}T00:00:00.000Z`);
-}
 
 /**
  * Totals of an order (PAY-1, PAY-2). A draft has no pieces yet, so its
@@ -83,7 +68,9 @@ export function orderTotals(order: OrderRow): Totals {
         );
   return computeTotals({
     pieces,
-    alterationCharges: [],
+    alterationCharges: order.lines.flatMap((line) =>
+      line.pieces.flatMap((piece) => piece.alterations.map((a) => paisa(a.charge))),
+    ),
     discount: paisa(order.discount),
     entries: ledger(order.payments),
   });
@@ -108,19 +95,11 @@ export function totalsView(totals: Totals): OrderTotals {
   };
 }
 
-/** The values of a line, as sent and received by the API. */
-export function lineValues(line: { measurements: unknown; choices: unknown }): FormValues {
-  return {
-    ...(line.measurements as FormValues),
-    ...(line.choices as FormValues),
-  };
-}
-
 export function versionDefinition(line: LineRow): FormVersionDefinition {
   return line.formVersion.definition as unknown as FormVersionDefinition;
 }
 
-function workLine(line: LineRow): OrderWorkLine {
+function workLine(line: LineRow, order: OrderRow, ctx: WorkContext): OrderWorkLine {
   return {
     id: line.id,
     position: line.position,
@@ -136,14 +115,7 @@ function workLine(line: LineRow): OrderWorkLine {
     instructions: line.instructions,
     trialDate: dateText(line.trialDate),
     deliveryDate: dateText(line.deliveryDate),
-    pieces: line.pieces.map((piece) => ({
-      id: piece.id,
-      pieceNo: piece.pieceNo,
-      quantity: line.quantity,
-      status: piece.status,
-      assigneeId: piece.assigneeId,
-      stitchedBy: piece.stitchedBy,
-    })),
+    pieces: line.pieces.map((piece) => pieceView(piece, { line, order }, ctx)),
   };
 }
 
@@ -152,7 +124,7 @@ function workLine(line: LineRow): OrderWorkLine {
  * field, never by removing amounts from the full view, so a new amount field
  * can never leak into it.
  */
-export function toWorkView(order: OrderRow): OrderWorkView {
+export function toWorkView(order: OrderRow, ctx: WorkContext): OrderWorkView {
   return {
     view: 'work',
     id: order.id,
@@ -165,7 +137,7 @@ export function toWorkView(order: OrderRow): OrderWorkView {
     trialDate: dateText(order.trialDate),
     deliveryDate: dateText(order.deliveryDate),
     notes: order.notes,
-    lines: order.lines.map(workLine),
+    lines: order.lines.map((line) => workLine(line, order, ctx)),
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     version: order.version,
@@ -173,8 +145,9 @@ export function toWorkView(order: OrderRow): OrderWorkView {
 }
 
 /** The order with amounts. Only for users with payments.view. */
-export function toFullView(order: OrderRow, currency: string): OrderView {
-  const work = toWorkView(order);
+export function toFullView(order: OrderRow, currency: string, ctx: WorkContext): OrderView {
+  const work = toWorkView(order, ctx);
+  const pieces = order.lines.flatMap((line) => line.pieces);
   const lines: OrderLine[] = order.lines.map((line, i) => ({
     ...work.lines[i]!,
     chargePerPiece: formatMoney(paisa(line.chargePerPiece)),
@@ -194,6 +167,18 @@ export function toFullView(order: OrderRow, currency: string): OrderView {
           }
         : null,
     totals: totalsView(orderTotals(order)),
+    alterationCharges: pieces.flatMap((piece) =>
+      piece.alterations
+        .filter((a) => paisa(a.charge) > 0n)
+        .map((a) => ({
+          alterationId: a.id,
+          pieceId: piece.id,
+          amount: formatMoney(paisa(a.charge)),
+        })),
+    ),
+    keptCharges: pieces
+      .filter((piece) => piece.status === 'cancelled' && piece.cancelCharge)
+      .map((piece) => ({ pieceId: piece.id, amount: formatMoney(paisa(piece.cancelCharge!)) })),
   };
 }
 

@@ -10,6 +10,8 @@ export interface ShopPrincipal {
   allBranches: boolean;
   /** Branch IDs the user works in. Ignored when allBranches is true. */
   branchIds: readonly string[];
+  /** Roles the user holds. A stage's Unassigned queue is shown to its default role. */
+  roleIds: readonly string[];
 }
 
 /** A signed-in Fintizan Platform Admin. Has no access to any shop's data. */

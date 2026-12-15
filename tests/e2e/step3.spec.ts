@@ -50,11 +50,13 @@ test('three shirts are ordered and printed on A5', async ({ page }) => {
 
   // Submitted: a receipt number, 3,000 outstanding and three pieces.
   await expect(page.getByText(/Order submitted\. Receipt number MB\/\d{3}\./)).toBeVisible();
-  const receiptNo = (await page.locator('h1').textContent())!.replace('Receipt no.', '').trim();
+  const receiptNo = /MB\/\d{3}/.exec((await page.locator('h1').textContent())!)![0];
   const payment = page.locator('.tl-card', { hasText: 'Payments' });
   await expect(payment.locator('tr.is-strong')).toContainText('3,000.00');
   await expect(payment).toContainText('4,000.00');
-  for (const n of [1, 2, 3]) await expect(page.getByText(`${n} of 3 · Assigned`)).toBeVisible();
+  for (const n of [1, 2, 3]) {
+    await expect(page.locator('.piece-row', { hasText: `${n} of 3` })).toContainText('Assigned');
+  }
   const orderUrl = page.url().split('?')[0]!;
 
   // Customer receipt: amounts and no measurements (RCP-1).

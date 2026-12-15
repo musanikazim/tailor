@@ -49,8 +49,9 @@ const tailor: TailorReceipt = {
       pieces: ['1 of 3', '2 of 3', '3 of 3'],
       trialDate: null,
       deliveryDate: null,
-      groups: [{ title: 'Body', items: [{ label: 'Chest', value: '40¼"' }] }],
+      groups: [{ title: 'Body', items: [{ label: 'Chest', value: '40¼"', changed: false }] }],
       instructions: 'Double stitch',
+      alteration: null,
     },
   ],
 };
@@ -110,6 +111,26 @@ describe('tailor slip (RCP-2)', () => {
 
   it('turns Urdu pages right to left', () => {
     expect(renderTailorReceipt({ ...tailor, language: 'ur' }, { labels })).toContain('dir="rtl"');
+  });
+
+  it('prints an altered piece with its request and the changed values marked', () => {
+    const altered = renderTailorReceipt(
+      {
+        ...tailor,
+        garments: [
+          {
+            ...tailor.garments[0]!,
+            quantity: 1,
+            pieces: ['2 of 3'],
+            groups: [{ title: 'Body', items: [{ label: 'Chest', value: '41"', changed: true }] }],
+            alteration: { requestText: 'Chest too tight', dueDate: '2027-02-10', trialDate: null },
+          },
+        ],
+      },
+      { labels },
+    );
+    expect(altered).toContain('Chest too tight');
+    expect(altered).toContain('class="rc-changed"');
   });
 });
 
