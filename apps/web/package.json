@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tailor/contract": "workspace:*",
+    "@tailor/receipts": "workspace:*",
     "@tailor/rules": "workspace:*",
     "@tailor/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.7",

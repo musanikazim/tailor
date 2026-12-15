@@ -124,8 +124,10 @@ model Branch {
   updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   version          Int      @default(1)
 
-  shop         Shop         @relation(fields: [shopId], references: [id])
+  shop         Shop           @relation(fields: [shopId], references: [id])
   userBranches UserBranch[]
+  numberSeries NumberSeries[]
+  orders       Order[]
 
   @@unique([shopId, id])
   @@unique([shopId, name])
@@ -354,6 +356,8 @@ model Customer {
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   version        Int       @default(1)
 
+  orders Order[]
+
   @@unique([shopId, id])
   @@unique([shopId, cnicHash])
   @@index([shopId, phone])
@@ -460,9 +464,275 @@ model FormVersion {
   publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
   publishedById String?  @map("published_by_id") @db.Uuid
 
-  form Form @relation(fields: [shopId, formId], references: [shopId, id])
+  form  Form        @relation(fields: [shopId, formId], references: [shopId, id])
+  lines OrderLine[]
 
   @@unique([formId, versionNo])
   @@unique([shopId, id])
   @@map("form_versions")
+}
+
+// ---------------------------------------------------------------- Orders (step 3)
+
+/// Receipt number series of a branch (NUM-1 to NUM-7). A branch has one active
+/// series. Once a series has issued a number its format never changes: a new
+/// format, or the yearly restart, closes it and opens the next one.
+model NumberSeries {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  shopId        String    @map("shop_id") @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  prefix        String
+  separator     String
+  length        Int
+  startNumber   Int       @map("start_number")
+  /// The number the next order gets. Moves on only inside the submit lock.
+  nextNumber    Int       @map("next_number")
+  /// As typed: letters, plain text, or text with {YYYY} or {YY}.
+  suffix        String
+  /// What is printed now: the year filled in, or the letters reached so far.
+  suffixValue   String    @map("suffix_value")
+  yearlyRestart Boolean   @map("yearly_restart")
+  /// Shop-local year the series was opened in. Used by the yearly restart.
+  year          Int
+  /// Upper-case prefix and suffix value, as compared for clashes (NUM-5, NUM-6).
+  prefixKey     String    @map("prefix_key")
+  suffixKey     String    @map("suffix_key")
+  active        Boolean   @default(true)
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version       Int       @default(1)
+
+  branch Branch @relation(fields: [shopId, branchId], references: [shopId, id])
+
+  @@unique([shopId, id])
+  @@index([shopId, prefixKey, suffixKey])
+  @@map("number_series")
+}
+
+enum OrderStatus {
+  draft
+  submitted
+
+  @@map("order_status")
+}
+
+enum PieceStatus {
+  assigned
+  in_stitching
+  stitched
+  awaiting_trial
+  finalized
+  alteration_required
+  ready_for_delivery
+  delivered
+  on_hold
+  cancelled
+
+  @@map("piece_status")
+}
+
+enum PaymentType {
+  payment
+  refund
+  reversal
+
+  @@map("payment_type")
+}
+
+enum PaymentMethod {
+  cash
+  bank_transfer
+  card
+  mobile_wallet
+  other
+
+  @@map("payment_method")
+}
+
+/// An order: one customer, one branch, one or more garment lines (ORD-1).
+/// total and paid are kept here for fast lists and recalculated in the same
+/// transaction as every change (TSD "Totals").
+model Order {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  shopId           String         @map("shop_id") @db.Uuid
+  branchId         String         @map("branch_id") @db.Uuid
+  customerId       String         @map("customer_id") @db.Uuid
+  status           OrderStatus    @default(draft)
+  /// As printed, such as XYZ/001/A. Null on a draft.
+  receiptNo        String?        @map("receipt_no")
+  /// Prefix, number and suffix in upper case joined by "|", unique in the shop (NUM-6).
+  receiptKey       String?        @map("receipt_key")
+  seriesId         String?        @map("series_id") @db.Uuid
+  /// 0 for a draft, 1 after submit, then one more for each edit.
+  revision         Int            @default(0)
+  bookedAt         DateTime?      @map("booked_at") @db.Timestamptz(3)
+  trialDate        DateTime?      @map("trial_date") @db.Date
+  deliveryDate     DateTime?      @map("delivery_date") @db.Date
+  discount         Decimal        @default(0) @db.Decimal(12, 2)
+  total            Decimal        @default(0) @db.Decimal(12, 2)
+  paid             Decimal        @default(0) @db.Decimal(12, 2)
+  /// Drafts only: saved as the first payment on submit.
+  advanceAmount    Decimal?       @map("advance_amount") @db.Decimal(12, 2)
+  advanceMethod    PaymentMethod? @map("advance_method")
+  advanceReference String?        @map("advance_reference")
+  notes            String?
+  copiedFromId     String?        @map("copied_from_id") @db.Uuid
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  deletedReason    String?        @map("deleted_reason")
+  createdById      String?        @map("created_by_id") @db.Uuid
+  submittedById    String?        @map("submitted_by_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(1)
+
+  branch    Branch          @relation(fields: [shopId, branchId], references: [shopId, id])
+  customer  Customer        @relation(fields: [shopId, customerId], references: [shopId, id])
+  lines     OrderLine[]
+  pieces    Piece[]
+  payments  Payment[]
+  revisions OrderRevision[]
+  prints    ReceiptPrint[]
+
+  @@unique([shopId, id])
+  @@unique([shopId, receiptKey])
+  @@index([shopId, branchId, status])
+  @@index([shopId, deliveryDate])
+  @@index([shopId, customerId])
+  @@map("orders")
+}
+
+/// One garment line of an order (ORD-2). Values are saved by field key.
+model OrderLine {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  shopId         String    @map("shop_id") @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  position       Int
+  formVersionId  String    @map("form_version_id") @db.Uuid
+  quantity       Int
+  chargePerPiece Decimal   @map("charge_per_piece") @db.Decimal(12, 2)
+  /// Measurement fields: { key: { value, unit } }.
+  measurements   Json      @default("{}")
+  /// Every other field: choices, yes or no, numbers and text.
+  choices        Json      @default("{}")
+  instructions   String?
+  trialDate      DateTime? @map("trial_date") @db.Date
+  deliveryDate   DateTime? @map("delivery_date") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version        Int       @default(1)
+
+  order       Order       @relation(fields: [shopId, orderId], references: [shopId, id], onDelete: Cascade)
+  formVersion FormVersion @relation(fields: [shopId, formVersionId], references: [shopId, id])
+  pieces      Piece[]
+
+  @@unique([shopId, id])
+  @@index([orderId])
+  @@map("order_lines")
+}
+
+/// One garment to stitch. Status belongs to each piece (BRD "Work").
+model Piece {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  shopId         String       @map("shop_id") @db.Uuid
+  orderId        String       @map("order_id") @db.Uuid
+  lineId         String       @map("line_id") @db.Uuid
+  /// 1 of 3, 2 of 3 and so on.
+  pieceNo        Int          @map("piece_no")
+  status         PieceStatus  @default(assigned)
+  heldFromStatus PieceStatus? @map("held_from_status")
+  assigneeId     String?      @map("assignee_id") @db.Uuid
+  stitchedBy     String?      @map("stitched_by")
+  fabricFileId   String?      @map("fabric_file_id") @db.Uuid
+  fabricNote     String?      @map("fabric_note")
+  cancelCharge   Decimal?     @map("cancel_charge") @db.Decimal(12, 2)
+  fabricReturned Boolean?     @map("fabric_returned")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version        Int          @default(1)
+
+  order Order     @relation(fields: [shopId, orderId], references: [shopId, id])
+  line  OrderLine @relation(fields: [shopId, lineId], references: [shopId, id])
+
+  @@unique([shopId, id])
+  @@unique([lineId, pieceNo])
+  @@index([shopId, assigneeId, status])
+  @@map("pieces")
+}
+
+/// A full copy of the order at each revision (ORD-7). Add only.
+model OrderRevision {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  shopId   String   @map("shop_id") @db.Uuid
+  orderId  String   @map("order_id") @db.Uuid
+  revision Int
+  snapshot Json
+  reason   String?
+  userId   String?  @map("user_id") @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz(3)
+
+  order Order @relation(fields: [shopId, orderId], references: [shopId, id])
+
+  @@unique([orderId, revision])
+  @@map("order_revisions")
+}
+
+/// Money in and out (PAY-3 to PAY-7). Add only: a mistake is undone by a
+/// reversal, and an entry can be reversed once.
+model Payment {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  shopId     String         @map("shop_id") @db.Uuid
+  orderId    String         @map("order_id") @db.Uuid
+  type       PaymentType
+  /// Always positive. The type says which way the money went.
+  amount     Decimal        @db.Decimal(12, 2)
+  method     PaymentMethod?
+  reference  String?
+  reason     String?
+  /// Reversals only. Unique, so an entry can be reversed once.
+  reversesId String?        @unique @map("reverses_id") @db.Uuid
+  branchId   String         @map("branch_id") @db.Uuid
+  userId     String?        @map("user_id") @db.Uuid
+  at         DateTime       @default(now()) @db.Timestamptz(3)
+
+  order Order @relation(fields: [shopId, orderId], references: [shopId, id])
+
+  @@unique([shopId, id])
+  @@index([orderId])
+  @@index([shopId, branchId, at])
+  @@map("payments")
+}
+
+/// Each time a receipt is printed. The first print is the original, later
+/// ones are marked Copy (RCP-5). Add only.
+model ReceiptPrint {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  shopId   String   @map("shop_id") @db.Uuid
+  orderId  String   @map("order_id") @db.Uuid
+  kind     String
+  revision Int
+  userId   String?  @map("user_id") @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz(3)
+
+  order Order @relation(fields: [shopId, orderId], references: [shopId, id])
+
+  @@index([orderId, kind])
+  @@map("receipt_prints")
+}
+
+/// Events for the worker and, from step 6, webhooks. Written in the same
+/// transaction as the change, so an event is never lost or sent for a change
+/// that was rolled back.
+model OutboxEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  shopId      String    @map("shop_id") @db.Uuid
+  /// Gives events a fixed order across the shop.
+  sequence    BigInt    @default(autoincrement())
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+
+  @@index([processedAt, sequence])
+  @@map("outbox_events")
 }

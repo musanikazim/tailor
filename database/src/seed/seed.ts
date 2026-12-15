@@ -45,7 +45,8 @@ interface SampleShop {
   code: string;
   name: string;
   defaultLanguage: 'en' | 'ur';
-  branches: { name: string; address: string; phones: string[] }[];
+  /** `prefix` starts the branch's receipt numbers, such as MB/001. */
+  branches: { name: string; address: string; phones: string[]; prefix: string }[];
   users: SampleUser[];
 }
 
@@ -55,8 +56,18 @@ const SHOPS: SampleShop[] = [
     name: 'Noor Tailors',
     defaultLanguage: 'en',
     branches: [
-      { name: 'Main Branch', address: '12 Market Road, Lahore', phones: ['+92 300 0000001'] },
-      { name: 'Saddar Branch', address: '4 Saddar Bazaar, Lahore', phones: ['+92 300 0000002'] },
+      {
+        name: 'Main Branch',
+        address: '12 Market Road, Lahore',
+        phones: ['+92 300 0000001'],
+        prefix: 'MB',
+      },
+      {
+        name: 'Saddar Branch',
+        address: '4 Saddar Bazaar, Lahore',
+        phones: ['+92 300 0000002'],
+        prefix: 'SB',
+      },
     ],
     users: [
       { username: 'superadmin', displayName: 'Sana Admin', role: 'super_admin', branches: 'all' },
@@ -87,7 +98,12 @@ const SHOPS: SampleShop[] = [
     name: 'Hassan Stitching House',
     defaultLanguage: 'ur',
     branches: [
-      { name: 'Main Branch', address: '7 Mall Road, Rawalpindi', phones: ['+92 300 0000003'] },
+      {
+        name: 'Main Branch',
+        address: '7 Mall Road, Rawalpindi',
+        phones: ['+92 300 0000003'],
+        prefix: 'RW',
+      },
     ],
     users: [
       { username: 'superadmin', displayName: 'Saima Admin', role: 'super_admin', branches: 'all' },
@@ -150,9 +166,27 @@ async function main(): Promise<void> {
         });
 
         const branchIds = new Map<string, string>();
-        for (const branch of sample.branches) {
+        for (const { prefix, ...branch } of sample.branches) {
           const created = await tx.branch.create({ data: { ...branch, shopId: shop.id } });
           branchIds.set(branch.name, created.id);
+          // Receipt numbers such as MB/001, with no suffix and no yearly restart.
+          await tx.numberSeries.create({
+            data: {
+              shopId: shop.id,
+              branchId: created.id,
+              prefix,
+              separator: '/',
+              length: 3,
+              startNumber: 1,
+              nextNumber: 1,
+              suffix: '',
+              suffixValue: '',
+              yearlyRestart: false,
+              year: new Date().getFullYear(),
+              prefixKey: prefix,
+              suffixKey: '',
+            },
+          });
         }
 
         const roleIds = await insertStarterRoles(tx, shop.id);

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Branch } from '@tailor/contract';
 import { Alert, Badge, Button, Card, Checkbox, Ltr, TextAreaField, TextField } from '@tailor/ui';
 import { api, errorText, newIdempotencyKey, unwrap } from '../api/client';
+import { NumberingCard } from './NumberingCard';
 
 /** Branches with their contacts and bank details (S11, SHP-2, SHP-3). */
 export function BranchesPage() {
@@ -167,6 +168,7 @@ function BranchForm({ branch, onDone }: { branch: Branch | null; onDone: () => v
           </Button>
         </div>
       </Card>
+      {branch && <NumberingCard branchId={branch.id} />}
     </>
   );
 }

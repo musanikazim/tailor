@@ -188,7 +188,17 @@ describe('in the database', () => {
 
   it('with no shop chosen, the application role sees nothing', async () => {
     await asShop(null, async () => {
-      for (const table of ['users', 'roles', 'branches', 'audit_log', 'files', 'shops']) {
+      for (const table of [
+        'users',
+        'roles',
+        'branches',
+        'audit_log',
+        'files',
+        'shops',
+        'orders',
+        'payments',
+        'number_series',
+      ]) {
         const { rows } = await appDb.query(`SELECT count(*)::int AS n FROM ${table}`);
         expect(rows[0].n, table).toBe(0);
       }

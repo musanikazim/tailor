@@ -18,8 +18,8 @@ export interface MenuItem {
  */
 export const SHOP_MENU: MenuItem[] = [
   { path: '/', label: 'home', permissions: [] },
-  { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'], later: true },
-  { path: '/orders', label: 'orders', permissions: ['orders.view'], later: true },
+  { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'] },
+  { path: '/orders', label: 'orders', permissions: ['orders.view'] },
   {
     path: '/work',
     label: 'myWork',

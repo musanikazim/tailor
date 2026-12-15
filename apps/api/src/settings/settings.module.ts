@@ -9,5 +9,6 @@ import { StorageService } from './storage.service.js';
 @Module({
   controllers: [SettingsController],
   providers: [ShopSettingsService, BranchesService, FilesService, StorageService],
+  exports: [StorageService],
 })
 export class SettingsModule {}

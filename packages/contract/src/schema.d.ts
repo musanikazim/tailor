@@ -465,6 +465,234 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Orders in the user's branches, newest first
+     * @description `q` matches a receipt number (separator, leading zeros and letter case ignored),
+     *     or the start of the customer's name or phone. Deleted orders are left out.
+     *     The list carries no amounts.
+     */
+    get: operations['listOrders'];
+    put?: never;
+    /**
+     * Save a new order as a draft (ORD-1 to ORD-5)
+     * @description A draft has no receipt number and may be incomplete: required fields are
+     *     checked on submit. Values in the wrong format are refused at once.
+     */
+    post: operations['createOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read an order
+     * @description Users with `payments.view` get `OrderView`, with amounts. Others get
+     *     `OrderWorkView`, which has no amount fields at all (TSD "Hiding amounts").
+     */
+    get: operations['getOrder'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change a draft
+     * @description Only drafts can be changed here. A submitted order returns 409 `ORDER_LOCKED`;
+     *     edits with a reason and a new revision come with step 4 (ORD-7).
+     *     Sending `lines` replaces all lines.
+     */
+    patch: operations['updateOrder'];
+    trace?: never;
+  };
+  '/orders/{id}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lock the draft and issue its receipt number (ORD-6, NUM-2)
+     * @description In one transaction: checks required fields and dates, creates the pieces,
+     *     issues the number from the branch's series, saves the advance as the first
+     *     payment and saves revision 1. If anything fails, nothing is saved and no
+     *     number is used. A repeated request with the same Idempotency-Key gets the
+     *     first answer. Refused with 409 `NO_NUMBER_FORMAT` when the branch has no
+     *     number format, and 409 `ORDER_LOCKED` when the order is already submitted.
+     */
+    post: operations['submitOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/delete': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Erase a draft, or hide a mistaken order (ORD-5, DEL-1, DEL-2, NUM-3)
+     * @description A draft is erased for good. A submitted order is hidden and shows only in the
+     *     deleted orders report. Its number is never reused. An order with payments
+     *     that are not reversed is refused with 409 `PAYMENTS_EXIST`.
+     */
+    post: operations['deleteOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Payments, refunds and reversals of an order, oldest first */
+    get: operations['listPayments'];
+    put?: never;
+    /**
+     * Record a part payment (PAY-3 to PAY-5)
+     * @description A payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.
+     *     A bank transfer needs a reference.
+     */
+    post: operations['recordPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/refunds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Give money back (PAY-6)
+     * @description A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.
+     */
+    post: operations['recordRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/payments/{id}/reverse': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Correct a mistaken payment or refund with a reversing entry (PAY-7)
+     * @description An entry can be reversed once. A reversal cannot itself be reversed.
+     */
+    post: operations['reversePayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/receipts/customer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)
+     * @description Needs both `orders.view` and `payments.view`. Shows amounts and no
+     *     measurements. Ask for `application/pdf` to get the stored PDF; while it is
+     *     being prepared the answer is 409 `RECEIPT_NOT_READY` with `Retry-After`.
+     */
+    get: operations['getCustomerReceipt'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/receipts/tailor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)
+     * @description Has every measurement, choice and instruction, and no amount anywhere: the
+     *     response type has no amount fields. PDF works as for the customer receipt.
+     */
+    get: operations['getTailorReceipt'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/receipts/{kind}/prints': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record that a receipt is being printed (RCP-5)
+     * @description Call just before printing. The first print is the original. Every later
+     *     print returns `copy: true`, must be marked Copy, and is written to the audit log.
+     *     The customer receipt needs `payments.view`.
+     */
+    post: operations['recordReceiptPrint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/settings/shop': {
     parameters: {
       query?: never;
@@ -520,6 +748,34 @@ export interface paths {
     head?: never;
     /** Change a branch's details (SHP-2, SHP-3) */
     patch: operations['updateBranch'];
+    trace?: never;
+  };
+  '/branches/{id}/numbering': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The branch's receipt number format (NUM-1)
+     * @description Null when the branch has no number format yet. Orders cannot be submitted until one is saved.
+     */
+    get: operations['getNumbering'];
+    /**
+     * Set the branch's receipt number format (NUM-1, NUM-4, NUM-5)
+     * @description Refused with 409 `PREFIX_IN_USE` when another branch of the shop uses the same
+     *     prefix, compared without letter case. An empty prefix counts as a value.
+     *     Refused with 409 `NUMBER_CLASH` when the format could issue a number already
+     *     used. Once a number has been issued, a change opens a new series and the old
+     *     one is kept. A yearly restart needs a letter suffix or a year token ({YYYY} or {YY}).
+     */
+    put: operations['saveNumbering'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/files': {
@@ -716,7 +972,9 @@ export interface components {
        * @description Stable error code. One of SIGN_IN_FAILED, SIGN_IN_EXPIRED, ACCOUNT_LOCKED,
        *     TWO_STEP_FAILED, SIGN_IN_REQUIRED, PERMISSION_DENIED, SHOP_BLOCKED,
        *     VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
-       *     LAST_SUPER_ADMIN, CNIC_EXISTS, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+       *     LAST_SUPER_ADMIN, CNIC_EXISTS, ORDER_LOCKED, PAYMENTS_EXIST,
+       *     AMOUNT_TOO_HIGH, NO_NUMBER_FORMAT, PREFIX_IN_USE, NUMBER_CLASH,
+       *     RECEIPT_NOT_READY, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
        *     RATE_LIMITED, INTERNAL_ERROR.
        */
       code: string;
@@ -1165,6 +1423,305 @@ export interface components {
       newValue: unknown;
       reason: string | null;
     };
+    /** @description An amount with two decimals, such as "1500.00". Negative only for a refund due. */
+    Money: string;
+    /** @description An amount, such as "1500" or "1500.50" */
+    MoneyInput: string;
+    /** Format: date */
+    Date: string;
+    NumberSeries: {
+      id: components['schemas']['Uuid'];
+      branchId: components['schemas']['Uuid'];
+      prefix: string;
+      separator: string;
+      length: number;
+      start: number;
+      /** @description As typed. May hold {YYYY} or {YY}. */
+      suffix: string;
+      yearlyRestart: boolean;
+      /** @description The suffix printed now, with the year filled in or the letters moved on */
+      currentSuffix: string;
+      nextNumber: number;
+      /** @description The number the next submitted order will get, if no other order comes first */
+      nextReceiptNo: string;
+      issuedAny: boolean;
+      version: components['schemas']['Version'];
+    };
+    NumberSeriesSave: {
+      /** @description The version last read, or null for a branch with no format yet */
+      version?: number | null;
+      prefix: string;
+      /** @enum {string} */
+      separator: '' | '/' | '-' | '.' | ' ' | '_';
+      length: number;
+      start: number;
+      suffix: string;
+      yearlyRestart: boolean;
+    };
+    /**
+     * @description draft, or submitted. The detailed order status worked out from the pieces
+     *     (In progress, Ready, Closed and so on) is added with the work list in step 4.
+     * @enum {string}
+     */
+    OrderStatus: 'draft' | 'submitted';
+    /** @enum {string} */
+    PieceStatus:
+      | 'assigned'
+      | 'in_stitching'
+      | 'stitched'
+      | 'awaiting_trial'
+      | 'finalized'
+      | 'alteration_required'
+      | 'ready_for_delivery'
+      | 'delivered'
+      | 'on_hold'
+      | 'cancelled';
+    /** @enum {string} */
+    PaymentMethod: 'cash' | 'bank_transfer' | 'card' | 'mobile_wallet' | 'other';
+    /**
+     * @description Values by field key. A measurement is { "value": "40.25", "unit": "inch" }.
+     *     Choices are option keys. Yes or no is true or false. Other fields are text.
+     */
+    FormValues: {
+      [key: string]:
+        | {
+            value: string;
+            /** @enum {string} */
+            unit: 'inch' | 'cm';
+          }
+        | string
+        | string[]
+        | boolean;
+    };
+    OrderLineInput: {
+      formVersionId: components['schemas']['Uuid'];
+      quantity: number;
+      chargePerPiece: components['schemas']['MoneyInput'];
+      values?: components['schemas']['FormValues'];
+      instructions?: string | null;
+      /** @description Only when this line differs from the order */
+      trialDate?: components['schemas']['Date'] | null;
+      /** @description Only when this line differs from the order */
+      deliveryDate?: components['schemas']['Date'] | null;
+    };
+    Advance: {
+      amount: components['schemas']['MoneyInput'];
+      method: components['schemas']['PaymentMethod'];
+      reference?: string | null;
+    };
+    OrderDraft: {
+      id?: components['schemas']['Uuid'];
+      branchId: components['schemas']['Uuid'];
+      customerId: components['schemas']['Uuid'];
+      trialDate?: components['schemas']['Date'] | null;
+      deliveryDate?: components['schemas']['Date'] | null;
+      /** @description For the whole order. Never more than the charges. */
+      discount?: components['schemas']['MoneyInput'];
+      /** @description Saved as the first payment on submit */
+      advance?: components['schemas']['Advance'] | null;
+      notes?: string | null;
+      lines?: components['schemas']['OrderLineInput'][];
+    };
+    OrderUpdate: {
+      version: components['schemas']['Version'];
+      customerId?: components['schemas']['Uuid'];
+      trialDate?: components['schemas']['Date'] | null;
+      deliveryDate?: components['schemas']['Date'] | null;
+      discount?: components['schemas']['MoneyInput'];
+      advance?: components['schemas']['Advance'] | null;
+      notes?: string | null;
+      lines?: components['schemas']['OrderLineInput'][];
+    };
+    OrderCustomer: {
+      id: components['schemas']['Uuid'];
+      name: string;
+      phone: string;
+    };
+    LineForm: {
+      formId: components['schemas']['Uuid'];
+      versionId: components['schemas']['Uuid'];
+      versionNo: number;
+      nameEn: string;
+      nameUr: string | null;
+    };
+    Piece: {
+      id: components['schemas']['Uuid'];
+      pieceNo: number;
+      /** @description Pieces on the line, so the label reads "pieceNo of quantity" */
+      quantity: number;
+      status: components['schemas']['PieceStatus'];
+      assigneeId: components['schemas']['Uuid'] | null;
+      stitchedBy: string | null;
+    };
+    OrderWorkLine: {
+      id: components['schemas']['Uuid'];
+      position: number;
+      form: components['schemas']['LineForm'];
+      quantity: number;
+      values: components['schemas']['FormValues'];
+      instructions: string | null;
+      trialDate: components['schemas']['Date'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      pieces: components['schemas']['Piece'][];
+    };
+    OrderLine: components['schemas']['OrderWorkLine'] & {
+      chargePerPiece: components['schemas']['Money'];
+    };
+    OrderTotals: {
+      activeCharges: components['schemas']['Money'];
+      discountUsed: components['schemas']['Money'];
+      total: components['schemas']['Money'];
+      paid: components['schemas']['Money'];
+      /** @description Outstanding when positive, refund due when negative */
+      balance: components['schemas']['Money'];
+    };
+    /** @description An order without any amount field, for users without `payments.view` */
+    OrderWorkView: {
+      /** @enum {string} */
+      view: 'work';
+      id: components['schemas']['Uuid'];
+      branch: components['schemas']['BranchSummary'];
+      customer: components['schemas']['OrderCustomer'];
+      status: components['schemas']['OrderStatus'];
+      receiptNo: string | null;
+      /** @description 0 for a draft, 1 after submit */
+      revision: number;
+      bookedAt: components['schemas']['Timestamp'] | null;
+      trialDate: components['schemas']['Date'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      notes: string | null;
+      lines: components['schemas']['OrderWorkLine'][];
+      createdAt: components['schemas']['Timestamp'];
+      updatedAt: components['schemas']['Timestamp'];
+      version: components['schemas']['Version'];
+    };
+    /** @description An order with its amounts. Needs `payments.view`. */
+    OrderView: {
+      /** @enum {string} */
+      view: 'full';
+      id: components['schemas']['Uuid'];
+      branch: components['schemas']['BranchSummary'];
+      customer: components['schemas']['OrderCustomer'];
+      status: components['schemas']['OrderStatus'];
+      receiptNo: string | null;
+      revision: number;
+      bookedAt: components['schemas']['Timestamp'] | null;
+      trialDate: components['schemas']['Date'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      notes: string | null;
+      lines: components['schemas']['OrderLine'][];
+      currency: string;
+      discount: components['schemas']['Money'];
+      /** @description Drafts only. After submit the advance is the first payment. */
+      advance: {
+        amount: components['schemas']['Money'];
+        method: components['schemas']['PaymentMethod'];
+        reference: string | null;
+      } | null;
+      totals: components['schemas']['OrderTotals'];
+      createdAt: components['schemas']['Timestamp'];
+      updatedAt: components['schemas']['Timestamp'];
+      version: components['schemas']['Version'];
+    };
+    OrderSummary: {
+      id: components['schemas']['Uuid'];
+      status: components['schemas']['OrderStatus'];
+      receiptNo: string | null;
+      customer: components['schemas']['OrderCustomer'];
+      branch: components['schemas']['BranchSummary'];
+      /** @description Garment name and quantity of each line */
+      garments: {
+        nameEn: string;
+        nameUr: string | null;
+        quantity: number;
+      }[];
+      bookedAt: components['schemas']['Timestamp'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      createdAt: components['schemas']['Timestamp'];
+    };
+    /** @enum {string} */
+    PaymentType: 'payment' | 'refund' | 'reversal';
+    Payment: {
+      id: components['schemas']['Uuid'];
+      orderId: components['schemas']['Uuid'];
+      type: components['schemas']['PaymentType'];
+      /** @description Always positive. The type says which way the money went. */
+      amount: components['schemas']['Money'];
+      method: components['schemas']['PaymentMethod'] | null;
+      reference: string | null;
+      reason: string | null;
+      reversesId: components['schemas']['Uuid'] | null;
+      /** @description The reversing entry, when this one was reversed */
+      reversedById: components['schemas']['Uuid'] | null;
+      branchId: components['schemas']['Uuid'];
+      userName: string | null;
+      at: components['schemas']['Timestamp'];
+    };
+    PaymentCreate: {
+      amount: components['schemas']['MoneyInput'];
+      method: components['schemas']['PaymentMethod'];
+      reference?: string | null;
+    };
+    RefundCreate: {
+      amount: components['schemas']['MoneyInput'];
+      method: components['schemas']['PaymentMethod'];
+      reference?: string | null;
+      reason: string;
+    };
+    /** @enum {string} */
+    ReceiptKind: 'customer' | 'tailor';
+    ReceiptShop: {
+      name: string;
+      logoFileId: components['schemas']['Uuid'] | null;
+      branchName: string;
+      address: string;
+      phones: string[];
+      /** @description Only when the branch prints bank details */
+      bankDetails: string | null;
+    };
+    ReceiptHeader: {
+      orderId: components['schemas']['Uuid'];
+      receiptNo: string;
+      revision: number;
+      /** @description Opens the order for signed-in staff. Holds no customer data (RCP-6). */
+      qrUrl: string;
+      bookedAt: components['schemas']['Timestamp'];
+      trialDate: components['schemas']['Date'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      language: components['schemas']['Language'];
+      shop: components['schemas']['ReceiptShop'];
+    };
+    CustomerReceipt: components['schemas']['ReceiptHeader'] & {
+      customerName: string;
+      customerPhone: string;
+      currency: string;
+      garments: {
+        name: string;
+        quantity: number;
+        chargePerPiece: components['schemas']['Money'];
+        amount: components['schemas']['Money'];
+      }[];
+      discount: components['schemas']['Money'];
+      totals: components['schemas']['OrderTotals'];
+    };
+    TailorReceipt: components['schemas']['ReceiptHeader'] & {
+      garments: {
+        name: string;
+        quantity: number;
+        /** @description Piece labels, such as "1 of 3" */
+        pieces: string[];
+        trialDate: components['schemas']['Date'] | null;
+        deliveryDate: components['schemas']['Date'] | null;
+        groups: {
+          title: string;
+          items: {
+            label: string;
+            value: string;
+          }[];
+        }[];
+        instructions: string | null;
+      }[];
+    };
     PlatformShop: {
       id: components['schemas']['Uuid'];
       code: string;
@@ -1228,6 +1785,8 @@ export interface components {
     Cursor: string;
     /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
     IdempotencyKey: string;
+    /** @description Language of the receipt. Defaults to the shop's language. */
+    ReceiptLanguage: components['schemas']['Language'];
   };
   requestBodies: never;
   headers: never;
@@ -2241,6 +2800,418 @@ export interface operations {
       404: components['responses']['Problem'];
     };
   };
+  listOrders: {
+    parameters: {
+      query?: {
+        q?: string;
+        status?: components['schemas']['OrderStatus'];
+        customerId?: components['schemas']['Uuid'];
+        branchId?: components['schemas']['Uuid'];
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Orders */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['OrderSummary'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderDraft'];
+      };
+    };
+    responses: {
+      /** @description The draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderView'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  getOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderUpdate'];
+      };
+    };
+    responses: {
+      /** @description The changed draft */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderView'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  submitOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          version: components['schemas']['Version'];
+        };
+      };
+    };
+    responses: {
+      /** @description The submitted order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderView'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  deleteOrder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Reason'];
+      };
+    };
+    responses: {
+      /** @description Erased or hidden */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listPayments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Payments */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['Payment'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  recordPayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PaymentCreate'];
+      };
+    };
+    responses: {
+      /** @description The payment */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Payment'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  recordRefund: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RefundCreate'];
+      };
+    };
+    responses: {
+      /** @description The refund */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Payment'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
+  reversePayment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Reason'];
+      };
+    };
+    responses: {
+      /** @description The reversing entry */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Payment'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  getCustomerReceipt: {
+    parameters: {
+      query?: {
+        /** @description Language of the receipt. Defaults to the shop's language. */
+        lang?: components['parameters']['ReceiptLanguage'];
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The receipt */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerReceipt'];
+          'application/pdf': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  getTailorReceipt: {
+    parameters: {
+      query?: {
+        /** @description Language of the receipt. Defaults to the shop's language. */
+        lang?: components['parameters']['ReceiptLanguage'];
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The slip */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TailorReceipt'];
+          'application/pdf': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  recordReceiptPrint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+        kind: components['schemas']['ReceiptKind'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Whether this print is a copy */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            copy: boolean;
+            printCount: number;
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
   getShopSettings: {
     parameters: {
       query?: never;
@@ -2396,6 +3367,62 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Branch'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  getNumbering: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The active number format */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NumberSeries'] | null;
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  saveNumbering: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NumberSeriesSave'];
+      };
+    };
+    responses: {
+      /** @description The saved format */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NumberSeries'];
         };
       };
       400: components['responses']['ValidationFailed'];

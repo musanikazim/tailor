@@ -212,6 +212,7 @@ export function as(ctx: TestContext, session: { token: string }) {
       return body === undefined ? r : r.send(body);
     },
     patch: (url: string, body: object) => auth(ctx.http.patch(url)).send(body),
+    put: (url: string, body: object) => auth(ctx.http.put(url)).send(body),
     delete: (url: string) => auth(ctx.http.delete(url)),
   };
 }

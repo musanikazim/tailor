@@ -25,6 +25,10 @@ import { CustomersPage } from './pages/CustomersPage';
 import { FieldsPage } from './pages/FieldsPage';
 import { FormBuilderPage } from './pages/FormBuilderPage';
 import { FormsPage } from './pages/FormsPage';
+import { OrderEditorPage } from './pages/OrderEditorPage';
+import { OrderPage } from './pages/OrderPage';
+import { OrdersPage } from './pages/OrdersPage';
+import { PrintPage } from './pages/PrintPage';
 import { ShopSettingsPage } from './pages/ShopSettingsPage';
 import { UsersPage } from './pages/UsersPage';
 
@@ -72,6 +76,17 @@ function App() {
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/auth/callback" element={<CallbackPage />} />
+      {/* Receipts print without the app's menu and top bar. */}
+      <Route
+        path="/orders/:id/print/:kind"
+        element={
+          <SignedIn>
+            <Allow permissions={['orders.view', 'work.view_all']}>
+              <PrintPage />
+            </Allow>
+          </SignedIn>
+        }
+      />
       <Route
         element={
           <SignedIn>
@@ -126,6 +141,38 @@ function App() {
           element={
             <Allow permissions={['customers.view']}>
               <CustomerPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="orders"
+          element={
+            <Allow permissions={['orders.view']}>
+              <OrdersPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="orders/new"
+          element={
+            <Allow permissions={['orders.create']}>
+              <OrderEditorPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="orders/:id/edit"
+          element={
+            <Allow permissions={['orders.create']}>
+              <OrderEditorPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="orders/:id"
+          element={
+            <Allow permissions={['orders.view']}>
+              <OrderPage />
             </Allow>
           }
         />

@@ -52,3 +52,25 @@ export interface Page<T> {
   items: T[];
   nextCursor: string | null;
 }
+export type NumberSeries = Schemas['NumberSeries'];
+export type NumberSeriesSave = Schemas['NumberSeriesSave'];
+export type OrderStatus = Schemas['OrderStatus'];
+export type PieceStatus = Schemas['PieceStatus'];
+export type PaymentMethod = Schemas['PaymentMethod'];
+export type FormValues = Schemas['FormValues'];
+export type OrderLineInput = Schemas['OrderLineInput'];
+export type OrderDraft = Schemas['OrderDraft'];
+export type OrderUpdate = Schemas['OrderUpdate'];
+export type OrderView = Schemas['OrderView'];
+export type OrderWorkView = Schemas['OrderWorkView'];
+export type OrderLine = Schemas['OrderLine'];
+export type OrderWorkLine = Schemas['OrderWorkLine'];
+export type OrderTotals = Schemas['OrderTotals'];
+export type OrderSummary = Schemas['OrderSummary'];
+export type Piece = Schemas['Piece'];
+export type Payment = Schemas['Payment'];
+export type PaymentCreate = Schemas['PaymentCreate'];
+export type RefundCreate = Schemas['RefundCreate'];
+export type ReceiptKind = Schemas['ReceiptKind'];
+export type CustomerReceipt = Schemas['CustomerReceipt'];
+export type TailorReceipt = Schemas['TailorReceipt'];
