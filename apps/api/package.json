@@ -1,0 +1,51 @@
+{
+  "name": "@tailor/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HTTP API. Every screen and every outside system uses it.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "dev": "node --watch --enable-source-maps dist/main.js",
+    "start": "node --enable-source-maps dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1190.0",
+    "@nestjs/common": "^12.7.0",
+    "@nestjs/core": "^12.7.0",
+    "@nestjs/platform-express": "^12.7.0",
+    "@nestjs/swagger": "^12.1.3",
+    "@nestjs/throttler": "^6.8.0",
+    "@tailor/contract": "workspace:*",
+    "@tailor/database": "workspace:*",
+    "@tailor/rules": "workspace:*",
+    "argon2": "^0.45.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-openapi-validator": "^5.7.1",
+    "ioredis": "^6.2.0",
+    "oidc-provider": "^9.16.1",
+    "otplib": "^13.6.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.7.0",
+    "@swc/core": "^1.16.31",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^26.0.0",
+    "@types/oidc-provider": "^9.16.1",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "pg": "^8.23.1",
+    "supertest": "^7.3.2",
+    "typescript": "~6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

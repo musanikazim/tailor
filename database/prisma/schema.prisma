@@ -1,0 +1,317 @@
+// Database schema for the Tailor Shop Management System.
+//
+// Rules for every shop table (TSD "Rules for every table"):
+// - The key is a UUID version 7. A client may send its own ID.
+// - Every shop table has shop_id, created_at, updated_at and version.
+// - Row-level security keeps each shop's rows apart. The policies are written in
+//   SQL inside the migrations, because Prisma cannot express them.
+// - Link tables carry shop_id too, and their foreign keys include shop_id, so a
+//   row can never point at a record of another shop.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ShopStatus {
+  active
+  blocked
+
+  @@map("shop_status")
+}
+
+enum UserStatus {
+  active
+  blocked
+
+  @@map("user_status")
+}
+
+enum Language {
+  en
+  ur
+
+  @@map("language")
+}
+
+enum MeasurementUnit {
+  inch
+  cm
+
+  @@map("measurement_unit")
+}
+
+// ------------------------------------------------------------------ Platform
+
+/// A shop (tenant). Managed by the Platform Admin. Shop staff can read and
+/// change only their own row.
+model Shop {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  /// Typed at sign-in. Stored in upper case.
+  code            String          @unique
+  name            String
+  status          ShopStatus      @default(active)
+  logoFileId      String?         @map("logo_file_id") @db.Uuid
+  /// ISO 4217 code. Amounts are numeric(12,2) in this currency.
+  currency        String          @default("PKR")
+  timezone        String          @default("Asia/Karachi")
+  defaultLanguage Language        @default(en) @map("default_language")
+  unit            MeasurementUnit @default(inch)
+  /// Other business settings. Shape is defined by ShopSettings in openapi.yaml.
+  settings        Json            @default("{}")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int             @default(1)
+
+  branches        Branch[]
+  users           User[]
+  roles           Role[]
+
+  @@map("shops")
+}
+
+/// Fintizan staff who create, activate and block shops. Not part of any shop.
+model PlatformAdmin {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  username           String     @unique
+  displayName        String     @map("display_name")
+  passwordHash       String     @map("password_hash")
+  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  status             UserStatus @default(active)
+  failedAttempts     Int        @default(0) @map("failed_attempts")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  sessionsValidAfter DateTime?  @map("sessions_valid_after") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int        @default(1)
+
+  @@map("platform_admins")
+}
+
+/// Actions of the Platform Admin. Add only.
+model PlatformAuditLog {
+  id      String   @id @default(uuid(7)) @db.Uuid
+  adminId String?  @map("admin_id") @db.Uuid
+  action  String
+  shopId  String?  @map("shop_id") @db.Uuid
+  detail  Json?
+  reason  String?
+  at      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([shopId, at])
+  @@map("platform_audit_log")
+}
+
+// ------------------------------------------------------------------ Shop setup
+
+model Branch {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  shopId           String   @map("shop_id") @db.Uuid
+  name             String
+  address          String
+  phones           String[] @default([])
+  email            String?
+  /// Printed on the customer receipt only when printBankDetails is on (SHP-3).
+  bankDetails      String?  @map("bank_details")
+  printBankDetails Boolean  @default(false) @map("print_bank_details")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int      @default(1)
+
+  shop             Shop         @relation(fields: [shopId], references: [id])
+  userBranches     UserBranch[]
+
+  @@unique([shopId, id])
+  @@unique([shopId, name])
+  @@map("branches")
+}
+
+model User {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  shopId             String     @map("shop_id") @db.Uuid
+  /// Stored in lower case. Unique inside the shop only (ACC-1).
+  username           String
+  displayName        String     @map("display_name")
+  passwordHash       String     @map("password_hash")
+  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  /// The user's own language. Null follows the shop default (SHP-5).
+  language           Language?
+  status             UserStatus @default(active)
+  failedAttempts     Int        @default(0) @map("failed_attempts")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  /// Authenticator secret, encrypted with AES-256-GCM. Null when not set up.
+  twoStepSecret      String?    @map("two_step_secret")
+  twoStepEnabled     Boolean    @default(false) @map("two_step_enabled")
+  /// Works in every branch, including branches added later.
+  allBranches        Boolean    @default(false) @map("all_branches")
+  /// Sessions started before this time are refused, for example after a
+  /// password reset or when the user is blocked.
+  sessionsValidAfter DateTime?  @map("sessions_valid_after") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int        @default(1)
+
+  shop               Shop             @relation(fields: [shopId], references: [id])
+  roles              UserRole[]
+  permissions        UserPermission[]
+  branches           UserBranch[]
+  notifications      Notification[]
+
+  @@unique([shopId, id])
+  @@unique([shopId, username])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  shopId      String   @map("shop_id") @db.Uuid
+  name        String
+  description String?
+  /// Set on roles copied from a starter role, such as "tailor". Informational only.
+  starterKey  String?  @map("starter_key")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int      @default(1)
+
+  shop        Shop             @relation(fields: [shopId], references: [id])
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@unique([shopId, id])
+  @@unique([shopId, name])
+  @@map("roles")
+}
+
+model RolePermission {
+  shopId        String   @map("shop_id") @db.Uuid
+  roleId        String   @map("role_id") @db.Uuid
+  permissionKey String   @map("permission_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  role          Role     @relation(fields: [shopId, roleId], references: [shopId, id], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@index([shopId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  shopId    String   @map("shop_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User     @relation(fields: [shopId, userId], references: [shopId, id], onDelete: Cascade)
+  role      Role     @relation(fields: [shopId, roleId], references: [shopId, id])
+
+  @@id([userId, roleId])
+  @@index([shopId, roleId])
+  @@map("user_roles")
+}
+
+/// A permission given to one user directly (ACC-6).
+model UserPermission {
+  shopId        String   @map("shop_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  permissionKey String   @map("permission_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user          User     @relation(fields: [shopId, userId], references: [shopId, id], onDelete: Cascade)
+
+  @@id([userId, permissionKey])
+  @@index([shopId])
+  @@map("user_permissions")
+}
+
+model UserBranch {
+  shopId    String   @map("shop_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User     @relation(fields: [shopId, userId], references: [shopId, id], onDelete: Cascade)
+  branch    Branch   @relation(fields: [shopId, branchId], references: [shopId, id])
+
+  @@id([userId, branchId])
+  @@index([shopId, branchId])
+  @@map("user_branches")
+}
+
+// ------------------------------------------------------------------ Control
+
+/// Audit log (SEC-3). The application role may only insert and read rows.
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  shopId    String   @map("shop_id") @db.Uuid
+  /// Null when the Platform Admin or the system made the change.
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  /// The kind of record changed, such as "user" or "role".
+  record    String
+  recordId  String?  @map("record_id")
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  reason    String?
+  requestId String?  @map("request_id")
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([shopId, at])
+  @@map("audit_log")
+}
+
+/// In-app notices, such as a Super Admin gaining operational access (ACC-10).
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  shopId    String    @map("shop_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  kind      String
+  data      Json      @default("{}")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+
+  user      User      @relation(fields: [shopId, userId], references: [shopId, id], onDelete: Cascade)
+
+  @@index([shopId, userId, createdAt])
+  @@map("notifications")
+}
+
+/// Uploaded files. The bytes are in object storage under storageKey.
+model File {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  shopId      String   @map("shop_id") @db.Uuid
+  purpose     String
+  storageKey  String   @map("storage_key")
+  contentType String   @map("content_type")
+  size        Int
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int      @default(1)
+
+  @@index([shopId])
+  @@map("files")
+}
+
+/// Remembers the answer to each create request, so a repeated request with the
+/// same Idempotency-Key gets the first result. Rows are kept for 30 days.
+model IdempotencyKey {
+  shopId         String   @map("shop_id") @db.Uuid
+  /// The user or API client that sent the request.
+  caller         String
+  key            String
+  /// Hash of method, path and body. A reused key with a different request is refused.
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([shopId, caller, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}

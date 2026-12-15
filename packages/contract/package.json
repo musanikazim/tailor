@@ -1,0 +1,27 @@
+{
+  "name": "@tailor/contract",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The API contract (openapi.yaml) and the TypeScript types generated from it",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.js"
+    },
+    "./openapi.yaml": "./openapi.yaml"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi.yaml --default-non-nullable false -o src/schema.d.ts && prettier --write src/schema.d.ts --log-level warn",
+    "build": "pnpm run generate",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@tailor/rules": "workspace:*",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "yaml": "^2.8.0"
+  }
+}

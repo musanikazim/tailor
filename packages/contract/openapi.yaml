@@ -1,0 +1,1487 @@
+openapi: 3.1.0
+info:
+  title: Tailor Shop Management API
+  version: 1.0.0-step1
+  description: |
+    Public API of the Fintizan Tailor Shop Management System, Release 1.
+
+    The web app uses this same API. There are no private endpoints.
+
+    Conventions
+    - Money and measurements are sent as text, such as "1500.00".
+    - Dates are `YYYY-MM-DD`. Times are ISO 8601 in UTC.
+    - Lists use `?limit=50&cursor=`, with at most 200 items a page.
+    - Updates send the last `version`. A mismatch returns 409 `VERSION_CONFLICT`.
+    - Creating a record needs an `Idempotency-Key` header. A repeated request gets the first result.
+    - Errors use RFC 9457 problem details with a stable `code` and the `requestId`.
+    - `Accept-Language: en` or `ur` chooses the language of messages.
+
+    Permissions
+    Each operation lists under `x-permissions` the permissions that allow it. Holding
+    any one of them is enough. An empty list means any signed-in user, and `platform`
+    means the Platform Admin only. The keys are defined once in
+    `packages/rules/src/permissions.ts`.
+
+    Sign-in
+    Staff sign in with OAuth 2.0 authorization code and PKCE at `/oidc`. The sign-in
+    page drives the `/auth/interactions/{uid}` steps below, then the browser returns
+    to `/oidc/auth/{uid}` to receive the code.
+servers:
+  - url: /api/v1
+tags:
+  - name: Sign-in
+  - name: Me
+  - name: Users
+  - name: Roles
+  - name: Settings
+  - name: Branches
+  - name: Files
+  - name: Audit
+  - name: Platform
+security:
+  - staff: []
+paths:
+  # ---------------------------------------------------------------- Sign-in
+  /auth/interactions/{uid}/sign-in:
+    post:
+      tags: [Sign-in]
+      operationId: signIn
+      summary: Check shop code, username and password (ACC-1, ACC-2)
+      description: |
+        Leave `shopCode` out to sign in as a Platform Admin. A wrong shop code,
+        username or password always gives the same `SIGN_IN_FAILED` answer.
+      security: []
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionUid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/SignInStep'
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '423': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/interactions/{uid}/password:
+    post:
+      tags: [Sign-in]
+      operationId: signInChangePassword
+      summary: Set a new password during sign-in (ACC-3)
+      security: []
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionUid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [newPassword]
+              properties:
+                newPassword: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          $ref: '#/components/responses/SignInStep'
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/interactions/{uid}/two-step:
+    post:
+      tags: [Sign-in]
+      operationId: signInTwoStep
+      summary: Enter the six-digit code from the authenticator app (ACC-4)
+      security: []
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/InteractionUid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          $ref: '#/components/responses/SignInStep'
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/sign-out:
+    post:
+      tags: [Sign-in]
+      operationId: signOut
+      summary: End the session and clear the refresh cookie
+      security: []
+      x-permissions: []
+      responses:
+        '204':
+          description: Signed out
+
+  # ---------------------------------------------------------------- Me
+  /me:
+    get:
+      tags: [Me]
+      operationId: getMe
+      summary: Current user, permissions and branches
+      x-permissions: []
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Me]
+      operationId: updateMe
+      summary: Change the user's own screen language (SHP-5)
+      x-permissions: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [language]
+              properties:
+                language:
+                  description: The user's own language, or null to follow the shop default
+                  oneOf:
+                    - $ref: '#/components/schemas/Language'
+                    - type: 'null'
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/password:
+    post:
+      tags: [Me]
+      operationId: changeMyPassword
+      summary: Change the user's own password
+      x-permissions: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 200 }
+                newPassword: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '204':
+          description: Password changed
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/notifications:
+    get:
+      tags: [Me]
+      operationId: listMyNotifications
+      summary: In-app notices for the user, newest first (ACC-10)
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Notices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, unread]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+                  unread: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/notifications/{id}/read:
+    post:
+      tags: [Me]
+      operationId: markNotificationRead
+      summary: Mark a notice as read
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Marked as read
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Users
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List the shop's users
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create a user with a one-time temporary password (ACC-3, ACC-6, ACC-7)
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Created. The temporary password is shown only in this answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserWithPassword' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /users/{id}:
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: Read a user
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Change a user's details, status, roles, permissions or branches (ACC-6, ACC-7, ACC-10, ACC-11)
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: The changed user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /users/{id}/password-reset:
+    post:
+      tags: [Users]
+      operationId: resetUserPassword
+      summary: Give a user a one-time temporary password (ACC-3)
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The temporary password, shown only in this answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryPassword' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /users/{id}/unlock:
+    post:
+      tags: [Users]
+      operationId: unlockUser
+      summary: Lift a sign-in lock before it runs out (ACC-2)
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /users/{id}/two-step-reset:
+    post:
+      tags: [Users]
+      operationId: resetUserTwoStep
+      summary: Remove a user's authenticator so they set it up again (ACC-4)
+      x-permissions: [users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Roles
+  /permissions:
+    get:
+      tags: [Roles]
+      operationId: listPermissions
+      summary: The permission catalogue, for the role screen (ACC-5)
+      x-permissions: [roles.manage, users.manage]
+      responses:
+        '200':
+          description: All permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Permission' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /roles:
+    get:
+      tags: [Roles]
+      operationId: listRoles
+      summary: List the shop's roles
+      x-permissions: [roles.manage, users.manage]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Role' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Roles]
+      operationId: createRole
+      summary: Create a role and tick its permissions (ACC-5)
+      x-permissions: [roles.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Role' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /roles/{id}:
+    get:
+      tags: [Roles]
+      operationId: getRole
+      summary: Read a role
+      x-permissions: [roles.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Role' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Roles]
+      operationId: updateRole
+      summary: Rename a role or change its permissions (ACC-5, ACC-10, ACC-11)
+      x-permissions: [roles.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleUpdate' }
+      responses:
+        '200':
+          description: The changed role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Role' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Roles]
+      operationId: deleteRole
+      summary: Delete a role that no user holds
+      x-permissions: [roles.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Settings
+  /settings/shop:
+    get:
+      tags: [Settings]
+      operationId: getShopSettings
+      summary: Shop name, logo, currency, formats, languages and sign-in rules
+      x-permissions: []
+      responses:
+        '200':
+          description: Shop settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Settings]
+      operationId: updateShopSettings
+      summary: Change shop settings (SHP-1, SHP-4, SHP-5, SHP-6, ACC-2, ACC-4)
+      x-permissions: [settings.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShopSettingsUpdate' }
+      responses:
+        '200':
+          description: The changed settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopSettings' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Branches
+  /branches:
+    get:
+      tags: [Branches]
+      operationId: listBranches
+      summary: Branches the user may see (ACC-7)
+      description: Users with `branches.manage` see every branch. Everyone else sees only their own.
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Branches
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Branch' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Branches]
+      operationId: createBranch
+      summary: Add a branch (SHP-2, SHP-3)
+      x-permissions: [branches.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branch' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /branches/{id}:
+    get:
+      tags: [Branches]
+      operationId: getBranch
+      summary: Read a branch the user may see
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The branch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branch' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Branches]
+      operationId: updateBranch
+      summary: Change a branch's details (SHP-2, SHP-3)
+      x-permissions: [branches.manage]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BranchUpdate' }
+      responses:
+        '200':
+          description: The changed branch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Branch' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Files
+  /files:
+    post:
+      tags: [Files]
+      operationId: uploadFile
+      summary: Upload a logo (SHP-1). Fabric photos follow in step 3.
+      description: JPEG, PNG or WebP up to 10 MB.
+      x-permissions: [settings.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [purpose, file]
+              properties:
+                purpose:
+                  type: string
+                  enum: [logo]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileInfo' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /files/{id}/link:
+    get:
+      tags: [Files]
+      operationId: getFileLink
+      summary: A private link to the file that stops working after 5 minutes
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresAt]
+                properties:
+                  url: { type: string }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /files/{id}/content:
+    get:
+      tags: [Files]
+      operationId: getFileContent
+      summary: Open a file through a link from /files/{id}/link
+      description: Needs no sign-in header, so images can load it. The link stops working after 5 minutes.
+      security: []
+      x-permissions: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: shop
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: expires
+          in: query
+          required: true
+          schema: { type: integer }
+        - name: signature
+          in: query
+          required: true
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: The file
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Audit
+  /audit:
+    get:
+      tags: [Audit]
+      operationId: listAudit
+      summary: Audit log, newest first (SEC-3)
+      x-permissions: [audit.view]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEntry' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Platform
+  /platform/shops:
+    get:
+      tags: [Platform]
+      operationId: listShops
+      summary: All shops and their status (ACC-12)
+      x-permissions: [platform]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Shops
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlatformShop' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Platform]
+      operationId: createShop
+      summary: Create a shop with its starter roles and first Super Admin (ACC-12)
+      description: |
+        Repeating the request with the same shop code returns 409 `ALREADY_EXISTS`,
+        so no idempotency key is needed. The first Super Admin's temporary
+        password is shown only in this answer.
+      x-permissions: [platform]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformShopCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shop, superAdmin]
+                properties:
+                  shop: { $ref: '#/components/schemas/PlatformShop' }
+                  superAdmin:
+                    type: object
+                    required: [username, temporaryPassword]
+                    properties:
+                      username: { type: string }
+                      temporaryPassword: { type: string }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /platform/shops/{id}:
+    get:
+      tags: [Platform]
+      operationId: getShop
+      summary: Read a shop
+      x-permissions: [platform]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformShop' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /platform/shops/{id}/activate:
+    post:
+      tags: [Platform]
+      operationId: activateShop
+      summary: Let a blocked shop sign in again (ACC-12)
+      x-permissions: [platform]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformShop' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /platform/shops/{id}/block:
+    post:
+      tags: [Platform]
+      operationId: blockShop
+      summary: Stop a shop from signing in or using the API. Its data is kept (ACC-12)
+      x-permissions: [platform]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformShop' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /platform/shops/{id}/super-admin-password-reset:
+    post:
+      tags: [Platform]
+      operationId: resetSuperAdminPassword
+      summary: Give a shop's Super Admin a temporary password when no other Super Admin can
+      description: |
+        The user must hold `users.manage`. The reset is written to the shop's
+        audit log and the Owner is notified.
+      x-permissions: [platform]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, reason]
+              properties:
+                username: { $ref: '#/components/schemas/Username' }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The temporary password, shown only in this answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryPassword' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    staff:
+      type: oauth2
+      description: Staff sign-in with authorization code and PKCE. Access tokens last 15 minutes.
+      flows:
+        authorizationCode:
+          authorizationUrl: /oidc/auth
+          tokenUrl: /oidc/token
+          refreshUrl: /oidc/token
+          scopes:
+            openid: Identify the user
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    InteractionUid:
+      name: uid
+      in: path
+      required: true
+      description: The sign-in attempt, taken from the sign-in page address
+      schema: { type: string, minLength: 1, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$' }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The `nextCursor` from the previous page
+      schema: { type: string, maxLength: 200 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A unique value per intended change, such as a UUID. Kept for 30 days.
+      schema: { type: string, minLength: 8, maxLength: 100 }
+  responses:
+    Problem:
+      description: Problem details
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationFailed:
+      description: One or more fields are missing or wrong
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SignInStep:
+      description: What the sign-in page should do next
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SignInStep' }
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+    Version:
+      type: integer
+      minimum: 1
+      description: Changes on every update. Send it back to update the record.
+    NextCursor:
+      type: ['string', 'null']
+      description: Pass as `cursor` to get the next page. Null on the last page.
+    Language:
+      type: string
+      enum: [en, ur]
+    Username:
+      type: string
+      minLength: 2
+      maxLength: 50
+      pattern: '^[A-Za-z0-9._-]+$'
+    PermissionKey:
+      type: string
+      description: A key from the permission catalogue
+      pattern: '^[a-z_]+(\.[a-z_]+)+$'
+    Problem:
+      type: object
+      required: [type, title, status, code, requestId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          description: |
+            Stable error code. One of SIGN_IN_FAILED, SIGN_IN_EXPIRED, ACCOUNT_LOCKED,
+            TWO_STEP_FAILED, SIGN_IN_REQUIRED, PERMISSION_DENIED, SHOP_BLOCKED,
+            VALIDATION_FAILED, NOT_FOUND, VERSION_CONFLICT, ALREADY_EXISTS, ROLE_IN_USE,
+            LAST_SUPER_ADMIN, IDEMPOTENCY_KEY_REUSED, FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED,
+            RATE_LIMITED, INTERNAL_ERROR.
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          description: Each field that failed validation
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Reason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    TemporaryPassword:
+      type: object
+      required: [temporaryPassword]
+      properties:
+        temporaryPassword:
+          type: string
+          description: Must be changed at the next sign-in
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        shopCode:
+          type: string
+          minLength: 2
+          maxLength: 20
+          description: Leave out for a Platform Admin
+        username: { $ref: '#/components/schemas/Username' }
+        password: { type: string, minLength: 1, maxLength: 200 }
+    SignInStep:
+      type: object
+      required: [next]
+      properties:
+        next:
+          type: string
+          enum: [done, change_password, two_step, two_step_setup]
+        redirectTo:
+          type: string
+          description: Present when `next` is `done`. Send the browser here to finish.
+        twoStepSetup:
+          type: object
+          description: Present when `next` is `two_step_setup`
+          required: [secret, otpauthUrl]
+          properties:
+            secret: { type: string }
+            otpauthUrl: { type: string }
+    Me:
+      type: object
+      required: [kind, user, shop, permissions, branches, allBranches, language]
+      properties:
+        kind:
+          type: string
+          enum: [shop, platform]
+        user:
+          type: object
+          required: [id, username, displayName, language, twoStepEnabled]
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
+            username: { type: string }
+            displayName: { type: string }
+            language:
+              description: The user's own choice, or null to follow the shop
+              oneOf:
+                - $ref: '#/components/schemas/Language'
+                - type: 'null'
+            twoStepEnabled: { type: boolean }
+        shop:
+          description: Null for a Platform Admin
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, code, name, defaultLanguage, logoFileId]
+              properties:
+                id: { $ref: '#/components/schemas/Uuid' }
+                code: { type: string }
+                name: { type: string }
+                defaultLanguage: { $ref: '#/components/schemas/Language' }
+                logoFileId:
+                  oneOf:
+                    - $ref: '#/components/schemas/Uuid'
+                    - type: 'null'
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionKey' }
+        branches:
+          type: array
+          description: The branches this user works in
+          items: { $ref: '#/components/schemas/BranchSummary' }
+        allBranches: { type: boolean }
+        language:
+          $ref: '#/components/schemas/Language'
+    Notification:
+      type: object
+      required: [id, kind, data, createdAt, readAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        kind:
+          type: string
+          enum: [super_admin_operational_access, super_admin_password_reset]
+        data:
+          type: object
+          additionalProperties: true
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        readAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - displayName
+        - status
+        - language
+        - mustChangePassword
+        - lockedUntil
+        - twoStepEnabled
+        - allBranches
+        - branchIds
+        - roleIds
+        - permissions
+        - effectivePermissions
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        username: { $ref: '#/components/schemas/Username' }
+        displayName: { type: string }
+        status:
+          type: string
+          enum: [active, blocked]
+        language:
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+        mustChangePassword: { type: boolean }
+        lockedUntil:
+          description: Set while sign-in is locked
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        twoStepEnabled: { type: boolean }
+        allBranches:
+          type: boolean
+          description: When true the user works in every branch, including branches added later
+        branchIds:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+        roleIds:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+        permissions:
+          type: array
+          description: Permissions given to this user directly
+          items: { $ref: '#/components/schemas/PermissionKey' }
+        effectivePermissions:
+          type: array
+          description: Roles and direct permissions combined
+          items: { $ref: '#/components/schemas/PermissionKey' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    UserWithPassword:
+      type: object
+      required: [user, temporaryPassword]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        temporaryPassword: { type: string }
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required: [username, displayName]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+          description: Optional ID made by the caller
+        username: { $ref: '#/components/schemas/Username' }
+        displayName: { type: string, minLength: 2, maxLength: 100 }
+        language:
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+        allBranches: { type: boolean, default: false }
+        branchIds:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Uuid' }
+        roleIds:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Uuid' }
+        permissions:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PermissionKey' }
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        displayName: { type: string, minLength: 2, maxLength: 100 }
+        status:
+          type: string
+          enum: [active, blocked]
+        language:
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+        allBranches: { type: boolean }
+        branchIds:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Uuid' }
+        roleIds:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Uuid' }
+        permissions:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PermissionKey' }
+    Permission:
+      type: object
+      required: [key, group, sensitive, operational]
+      properties:
+        key: { $ref: '#/components/schemas/PermissionKey' }
+        group:
+          type: string
+          enum: [customers, orders, work, payments, administration, insight]
+        sensitive:
+          type: boolean
+          description: Each use is written to the audit log with a reason
+        operational:
+          type: boolean
+          description: Outside the administration group. Gaining one as a Super Admin notifies the Owner
+    Role:
+      type: object
+      required: [id, name, description, permissions, userCount, createdAt, updatedAt, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        description: { type: ['string', 'null'] }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/PermissionKey' }
+        userCount: { type: integer, minimum: 0 }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    RoleCreate:
+      type: object
+      additionalProperties: false
+      required: [name, permissions]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 2, maxLength: 60 }
+        description: { type: ['string', 'null'], maxLength: 300 }
+        permissions:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PermissionKey' }
+    RoleUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        name: { type: string, minLength: 2, maxLength: 60 }
+        description: { type: ['string', 'null'], maxLength: 300 }
+        permissions:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PermissionKey' }
+    ShopSettings:
+      type: object
+      required:
+        - code
+        - name
+        - logoFileId
+        - currency
+        - timezone
+        - dateFormat
+        - unit
+        - defaultLanguage
+        - customerReceiptLanguage
+        - tailorReceiptLanguage
+        - receiptFooter
+        - twoStepRequired
+        - lockout
+        - version
+      properties:
+        code:
+          type: string
+          description: The shop code used at sign-in. Set by the Platform Admin.
+        name: { type: string }
+        logoFileId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 code, such as PKR
+        timezone:
+          type: string
+          description: IANA time zone, such as Asia/Karachi
+        dateFormat:
+          type: string
+          enum: [DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD]
+        unit:
+          type: string
+          enum: [inch, cm]
+        defaultLanguage: { $ref: '#/components/schemas/Language' }
+        customerReceiptLanguage: { $ref: '#/components/schemas/Language' }
+        tailorReceiptLanguage: { $ref: '#/components/schemas/Language' }
+        receiptFooter: { type: string }
+        twoStepRequired:
+          type: boolean
+          description: When on, every user of the shop uses an authenticator app at sign-in
+        lockout:
+          $ref: '#/components/schemas/LockoutSettings'
+        version: { $ref: '#/components/schemas/Version' }
+    LockoutSettings:
+      type: object
+      additionalProperties: false
+      required: [maxFailedAttempts, lockMinutes]
+      properties:
+        maxFailedAttempts: { type: integer, minimum: 3, maximum: 20 }
+        lockMinutes: { type: integer, minimum: 1, maximum: 1440 }
+    ShopSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        logoFileId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        timezone: { type: string, minLength: 3, maxLength: 60 }
+        dateFormat:
+          type: string
+          enum: [DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD]
+        unit:
+          type: string
+          enum: [inch, cm]
+        defaultLanguage: { $ref: '#/components/schemas/Language' }
+        customerReceiptLanguage: { $ref: '#/components/schemas/Language' }
+        tailorReceiptLanguage: { $ref: '#/components/schemas/Language' }
+        receiptFooter: { type: string, maxLength: 500 }
+        twoStepRequired: { type: boolean }
+        lockout: { $ref: '#/components/schemas/LockoutSettings' }
+    BranchSummary:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+    Branch:
+      type: object
+      required:
+        [
+          id,
+          name,
+          address,
+          phones,
+          email,
+          bankDetails,
+          printBankDetails,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        address: { type: string }
+        phones:
+          type: array
+          items: { type: string }
+        email: { type: ['string', 'null'] }
+        bankDetails:
+          type: ['string', 'null']
+          description: Bank name, account title and account number as they should print
+        printBankDetails:
+          type: boolean
+          description: Off by default. When off, bank details never print (SHP-3)
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    BranchCreate:
+      type: object
+      additionalProperties: false
+      required: [name, address]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        address: { type: string, minLength: 2, maxLength: 300 }
+        phones:
+          type: array
+          maxItems: 5
+          items: { type: string, pattern: '^\+?[0-9 -]{7,20}$' }
+        email: { type: ['string', 'null'], format: email, maxLength: 200 }
+        bankDetails: { type: ['string', 'null'], maxLength: 500 }
+        printBankDetails: { type: boolean, default: false }
+    BranchUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        address: { type: string, minLength: 2, maxLength: 300 }
+        phones:
+          type: array
+          maxItems: 5
+          items: { type: string, pattern: '^\+?[0-9 -]{7,20}$' }
+        email: { type: ['string', 'null'], format: email, maxLength: 200 }
+        bankDetails: { type: ['string', 'null'], maxLength: 500 }
+        printBankDetails: { type: boolean }
+    FileInfo:
+      type: object
+      required: [id, purpose, contentType, size, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        purpose:
+          type: string
+          enum: [logo]
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        size: { type: integer }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    AuditEntry:
+      type: object
+      required: [id, at, userId, userName, action, record, recordId, oldValue, newValue, reason]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        at: { $ref: '#/components/schemas/Timestamp' }
+        userId:
+          description: Null for an action by the Platform Admin or the system
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        userName: { type: ['string', 'null'] }
+        action: { type: string }
+        record: { type: string }
+        recordId: { type: ['string', 'null'] }
+        oldValue: {}
+        newValue: {}
+        reason: { type: ['string', 'null'] }
+    PlatformShop:
+      type: object
+      required: [id, code, name, status, createdAt, updatedAt, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        code: { type: string }
+        name: { type: string }
+        status:
+          type: string
+          enum: [active, blocked]
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        version: { $ref: '#/components/schemas/Version' }
+    PlatformShopCreate:
+      type: object
+      additionalProperties: false
+      required: [code, name, superAdmin]
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 20
+          pattern: '^[A-Za-z0-9-]+$'
+          description: Typed at sign-in. Stored in upper case and unique across all shops.
+        name: { type: string, minLength: 2, maxLength: 100 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', default: PKR }
+        timezone: { type: string, default: Asia/Karachi }
+        defaultLanguage: { $ref: '#/components/schemas/Language' }
+        superAdmin:
+          type: object
+          additionalProperties: false
+          required: [username, displayName]
+          properties:
+            username: { $ref: '#/components/schemas/Username' }
+            displayName: { type: string, minLength: 2, maxLength: 100 }

@@ -1,0 +1,47 @@
+import type { Me } from '@tailor/contract';
+import type { PermissionKey } from '@tailor/rules';
+import { can } from './can';
+
+export interface MenuItem {
+  path: string;
+  /** Key under "menu" in the text files. */
+  label: string;
+  /** Shown when the user holds any of these. Empty means everyone. */
+  permissions: PermissionKey[];
+  /** Built in a later step. The page says so. */
+  later?: boolean;
+}
+
+/**
+ * The menu. Items appear only for users holding a matching permission, so a
+ * user never sees an action they cannot take (ACC-9).
+ */
+export const SHOP_MENU: MenuItem[] = [
+  { path: '/', label: 'home', permissions: [] },
+  { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'], later: true },
+  { path: '/orders', label: 'orders', permissions: ['orders.view'], later: true },
+  {
+    path: '/work',
+    label: 'myWork',
+    permissions: ['work.view_assigned', 'work.view_all'],
+    later: true,
+  },
+  { path: '/customers', label: 'customers', permissions: ['customers.view'], later: true },
+  { path: '/dashboard', label: 'dashboard', permissions: ['dashboard.view'], later: true },
+  { path: '/users', label: 'users', permissions: ['users.manage'] },
+  { path: '/roles', label: 'roles', permissions: ['roles.manage'] },
+  { path: '/settings/shop', label: 'shopSettings', permissions: ['settings.manage'] },
+  { path: '/settings/branches', label: 'branches', permissions: ['branches.manage'] },
+  { path: '/audit', label: 'audit', permissions: ['audit.view'] },
+  { path: '/account', label: 'account', permissions: [] },
+];
+
+export const PLATFORM_MENU: MenuItem[] = [
+  { path: '/platform/shops', label: 'shops', permissions: [] },
+  { path: '/account', label: 'account', permissions: [] },
+];
+
+export function menuFor(me: Me): MenuItem[] {
+  if (me.kind === 'platform') return PLATFORM_MENU;
+  return SHOP_MENU.filter((item) => item.permissions.length === 0 || can(me, ...item.permissions));
+}

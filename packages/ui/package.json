@@ -1,0 +1,30 @@
+{
+  "name": "@tailor/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Theme, shared screen components and the English and Urdu screen text",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css",
+    "./i18n/en.json": "./src/i18n/en.json",
+    "./i18n/ur.json": "./src/i18n/ur.json"
+  },
+  "scripts": {
+    "build": "node scripts/check-translations.mjs && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/check-translations.mjs && node scripts/check-colours.mjs"
+  },
+  "dependencies": {
+    "@fontsource/noto-nastaliq-urdu": "^5.3.1",
+    "@fontsource/noto-sans": "^5.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3"
+  }
+}

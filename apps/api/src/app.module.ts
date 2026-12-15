@@ -1,0 +1,63 @@
+import { Global, Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AccessModule } from './access/access.module.js';
+import { AuditModule } from './audit/audit.module.js';
+import { AuthGuard } from './auth/auth.guard.js';
+import { AuthModule } from './auth/auth.module.js';
+import { CryptoService } from './common/crypto.service.js';
+import { IdempotencyInterceptor } from './common/idempotency.interceptor.js';
+import { ProblemFilter } from './common/problem.filter.js';
+import { ShopTransactionInterceptor } from './common/shop-transaction.interceptor.js';
+import { APP_CONFIG, type AppConfig } from './config.js';
+import { DatabaseModule } from './database/database.module.js';
+import { HealthController } from './health/health.controller.js';
+import { PlatformModule } from './platform/platform.module.js';
+import { SettingsModule } from './settings/settings.module.js';
+
+/** Settings and services every module may use. */
+@Global()
+@Module({})
+class CoreModule {
+  static forRoot(config: AppConfig) {
+    return {
+      module: CoreModule,
+      providers: [{ provide: APP_CONFIG, useValue: config }, CryptoService],
+      exports: [APP_CONFIG, CryptoService],
+    };
+  }
+}
+
+/**
+ * The API application. Modules follow the TSD module table; step 1 has
+ * Platform, Access (with sign-in), Settings and Audit.
+ *
+ * Order of work for each request:
+ *   AuthGuard -> ShopTransactionInterceptor -> IdempotencyInterceptor -> controller
+ */
+@Module({})
+export class AppModule {
+  static forRoot(config: AppConfig) {
+    return {
+      module: AppModule,
+      imports: [
+        CoreModule.forRoot(config),
+        // Per-IP limits, applied on the sign-in routes.
+        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: config.signInRateLimit }]),
+        DatabaseModule,
+        AuditModule,
+        AuthModule,
+        AccessModule,
+        SettingsModule,
+        PlatformModule,
+      ],
+      controllers: [HealthController],
+      providers: [
+        { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_INTERCEPTOR, useClass: ShopTransactionInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+        { provide: APP_FILTER, useClass: ProblemFilter },
+      ],
+    };
+  }
+}

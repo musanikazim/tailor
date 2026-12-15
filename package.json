@@ -1,0 +1,34 @@
+{
+  "name": "tailor-shop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fintizan Tailor Shop Management System, Release 1",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "setup:env": "node deploy/init-env.mjs",
+    "build": "pnpm -r --filter \"./packages/**\" --filter \"./database\" run build && pnpm -r --filter \"./apps/**\" run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "pnpm -r --filter \"!@tailor/e2e\" run test",
+    "test:e2e": "pnpm --filter @tailor/e2e run test",
+    "contract:types": "pnpm --filter @tailor/contract run generate",
+    "db:migrate": "pnpm --filter @tailor/database run migrate",
+    "db:seed": "pnpm --filter @tailor/database run seed",
+    "dev:api": "pnpm --filter @tailor/api run dev",
+    "dev:web": "pnpm --filter @tailor/web run dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
