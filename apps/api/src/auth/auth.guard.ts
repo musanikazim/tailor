@@ -2,7 +2,12 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { combinePermissions, type PermissionKey } from '@tailor/rules';
-import { ANY_ACCOUNT_KEY, PERMISSIONS_KEY, PLATFORM_KEY, PUBLIC_KEY } from '../common/decorators.js';
+import {
+  ANY_ACCOUNT_KEY,
+  PERMISSIONS_KEY,
+  PLATFORM_KEY,
+  PUBLIC_KEY,
+} from '../common/decorators.js';
 import { AppError } from '../common/errors.js';
 import { parseAccountId, type Principal } from '../common/principal.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -39,7 +44,8 @@ export class AuthGuard implements CanActivate {
     if (platformOnly !== (principal.kind === 'platform')) throw new AppError('PERMISSION_DENIED');
 
     if (principal.kind === 'shop') {
-      const allowed = this.reflector.getAllAndOverride<PermissionKey[]>(PERMISSIONS_KEY, targets) ?? [];
+      const allowed =
+        this.reflector.getAllAndOverride<PermissionKey[]>(PERMISSIONS_KEY, targets) ?? [];
       if (allowed.length > 0 && !allowed.some((key) => principal.permissions.has(key))) {
         throw new AppError('PERMISSION_DENIED');
       }
@@ -58,28 +64,44 @@ export class AuthGuard implements CanActivate {
     const signedInAt = new Date(token.signedInAt * 1000);
 
     if (account.kind === 'platform') {
-      const admin = await this.db.platform.platformAdmin.findUnique({ where: { id: account.adminId } });
-      if (!admin || admin.status !== 'active' || isEndedSession(admin.sessionsValidAfter, signedInAt)) {
+      const admin = await this.db.platform.platformAdmin.findUnique({
+        where: { id: account.adminId },
+      });
+      if (
+        !admin ||
+        admin.status !== 'active' ||
+        isEndedSession(admin.sessionsValidAfter, signedInAt)
+      ) {
         throw new AppError('SIGN_IN_REQUIRED');
       }
       return { kind: 'platform', adminId: admin.id, username: admin.username };
     }
 
     const loaded = await this.db.inShop(account.shopId, async (tx) => {
-      const shop = await tx.shop.findUnique({ where: { id: account.shopId }, select: { status: true } });
+      const shop = await tx.shop.findUnique({
+        where: { id: account.shopId },
+        select: { status: true },
+      });
       const user = await tx.user.findUnique({
         where: { id: account.userId },
         include: {
           permissions: { select: { permissionKey: true } },
           branches: { select: { branchId: true } },
-          roles: { select: { role: { select: { permissions: { select: { permissionKey: true } } } } } },
+          roles: {
+            select: { role: { select: { permissions: { select: { permissionKey: true } } } } },
+          },
         },
       });
       return { shop, user };
     });
 
     const { shop, user } = loaded;
-    if (!shop || !user || user.status !== 'active' || isEndedSession(user.sessionsValidAfter, signedInAt)) {
+    if (
+      !shop ||
+      !user ||
+      user.status !== 'active' ||
+      isEndedSession(user.sessionsValidAfter, signedInAt)
+    ) {
       throw new AppError('SIGN_IN_REQUIRED');
     }
     if (shop.status !== 'active') throw new AppError('SHOP_BLOCKED');

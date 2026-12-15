@@ -15,7 +15,8 @@ export function RolesPage() {
     queryFn: async () => unwrap(await api.GET('/roles', { params: { query: { limit: 200 } } })),
   });
 
-  if (editing) return <RoleForm role={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
+  if (editing)
+    return <RoleForm role={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
 
   return (
     <>
@@ -66,9 +67,19 @@ function RoleForm({ role, onDone }: { role: Role | null; onDone: () => void }) {
     mutationFn: async () => {
       const body = { name, description: description || null, permissions };
       if (role) {
-        return unwrap(await api.PATCH('/roles/{id}', { params: { path: { id: role.id } }, body: { ...body, version: role.version } }));
+        return unwrap(
+          await api.PATCH('/roles/{id}', {
+            params: { path: { id: role.id } },
+            body: { ...body, version: role.version },
+          }),
+        );
       }
-      return unwrap(await api.POST('/roles', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body }));
+      return unwrap(
+        await api.POST('/roles', {
+          params: { header: { 'Idempotency-Key': idempotencyKey } },
+          body,
+        }),
+      );
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['roles'] });
@@ -77,7 +88,8 @@ function RoleForm({ role, onDone }: { role: Role | null; onDone: () => void }) {
   });
 
   const remove = useMutation({
-    mutationFn: async () => unwrap(await api.DELETE('/roles/{id}', { params: { path: { id: role!.id } } })),
+    mutationFn: async () =>
+      unwrap(await api.DELETE('/roles/{id}', { params: { path: { id: role!.id } } })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['roles'] });
       onDone();
@@ -92,8 +104,17 @@ function RoleForm({ role, onDone }: { role: Role | null; onDone: () => void }) {
       <Card>
         {error && <Alert kind="error">{errorText(error)}</Alert>}
         <div className="tl-grid">
-          <TextField label={t('roles.name')} value={name} onChange={(e) => setName(e.target.value)} required />
-          <TextAreaField label={t('roles.description')} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <TextField
+            label={t('roles.name')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <TextAreaField
+            label={t('roles.description')}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
         </div>
         <h2 className="tl-card__title">{t('roles.permissions')}</h2>
         <PermissionPicker value={permissions} onChange={setPermissions} />

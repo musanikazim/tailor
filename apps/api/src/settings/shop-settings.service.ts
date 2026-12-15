@@ -23,7 +23,10 @@ export class ShopSettingsService {
     return toSettings(shop);
   }
 
-  async update(input: ShopSettingsUpdate, actor: { principal: ShopPrincipal; requestId?: string }): Promise<ShopSettings> {
+  async update(
+    input: ShopSettingsUpdate,
+    actor: { principal: ShopPrincipal; requestId?: string },
+  ): Promise<ShopSettings> {
     const shop = await this.db.tx.shop.findUniqueOrThrow({ where: { id: this.db.shopId } });
     if (shop.version !== input.version) throw new AppError('VERSION_CONFLICT');
 
@@ -32,7 +35,8 @@ export class ShopSettingsService {
     }
     if (input.logoFileId) {
       const logo = await this.db.tx.file.findUnique({ where: { id: input.logoFileId } });
-      if (!logo || logo.purpose !== 'logo') throw AppError.validation([{ field: 'logoFileId', message: 'UNKNOWN_FILE' }]);
+      if (!logo || logo.purpose !== 'logo')
+        throw AppError.validation([{ field: 'logoFileId', message: 'UNKNOWN_FILE' }]);
     }
 
     const current = readShopSettings(shop.settings);
@@ -92,11 +96,16 @@ function toSettings(shop: ShopRow): ShopSettings {
 }
 
 /** Only the fields that changed, to keep audit entries readable. */
-function changedFields(before: ShopSettings, after: ShopSettings, side: 'old' | 'new'): Record<string, unknown> {
+function changedFields(
+  before: ShopSettings,
+  after: ShopSettings,
+  side: 'old' | 'new',
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const key of Object.keys(after) as (keyof ShopSettings)[]) {
     if (key === 'version') continue;
-    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) result[key] = side === 'old' ? before[key] : after[key];
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      result[key] = side === 'old' ? before[key] : after[key];
   }
   return result;
 }

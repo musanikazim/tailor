@@ -17,6 +17,10 @@ export class ShopTransactionInterceptor implements NestInterceptor {
     const principal = context.switchToHttp().getRequest<Request>().principal;
     if (principal?.kind !== 'shop') return next.handle();
 
-    return from(this.db.inShop(principal.shopId, () => lastValueFrom(next.handle(), { defaultValue: undefined })));
+    return from(
+      this.db.inShop(principal.shopId, () =>
+        lastValueFrom(next.handle(), { defaultValue: undefined }),
+      ),
+    );
   }
 }

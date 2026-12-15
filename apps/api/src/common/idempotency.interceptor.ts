@@ -47,7 +47,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
         if (inserted === 0) {
           const previous = await tx.idempotencyKey.findUniqueOrThrow({
-            where: { shopId_caller_key: { shopId: principal.shopId, caller: principal.userId, key } },
+            where: {
+              shopId_caller_key: { shopId: principal.shopId, caller: principal.userId, key },
+            },
           });
           if (previous.requestHash !== requestHash) throw new AppError('IDEMPOTENCY_KEY_REUSED');
           res.status(previous.responseStatus);
@@ -71,7 +73,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
 /** Method, path and body. For uploads, the file bytes count as part of the body. */
 function hashRequest(req: Request): string {
-  const hash = createHash('sha256').update(`${req.method} ${req.path}\n`).update(JSON.stringify(req.body ?? {}));
+  const hash = createHash('sha256')
+    .update(`${req.method} ${req.path}\n`)
+    .update(JSON.stringify(req.body ?? {}));
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   for (const file of files) hash.update(file.buffer);
   return hash.digest('hex');

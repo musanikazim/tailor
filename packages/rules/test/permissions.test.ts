@@ -65,7 +65,10 @@ describe('starter roles', () => {
 describe('combinePermissions (ACC-6)', () => {
   it('joins role permissions and direct grants without repeats', () => {
     const result = combinePermissions(
-      [['orders.view', 'orders.create'], ['orders.view', 'work.view_all']],
+      [
+        ['orders.view', 'orders.create'],
+        ['orders.view', 'work.view_all'],
+      ],
       ['audit.view'],
     );
     expect(result).toEqual(['audit.view', 'orders.create', 'orders.view', 'work.view_all']);

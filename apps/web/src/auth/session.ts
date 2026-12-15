@@ -21,7 +21,10 @@ function randomText(bytes = 32): string {
 }
 
 function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 async function challengeFor(verifier: string): Promise<string> {
@@ -53,9 +56,11 @@ export async function startSignIn(returnTo = '/'): Promise<void> {
 
 /** Handles /auth/callback: swaps the code for tokens. Returns where to go next. */
 export async function completeSignIn(params: URLSearchParams): Promise<string> {
-  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as
-    | { verifier: string; state: string; returnTo: string }
-    | null;
+  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as {
+    verifier: string;
+    state: string;
+    returnTo: string;
+  } | null;
   sessionStorage.removeItem(PENDING_KEY);
 
   const code = params.get('code');
@@ -109,7 +114,9 @@ export async function getAccessToken(): Promise<string | null> {
 
 export async function signOut(): Promise<void> {
   accessToken = null;
-  await fetch('/api/v1/auth/sign-out', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+  await fetch('/api/v1/auth/sign-out', { method: 'POST', credentials: 'same-origin' }).catch(
+    () => undefined,
+  );
 }
 
 /** Forgets the token after the server refused it, for example when a user is blocked. */

@@ -79,7 +79,9 @@ export class DatabaseService implements OnModuleDestroy {
    * Finds a shop by its sign-in code before any shop is selected. Uses a
    * database function that returns only the ID and status.
    */
-  async findShopForSignIn(code: string): Promise<{ id: string; status: 'active' | 'blocked' } | null> {
+  async findShopForSignIn(
+    code: string,
+  ): Promise<{ id: string; status: 'active' | 'blocked' } | null> {
     const rows = await this.app.$queryRaw<{ id: string; status: 'active' | 'blocked' }[]>`
       SELECT id, status FROM shop_for_sign_in(${code})`;
     return rows[0] ?? null;

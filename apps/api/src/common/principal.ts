@@ -22,15 +22,17 @@ export interface PlatformPrincipal {
 export type Principal = ShopPrincipal | PlatformPrincipal;
 
 /** The account ID stored in sign-in tokens. Holds only IDs, never permissions. */
-export function accountIdFor(principal: { kind: 'shop'; shopId: string; userId: string } | { kind: 'platform'; adminId: string }): string {
+export function accountIdFor(
+  principal:
+    { kind: 'shop'; shopId: string; userId: string } | { kind: 'platform'; adminId: string },
+): string {
   return principal.kind === 'shop'
     ? `shop:${principal.shopId}:${principal.userId}`
     : `platform:${principal.adminId}`;
 }
 
 export type ParsedAccountId =
-  | { kind: 'shop'; shopId: string; userId: string }
-  | { kind: 'platform'; adminId: string };
+  { kind: 'shop'; shopId: string; userId: string } | { kind: 'platform'; adminId: string };
 
 export function parseAccountId(accountId: string): ParsedAccountId | null {
   const parts = accountId.split(':');

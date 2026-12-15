@@ -25,7 +25,11 @@ export function loadContract(publicUrl: string): Record<string, unknown> {
 interface ContractFile {
   components: {
     securitySchemes: {
-      staff: { flows: { authorizationCode: Record<'authorizationUrl' | 'tokenUrl' | 'refreshUrl', string> } };
+      staff: {
+        flows: {
+          authorizationCode: Record<'authorizationUrl' | 'tokenUrl' | 'refreshUrl', string>;
+        };
+      };
     };
   };
 }
@@ -39,7 +43,10 @@ interface ContractFile {
  * With checkResponses on (development and tests), every answer is checked too,
  * so the API cannot drift from the contract without a failing test.
  */
-export function contractValidator(contract: Record<string, unknown>, checkResponses: boolean): RequestHandler[] {
+export function contractValidator(
+  contract: Record<string, unknown>,
+  checkResponses: boolean,
+): RequestHandler[] {
   return OpenApiValidator.middleware({
     apiSpec: contract as never,
     validateRequests: { allowUnknownQueryParameters: false, coerceTypes: true },

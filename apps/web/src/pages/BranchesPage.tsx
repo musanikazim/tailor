@@ -14,7 +14,10 @@ export function BranchesPage() {
     queryFn: async () => unwrap(await api.GET('/branches', { params: { query: { limit: 200 } } })),
   });
 
-  if (editing) return <BranchForm branch={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
+  if (editing)
+    return (
+      <BranchForm branch={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />
+    );
 
   return (
     <>
@@ -78,15 +81,28 @@ function BranchForm({ branch, onDone }: { branch: Branch | null; onDone: () => v
       const body = {
         name,
         address,
-        phones: phones.split(',').map((p) => p.trim()).filter(Boolean),
+        phones: phones
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean),
         email: email.trim() || null,
         bankDetails: bankDetails.trim() || null,
         printBankDetails,
       };
       if (branch) {
-        return unwrap(await api.PATCH('/branches/{id}', { params: { path: { id: branch.id } }, body: { ...body, version: branch.version } }));
+        return unwrap(
+          await api.PATCH('/branches/{id}', {
+            params: { path: { id: branch.id } },
+            body: { ...body, version: branch.version },
+          }),
+        );
       }
-      return unwrap(await api.POST('/branches', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body }));
+      return unwrap(
+        await api.POST('/branches', {
+          params: { header: { 'Idempotency-Key': idempotencyKey } },
+          body,
+        }),
+      );
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['branches'] });
@@ -101,16 +117,49 @@ function BranchForm({ branch, onDone }: { branch: Branch | null; onDone: () => v
       <Card>
         {save.error && <Alert kind="error">{errorText(save.error)}</Alert>}
         <div className="tl-grid">
-          <TextField label={t('branches.name')} value={name} onChange={(e) => setName(e.target.value)} required />
-          <TextField label={t('branches.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-          <TextField label={t('branches.phones')} hint={t('branches.phonesHint')} value={phones} onChange={(e) => setPhones(e.target.value)} dir="ltr" />
+          <TextField
+            label={t('branches.name')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+          <TextField
+            label={t('branches.email')}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            dir="ltr"
+          />
+          <TextField
+            label={t('branches.phones')}
+            hint={t('branches.phonesHint')}
+            value={phones}
+            onChange={(e) => setPhones(e.target.value)}
+            dir="ltr"
+          />
         </div>
-        <TextAreaField label={t('branches.address')} value={address} onChange={(e) => setAddress(e.target.value)} required />
-        <TextAreaField label={t('branches.bankDetails')} value={bankDetails} onChange={(e) => setBankDetails(e.target.value)} />
-        <Checkbox label={t('branches.printBankDetails')} checked={printBankDetails} onChange={(e) => setPrintBankDetails(e.target.checked)} />
+        <TextAreaField
+          label={t('branches.address')}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          required
+        />
+        <TextAreaField
+          label={t('branches.bankDetails')}
+          value={bankDetails}
+          onChange={(e) => setBankDetails(e.target.value)}
+        />
+        <Checkbox
+          label={t('branches.printBankDetails')}
+          checked={printBankDetails}
+          onChange={(e) => setPrintBankDetails(e.target.checked)}
+        />
         <p className="tl-muted">{t('branches.printBankDetailsHint')}</p>
         <div className="tl-row">
-          <Button onClick={() => save.mutate()} disabled={save.isPending || name.trim().length < 2 || address.trim().length < 2}>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || name.trim().length < 2 || address.trim().length < 2}
+          >
             {t('common.save')}
           </Button>
           <Button variant="secondary" onClick={onDone}>

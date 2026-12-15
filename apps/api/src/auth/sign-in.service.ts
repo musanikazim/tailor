@@ -83,9 +83,14 @@ export class SignInService {
     // The failed-attempt count must be saved even though sign-in fails, so
     // the transaction returns the outcome and the error is raised after it commits.
     const outcome = await this.db.inShop(shop.id, async (tx) => {
-      const shopRow = await tx.shop.findUniqueOrThrow({ where: { id: shop.id }, select: { settings: true } });
+      const shopRow = await tx.shop.findUniqueOrThrow({
+        where: { id: shop.id },
+        select: { settings: true },
+      });
       const settings = readShopSettings(shopRow.settings);
-      const user = await tx.user.findUnique({ where: { shopId_username: { shopId: shop.id, username } } });
+      const user = await tx.user.findUnique({
+        where: { shopId_username: { shopId: shop.id, username } },
+      });
 
       const checked = await this.checkPassword(user, request.password, settings.lockout, (data) =>
         tx.user.update({ where: { id: user!.id }, data }),
@@ -96,7 +101,13 @@ export class SignInService {
       // the answer does not tell strangers anything.
       if (shop.status !== 'active') return new AppError('SHOP_BLOCKED');
 
-      const progress: SignInProgress = { kind: 'shop', shopId: shop.id, userId: checked.id, stage: 'change_password', codeAttempts: 0 };
+      const progress: SignInProgress = {
+        kind: 'shop',
+        shopId: shop.id,
+        userId: checked.id,
+        stage: 'change_password',
+        codeAttempts: 0,
+      };
       return this.nextStep(uid, progress, checked, settings.twoStepRequired);
     });
 
@@ -104,13 +115,22 @@ export class SignInService {
     return outcome;
   }
 
-  private async signInPlatformAdmin(uid: string, username: string, password: string): Promise<SignInStep> {
+  private async signInPlatformAdmin(
+    uid: string,
+    username: string,
+    password: string,
+  ): Promise<SignInStep> {
     const admin = await this.db.platform.platformAdmin.findUnique({ where: { username } });
     const account = await this.checkPassword(admin, password, DEFAULT_LOCKOUT_POLICY, (data) =>
       this.db.platform.platformAdmin.update({ where: { id: admin!.id }, data }),
     );
     if (account instanceof AppError) throw account;
-    const progress: SignInProgress = { kind: 'platform', userId: account.id, stage: 'change_password', codeAttempts: 0 };
+    const progress: SignInProgress = {
+      kind: 'platform',
+      userId: account.id,
+      stage: 'change_password',
+      codeAttempts: 0,
+    };
     return this.nextStep(uid, progress, account, false);
   }
 
@@ -158,9 +178,18 @@ export class SignInService {
       }
 
       const passwordHash = await hashPassword(newPassword);
-      const updated = await update({ passwordHash, mustChangePassword: false, version: { increment: 1 } });
+      const updated = await update({
+        passwordHash,
+        mustChangePassword: false,
+        version: { increment: 1 },
+      });
       if (progress.kind === 'shop') {
-        await this.audit.record({ userId: account.id, action: 'user.password_changed', record: 'user', recordId: account.id });
+        await this.audit.record({
+          userId: account.id,
+          action: 'user.password_changed',
+          record: 'user',
+          recordId: account.id,
+        });
       }
       return this.nextStep(uid, progress, updated, twoStepRequired);
     });
@@ -172,10 +201,15 @@ export class SignInService {
     const progress = await this.loadProgress(uid, ['two_step', 'two_step_setup']);
 
     return this.withAccount(progress, async (account, update) => {
-      const encrypted = progress.stage === 'two_step_setup' ? progress.pendingSecret : account.twoStepSecret;
+      const encrypted =
+        progress.stage === 'two_step_setup' ? progress.pendingSecret : account.twoStepSecret;
       if (!encrypted) throw new AppError('SIGN_IN_EXPIRED');
 
-      const result = await verifyCode({ secret: this.crypto.decrypt(encrypted), token: code, epochTolerance: 30 });
+      const result = await verifyCode({
+        secret: this.crypto.decrypt(encrypted),
+        token: code,
+        epochTolerance: 30,
+      });
       if (!result.valid) {
         progress.codeAttempts += 1;
         if (progress.codeAttempts >= MAX_CODE_ATTEMPTS) {
@@ -188,7 +222,12 @@ export class SignInService {
 
       if (progress.stage === 'two_step_setup') {
         await update({ twoStepSecret: encrypted, twoStepEnabled: true, version: { increment: 1 } });
-        await this.audit.record({ userId: account.id, action: 'user.two_step_enabled', record: 'user', recordId: account.id });
+        await this.audit.record({
+          userId: account.id,
+          action: 'user.two_step_enabled',
+          record: 'user',
+          recordId: account.id,
+        });
       }
       return this.finish(uid, progress);
     });
@@ -213,7 +252,11 @@ export class SignInService {
 
     if (twoStepRequired) {
       const secret = generateSecret();
-      await this.saveProgress(uid, { ...progress, stage: 'two_step_setup', pendingSecret: this.crypto.encrypt(secret) });
+      await this.saveProgress(uid, {
+        ...progress,
+        stage: 'two_step_setup',
+        pendingSecret: this.crypto.encrypt(secret),
+      });
       return {
         next: 'two_step_setup',
         twoStepSetup: {
@@ -240,7 +283,12 @@ export class SignInService {
 
     if (progress.kind === 'shop') {
       await this.db.inShop(progress.shopId!, () =>
-        this.audit.record({ userId: progress.userId, action: 'user.signed_in', record: 'user', recordId: progress.userId }),
+        this.audit.record({
+          userId: progress.userId,
+          action: 'user.signed_in',
+          record: 'user',
+          recordId: progress.userId,
+        }),
       );
     }
     return { next: 'done', redirectTo: interaction.returnTo };
@@ -259,13 +307,22 @@ export class SignInService {
     ) => Promise<T>,
   ): Promise<T> {
     if (progress.kind === 'platform') {
-      const admin = await this.db.platform.platformAdmin.findUniqueOrThrow({ where: { id: progress.userId } });
-      return work(admin, (data) => this.db.platform.platformAdmin.update({ where: { id: admin.id }, data }), false);
+      const admin = await this.db.platform.platformAdmin.findUniqueOrThrow({
+        where: { id: progress.userId },
+      });
+      return work(
+        admin,
+        (data) => this.db.platform.platformAdmin.update({ where: { id: admin.id }, data }),
+        false,
+      );
     }
 
     return this.db.inShop(progress.shopId!, async (tx) => {
       const user = await tx.user.findUniqueOrThrow({ where: { id: progress.userId } });
-      const shop = await tx.shop.findUniqueOrThrow({ where: { id: progress.shopId! }, select: { settings: true } });
+      const shop = await tx.shop.findUniqueOrThrow({
+        where: { id: progress.shopId! },
+        select: { settings: true },
+      });
       return work(
         user,
         (data) => tx.user.update({ where: { id: user.id }, data }),
@@ -280,7 +337,10 @@ export class SignInService {
     return interaction;
   }
 
-  private async loadProgress(uid: string, stages: SignInProgress['stage'][]): Promise<SignInProgress> {
+  private async loadProgress(
+    uid: string,
+    stages: SignInProgress['stage'][],
+  ): Promise<SignInProgress> {
     const raw = await this.oidc.store.get(progressKey(uid));
     const progress = raw ? (JSON.parse(raw) as SignInProgress) : null;
     if (!progress || !stages.includes(progress.stage)) throw new AppError('SIGN_IN_EXPIRED');

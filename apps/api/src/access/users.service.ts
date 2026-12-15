@@ -11,7 +11,12 @@ import { DatabaseService } from '../database/database.service.js';
 import { AccessPolicyService } from './access-policy.service.js';
 
 const USER_INCLUDE = {
-  roles: { select: { roleId: true, role: { select: { permissions: { select: { permissionKey: true } } } } } },
+  roles: {
+    select: {
+      roleId: true,
+      role: { select: { permissions: { select: { permissionKey: true } } } },
+    },
+  },
   permissions: { select: { permissionKey: true } },
   branches: { select: { branchId: true } },
 } satisfies Prisma.UserInclude;
@@ -53,7 +58,11 @@ export class UsersService {
     await this.checkReferences({ roleIds, branchIds, permissions });
 
     const username = input.username.toLowerCase();
-    if (await this.db.tx.user.findUnique({ where: { shopId_username: { shopId: this.db.shopId, username } } })) {
+    if (
+      await this.db.tx.user.findUnique({
+        where: { shopId_username: { shopId: this.db.shopId, username } },
+      })
+    ) {
       throw new AppError('ALREADY_EXISTS', undefined, [{ field: 'username', message: 'TAKEN' }]);
     }
 
@@ -84,10 +93,14 @@ export class UsersService {
       newValue: auditView(created),
       requestId: actor.requestId,
     });
-    await this.policy.reportOperationalGains(new Map(), await this.policy.permissionsOf([user.id]), {
-      userId: actor.principal.userId,
-      requestId: actor.requestId,
-    });
+    await this.policy.reportOperationalGains(
+      new Map(),
+      await this.policy.permissionsOf([user.id]),
+      {
+        userId: actor.principal.userId,
+        requestId: actor.requestId,
+      },
+    );
 
     return { user: created, temporaryPassword: password };
   }
@@ -107,17 +120,25 @@ export class UsersService {
     // Replace lists only when they were sent.
     if (input.roleIds) {
       await tx.userRole.deleteMany({ where: { userId: id } });
-      await tx.userRole.createMany({ data: input.roleIds.map((roleId) => ({ shopId: this.db.shopId, userId: id, roleId })) });
+      await tx.userRole.createMany({
+        data: input.roleIds.map((roleId) => ({ shopId: this.db.shopId, userId: id, roleId })),
+      });
     }
     if (input.permissions) {
       await tx.userPermission.deleteMany({ where: { userId: id } });
       await tx.userPermission.createMany({
-        data: input.permissions.map((permissionKey) => ({ shopId: this.db.shopId, userId: id, permissionKey })),
+        data: input.permissions.map((permissionKey) => ({
+          shopId: this.db.shopId,
+          userId: id,
+          permissionKey,
+        })),
       });
     }
     if (input.branchIds) {
       await tx.userBranch.deleteMany({ where: { userId: id } });
-      await tx.userBranch.createMany({ data: input.branchIds.map((branchId) => ({ shopId: this.db.shopId, userId: id, branchId })) });
+      await tx.userBranch.createMany({
+        data: input.branchIds.map((branchId) => ({ shopId: this.db.shopId, userId: id, branchId })),
+      });
     }
 
     const blocking = input.status === 'blocked' && existing.status !== 'blocked';
@@ -186,7 +207,13 @@ export class UsersService {
       data: { failedAttempts: 0, lockedUntil: null, version: { increment: 1 } },
       include: USER_INCLUDE,
     });
-    await this.audit.record({ userId: actor.principal.userId, action: 'user.unlocked', record: 'user', recordId: id, requestId: actor.requestId });
+    await this.audit.record({
+      userId: actor.principal.userId,
+      action: 'user.unlocked',
+      record: 'user',
+      recordId: id,
+      requestId: actor.requestId,
+    });
     return toUser(user);
   }
 
@@ -198,7 +225,13 @@ export class UsersService {
       data: { twoStepSecret: null, twoStepEnabled: false, version: { increment: 1 } },
       include: USER_INCLUDE,
     });
-    await this.audit.record({ userId: actor.principal.userId, action: 'user.two_step_reset', record: 'user', recordId: id, requestId: actor.requestId });
+    await this.audit.record({
+      userId: actor.principal.userId,
+      action: 'user.two_step_reset',
+      record: 'user',
+      recordId: id,
+      requestId: actor.requestId,
+    });
     return toUser(user);
   }
 
@@ -213,16 +246,23 @@ export class UsersService {
    * be in the catalogue. Row security already hides other shops' records, so
    * an ID from another shop is reported as unknown.
    */
-  private async checkReferences(refs: { roleIds: string[]; branchIds: string[]; permissions: string[] }): Promise<void> {
+  private async checkReferences(refs: {
+    roleIds: string[];
+    branchIds: string[];
+    permissions: string[];
+  }): Promise<void> {
     const errors: FieldError[] = [];
     const roleCount = await this.db.tx.role.count({ where: { id: { in: refs.roleIds } } });
-    if (roleCount !== new Set(refs.roleIds).size) errors.push({ field: 'roleIds', message: 'UNKNOWN_ROLE' });
+    if (roleCount !== new Set(refs.roleIds).size)
+      errors.push({ field: 'roleIds', message: 'UNKNOWN_ROLE' });
 
     const branchCount = await this.db.tx.branch.count({ where: { id: { in: refs.branchIds } } });
-    if (branchCount !== new Set(refs.branchIds).size) errors.push({ field: 'branchIds', message: 'UNKNOWN_BRANCH' });
+    if (branchCount !== new Set(refs.branchIds).size)
+      errors.push({ field: 'branchIds', message: 'UNKNOWN_BRANCH' });
 
     const unknown = refs.permissions.filter((key) => !isPermissionKey(key));
-    if (unknown.length > 0) errors.push({ field: 'permissions', message: `UNKNOWN_PERMISSION: ${unknown.join(', ')}` });
+    if (unknown.length > 0)
+      errors.push({ field: 'permissions', message: `UNKNOWN_PERMISSION: ${unknown.join(', ')}` });
 
     if (errors.length > 0) throw AppError.validation(errors);
   }
@@ -236,7 +276,8 @@ function toUser(row: UserRow): User {
     status: row.status,
     language: row.language,
     mustChangePassword: row.mustChangePassword,
-    lockedUntil: row.lockedUntil && row.lockedUntil > new Date() ? row.lockedUntil.toISOString() : null,
+    lockedUntil:
+      row.lockedUntil && row.lockedUntil > new Date() ? row.lockedUntil.toISOString() : null,
     twoStepEnabled: row.twoStepEnabled,
     allBranches: row.allBranches,
     branchIds: row.branches.map((b) => b.branchId),
@@ -254,6 +295,13 @@ function toUser(row: UserRow): User {
 
 /** The parts of a user worth keeping in the audit log. */
 function auditView(user: User) {
-  const { createdAt: _c, updatedAt: _u, version: _v, effectivePermissions: _e, lockedUntil: _l, ...rest } = user;
+  const {
+    createdAt: _c,
+    updatedAt: _u,
+    version: _v,
+    effectivePermissions: _e,
+    lockedUntil: _l,
+    ...rest
+  } = user;
   return rest;
 }

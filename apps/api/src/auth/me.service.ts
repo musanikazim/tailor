@@ -18,10 +18,18 @@ export class MeService {
   /** What the screens need to build the menu: user, shop, permissions, branches. */
   async get(principal: Principal): Promise<Me> {
     if (principal.kind === 'platform') {
-      const admin = await this.db.platform.platformAdmin.findUniqueOrThrow({ where: { id: principal.adminId } });
+      const admin = await this.db.platform.platformAdmin.findUniqueOrThrow({
+        where: { id: principal.adminId },
+      });
       return {
         kind: 'platform',
-        user: { id: admin.id, username: admin.username, displayName: admin.displayName, language: null, twoStepEnabled: false },
+        user: {
+          id: admin.id,
+          username: admin.username,
+          displayName: admin.displayName,
+          language: null,
+          twoStepEnabled: false,
+        },
         shop: null,
         permissions: [],
         branches: [],
@@ -48,7 +56,13 @@ export class MeService {
         language: user.language,
         twoStepEnabled: user.twoStepEnabled,
       },
-      shop: { id: shop.id, code: shop.code, name: shop.name, defaultLanguage: shop.defaultLanguage, logoFileId: shop.logoFileId },
+      shop: {
+        id: shop.id,
+        code: shop.code,
+        name: shop.name,
+        defaultLanguage: shop.defaultLanguage,
+        logoFileId: shop.logoFileId,
+      },
       permissions: [...principal.permissions],
       branches,
       allBranches: user.allBranches,
@@ -66,10 +80,16 @@ export class MeService {
     return this.get(principal);
   }
 
-  async changePassword(principal: Principal, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(
+    principal: Principal,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
     const account =
       principal.kind === 'platform'
-        ? await this.db.platform.platformAdmin.findUniqueOrThrow({ where: { id: principal.adminId } })
+        ? await this.db.platform.platformAdmin.findUniqueOrThrow({
+            where: { id: principal.adminId },
+          })
         : await this.db.tx.user.findUniqueOrThrow({ where: { id: principal.userId } });
 
     if (!(await verifyPassword(account.passwordHash, currentPassword))) {
@@ -80,13 +100,22 @@ export class MeService {
       throw AppError.validation(problems.map((p) => ({ field: 'newPassword', message: p })));
     }
 
-    const data = { passwordHash: await hashPassword(newPassword), mustChangePassword: false, version: { increment: 1 } };
+    const data = {
+      passwordHash: await hashPassword(newPassword),
+      mustChangePassword: false,
+      version: { increment: 1 },
+    };
     if (principal.kind === 'platform') {
       await this.db.platform.platformAdmin.update({ where: { id: principal.adminId }, data });
       return;
     }
     await this.db.tx.user.update({ where: { id: principal.userId }, data });
-    await this.audit.record({ userId: principal.userId, action: 'user.password_changed', record: 'user', recordId: principal.userId });
+    await this.audit.record({
+      userId: principal.userId,
+      action: 'user.password_changed',
+      record: 'user',
+      recordId: principal.userId,
+    });
   }
 
   async notifications(principal: Principal, query: PageQuery) {
@@ -95,9 +124,11 @@ export class MeService {
     const page = pageArgs(query, 'desc');
     const rows = await this.db.tx.notification.findMany({
       ...page,
-      where: { ...page.where, userId: principal.userId },
+      where: { AND: [page.where, { userId: principal.userId }] },
     });
-    const unread = await this.db.tx.notification.count({ where: { userId: principal.userId, readAt: null } });
+    const unread = await this.db.tx.notification.count({
+      where: { userId: principal.userId, readAt: null },
+    });
     return {
       ...toPage(rows, query, (n) => ({
         id: n.id,
@@ -117,7 +148,9 @@ export class MeService {
       data: { readAt: new Date() },
     });
     if (result.count === 0) {
-      const exists = await this.db.tx.notification.count({ where: { id, userId: principal.userId } });
+      const exists = await this.db.tx.notification.count({
+        where: { id, userId: principal.userId },
+      });
       if (!exists) throw new AppError('NOT_FOUND');
     }
   }

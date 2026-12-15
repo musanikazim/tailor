@@ -1,7 +1,15 @@
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { Controller, Get, Inject, Injectable, Logger, Module, OnModuleDestroy } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -30,8 +38,12 @@ class JobRunner implements OnModuleDestroy {
   private readonly worker: Worker;
 
   constructor(@Inject(REDIS) redis: Redis) {
-    this.worker = new Worker(QUEUE_NAME, (job) => this.run(job), { connection: redis.duplicate({ maxRetriesPerRequest: null }) });
-    this.worker.on('failed', (job, error) => this.logger.error(`Job ${job?.name} ${job?.id} failed: ${error.message}`));
+    this.worker = new Worker(QUEUE_NAME, (job) => this.run(job), {
+      connection: redis.duplicate({ maxRetriesPerRequest: null }),
+    });
+    this.worker.on('failed', (job, error) =>
+      this.logger.error(`Job ${job?.name} ${job?.id} failed: ${error.message}`),
+    );
   }
 
   private async run(job: Job): Promise<void> {
@@ -68,7 +80,11 @@ class HealthController {
 @Module({
   controllers: [HealthController],
   providers: [
-    { provide: REDIS, useFactory: () => new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: 3 }) },
+    {
+      provide: REDIS,
+      useFactory: () =>
+        new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: 3 }),
+    },
     JobRunner,
   ],
 })

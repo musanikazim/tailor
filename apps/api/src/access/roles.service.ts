@@ -54,7 +54,9 @@ export class RolesService {
         shopId: this.db.shopId,
         name: input.name.trim(),
         description: input.description ?? null,
-        permissions: { create: [...new Set(input.permissions)].map((permissionKey) => ({ permissionKey })) },
+        permissions: {
+          create: [...new Set(input.permissions)].map((permissionKey) => ({ permissionKey })),
+        },
       },
       include: ROLE_INCLUDE,
     });
@@ -74,17 +76,24 @@ export class RolesService {
   async update(id: string, input: RoleUpdate, actor: Actor): Promise<Role> {
     const existing = await this.find(id);
     if (existing.version !== input.version) throw new AppError('VERSION_CONFLICT');
-    if (input.name !== undefined && input.name.trim() !== existing.name) await this.assertNameFree(input.name);
+    if (input.name !== undefined && input.name.trim() !== existing.name)
+      await this.assertNameFree(input.name);
 
     // Everyone holding the role is affected by a permission change.
-    const holders = (await this.db.tx.userRole.findMany({ where: { roleId: id }, select: { userId: true } })).map((h) => h.userId);
+    const holders = (
+      await this.db.tx.userRole.findMany({ where: { roleId: id }, select: { userId: true } })
+    ).map((h) => h.userId);
     const before = await this.policy.permissionsOf(holders);
 
     if (input.permissions) {
       checkPermissionKeys(input.permissions);
       await this.db.tx.rolePermission.deleteMany({ where: { roleId: id } });
       await this.db.tx.rolePermission.createMany({
-        data: [...new Set(input.permissions)].map((permissionKey) => ({ shopId: this.db.shopId, roleId: id, permissionKey })),
+        data: [...new Set(input.permissions)].map((permissionKey) => ({
+          shopId: this.db.shopId,
+          roleId: id,
+          permissionKey,
+        })),
       });
     }
 
@@ -104,7 +113,10 @@ export class RolesService {
       action: 'role.updated',
       record: 'role',
       recordId: id,
-      oldValue: { name: existing.name, permissions: existing.permissions.map((p) => p.permissionKey) },
+      oldValue: {
+        name: existing.name,
+        permissions: existing.permissions.map((p) => p.permissionKey),
+      },
       newValue: { name: role.name, permissions: role.permissions.map((p) => p.permissionKey) },
       requestId: actor.requestId,
     });
@@ -125,7 +137,10 @@ export class RolesService {
       action: 'role.deleted',
       record: 'role',
       recordId: id,
-      oldValue: { name: existing.name, permissions: existing.permissions.map((p) => p.permissionKey) },
+      oldValue: {
+        name: existing.name,
+        permissions: existing.permissions.map((p) => p.permissionKey),
+      },
       requestId: actor.requestId,
     });
   }
@@ -141,14 +156,17 @@ export class RolesService {
       where: { name: { equals: name.trim(), mode: 'insensitive' } },
       select: { id: true },
     });
-    if (taken) throw new AppError('ALREADY_EXISTS', undefined, [{ field: 'name', message: 'TAKEN' }]);
+    if (taken)
+      throw new AppError('ALREADY_EXISTS', undefined, [{ field: 'name', message: 'TAKEN' }]);
   }
 }
 
 function checkPermissionKeys(keys: string[]): void {
   const unknown = keys.filter((key) => !isPermissionKey(key));
   if (unknown.length > 0) {
-    throw AppError.validation([{ field: 'permissions', message: `UNKNOWN_PERMISSION: ${unknown.join(', ')}` }]);
+    throw AppError.validation([
+      { field: 'permissions', message: `UNKNOWN_PERMISSION: ${unknown.join(', ')}` },
+    ]);
   }
 }
 

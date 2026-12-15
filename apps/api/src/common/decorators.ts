@@ -37,11 +37,13 @@ export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionC
 });
 
 /** The signed-in Platform Admin. Only use on routes marked @PlatformOnly(). */
-export const CurrentPlatformAdmin = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
-  const principal = ctx.switchToHttp().getRequest<Request>().principal;
-  if (principal?.kind !== 'platform') throw new Error('Route is not marked @PlatformOnly()');
-  return principal as PlatformPrincipal;
-});
+export const CurrentPlatformAdmin = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext) => {
+    const principal = ctx.switchToHttp().getRequest<Request>().principal;
+    if (principal?.kind !== 'platform') throw new Error('Route is not marked @PlatformOnly()');
+    return principal as PlatformPrincipal;
+  },
+);
 
 /** The request ID, for audit entries. */
 export const RequestId = createParamDecorator(

@@ -15,12 +15,7 @@
  */
 
 export type PermissionGroup =
-  | 'customers'
-  | 'orders'
-  | 'work'
-  | 'payments'
-  | 'administration'
-  | 'insight';
+  'customers' | 'orders' | 'work' | 'payments' | 'administration' | 'insight';
 
 export interface PermissionDefinition {
   readonly key: string;

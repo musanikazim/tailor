@@ -24,7 +24,12 @@ const secret = (bytes = 24) => randomBytes(bytes).toString('base64url');
 
 // Signing key for sign-in tokens. Every API copy must share it.
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const signingKey = { ...privateKey.export({ format: 'jwk' }), use: 'sig', alg: 'RS256', kid: secret(8) };
+const signingKey = {
+  ...privateKey.export({ format: 'jwk' }),
+  use: 'sig',
+  alg: 'RS256',
+  kid: secret(8),
+};
 
 const values = {
   POSTGRES_PASSWORD: secret(),

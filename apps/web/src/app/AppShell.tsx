@@ -20,7 +20,8 @@ export function AppShell() {
 
   const notices = useQuery({
     queryKey: ['notifications'],
-    queryFn: async () => unwrap(await api.GET('/me/notifications', { params: { query: { limit: 1 } } })),
+    queryFn: async () =>
+      unwrap(await api.GET('/me/notifications', { params: { query: { limit: 1 } } })),
     enabled: me?.kind === 'shop',
     refetchInterval: 60_000,
   });
@@ -51,7 +52,11 @@ export function AppShell() {
   return (
     <div className="shell">
       <header className="shell__top">
-        <button className="shell__menu-button tl-button tl-button--ghost" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}>
+        <button
+          className="shell__menu-button tl-button tl-button--ghost"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-expanded={menuOpen}
+        >
           {t('shell.menu')}
         </button>
         <div className="shell__brand">
@@ -81,9 +86,15 @@ export function AppShell() {
 
         <div className="shell__actions">
           {me.kind === 'shop' && (
-            <NavLink to="/account" className="tl-button tl-button--ghost" aria-label={t('shell.notifications')}>
+            <NavLink
+              to="/account"
+              className="tl-button tl-button--ghost"
+              aria-label={t('shell.notifications')}
+            >
               {t('shell.notifications')}
-              {(notices.data?.unread ?? 0) > 0 && <span className="tl-badge tl-badge--gold tl-ltr">{notices.data?.unread}</span>}
+              {(notices.data?.unread ?? 0) > 0 && (
+                <span className="tl-badge tl-badge--gold tl-ltr">{notices.data?.unread}</span>
+              )}
             </NavLink>
           )}
           <Button variant="ghost" onClick={() => void switchLanguage(other)} lang={other}>
@@ -96,9 +107,18 @@ export function AppShell() {
         </div>
       </header>
 
-      <nav className={`shell__nav ${menuOpen ? 'shell__nav--open' : ''}`} aria-label={t('shell.menu')}>
+      <nav
+        className={`shell__nav ${menuOpen ? 'shell__nav--open' : ''}`}
+        aria-label={t('shell.menu')}
+      >
         {menuFor(me).map((item) => (
-          <NavLink key={item.path} to={item.path} end={item.path === '/'} className="shell__link" onClick={() => setMenuOpen(false)}>
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === '/'}
+            className="shell__link"
+            onClick={() => setMenuOpen(false)}
+          >
             {t(`menu.${item.label}`)}
           </NavLink>
         ))}

@@ -62,23 +62,55 @@ const SHOPS: SampleShop[] = [
       { username: 'superadmin', displayName: 'Sana Admin', role: 'super_admin', branches: 'all' },
       { username: 'itadmin', displayName: 'Imran IT', role: 'it_admin', branches: [] },
       { username: 'owner', displayName: 'Omar Owner', role: 'owner', branches: 'all' },
-      { username: 'counter1', displayName: 'Kamran Counter', role: 'counter_staff', branches: ['Main Branch'] },
-      { username: 'tailor1', displayName: 'Tariq Tailor', role: 'tailor', branches: ['Main Branch'] },
-      { username: 'delivery1', displayName: 'Danish Delivery', role: 'delivery', branches: ['Saddar Branch'] },
+      {
+        username: 'counter1',
+        displayName: 'Kamran Counter',
+        role: 'counter_staff',
+        branches: ['Main Branch'],
+      },
+      {
+        username: 'tailor1',
+        displayName: 'Tariq Tailor',
+        role: 'tailor',
+        branches: ['Main Branch'],
+      },
+      {
+        username: 'delivery1',
+        displayName: 'Danish Delivery',
+        role: 'delivery',
+        branches: ['Saddar Branch'],
+      },
     ],
   },
   {
     code: 'DEMO2',
     name: 'Hassan Stitching House',
     defaultLanguage: 'ur',
-    branches: [{ name: 'Main Branch', address: '7 Mall Road, Rawalpindi', phones: ['+92 300 0000003'] }],
+    branches: [
+      { name: 'Main Branch', address: '7 Mall Road, Rawalpindi', phones: ['+92 300 0000003'] },
+    ],
     users: [
       { username: 'superadmin', displayName: 'Saima Admin', role: 'super_admin', branches: 'all' },
       { username: 'itadmin', displayName: 'Irfan IT', role: 'it_admin', branches: [] },
       { username: 'owner', displayName: 'Hassan Owner', role: 'owner', branches: 'all' },
-      { username: 'counter1', displayName: 'Kashif Counter', role: 'counter_staff', branches: ['Main Branch'] },
-      { username: 'tailor1', displayName: 'Tahir Tailor', role: 'tailor', branches: ['Main Branch'] },
-      { username: 'delivery1', displayName: 'Dawood Delivery', role: 'delivery', branches: ['Main Branch'] },
+      {
+        username: 'counter1',
+        displayName: 'Kashif Counter',
+        role: 'counter_staff',
+        branches: ['Main Branch'],
+      },
+      {
+        username: 'tailor1',
+        displayName: 'Tahir Tailor',
+        role: 'tailor',
+        branches: ['Main Branch'],
+      },
+      {
+        username: 'delivery1',
+        displayName: 'Dawood Delivery',
+        role: 'delivery',
+        branches: ['Main Branch'],
+      },
     ],
   },
 ];
@@ -104,7 +136,11 @@ async function main(): Promise<void> {
         mustChangePassword: false,
       },
     });
-    lines.push('Platform Admin (leave the shop code empty)', `  platform / ${platformPassword}`, '');
+    lines.push(
+      'Platform Admin (leave the shop code empty)',
+      `  platform / ${platformPassword}`,
+      '',
+    );
 
     for (const sample of SHOPS) {
       lines.push(`Shop code ${sample.code} (${sample.name})`);

@@ -19,7 +19,8 @@ export const MAX_PAGE_SIZE = 200;
 
 /**
  * Prisma arguments for one page. Fetches one extra row to know if more exist.
- * Merge `where` with any other filter: `where: { ...page.where, status: 'active' }`.
+ * Combine `where` with other filters using AND: `where: { AND: [page.where, filter] }`,
+ * so a filter on `id` cannot silently replace the cursor condition.
  */
 export function pageArgs(query: PageQuery, order: 'asc' | 'desc' = 'asc') {
   const take = Math.min(Number(query.limit ?? DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
@@ -29,7 +30,11 @@ export function pageArgs(query: PageQuery, order: 'asc' | 'desc' = 'asc') {
 }
 
 /** Cuts the extra row and works out the next cursor. */
-export function toPage<T extends { id: string }, R>(rows: T[], query: PageQuery, map: (row: T) => R): Page<R> {
+export function toPage<T extends { id: string }, R>(
+  rows: T[],
+  query: PageQuery,
+  map: (row: T) => R,
+): Page<R> {
   const take = Math.min(Number(query.limit ?? DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
   const hasMore = rows.length > take;
   const pageRows = hasMore ? rows.slice(0, take) : rows;

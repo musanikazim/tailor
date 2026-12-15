@@ -29,19 +29,35 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettingsJson = {
 
 /** Reads the stored JSON, using the default for anything missing or invalid. */
 export function readShopSettings(stored: unknown): ShopSettingsJson {
-  const raw = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<string, unknown>;
-  const lockout = (typeof raw.lockout === 'object' && raw.lockout !== null ? raw.lockout : {}) as Record<string, unknown>;
+  const raw = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<
+    string,
+    unknown
+  >;
+  const lockout = (
+    typeof raw.lockout === 'object' && raw.lockout !== null ? raw.lockout : {}
+  ) as Record<string, unknown>;
   const d = DEFAULT_SHOP_SETTINGS;
 
   return {
-    dateFormat: (DATE_FORMATS as readonly unknown[]).includes(raw.dateFormat) ? (raw.dateFormat as DateFormat) : d.dateFormat,
+    dateFormat: (DATE_FORMATS as readonly unknown[]).includes(raw.dateFormat)
+      ? (raw.dateFormat as DateFormat)
+      : d.dateFormat,
     receiptFooter: typeof raw.receiptFooter === 'string' ? raw.receiptFooter : d.receiptFooter,
-    customerReceiptLanguage: isLanguage(raw.customerReceiptLanguage) ? raw.customerReceiptLanguage : d.customerReceiptLanguage,
-    tailorReceiptLanguage: isLanguage(raw.tailorReceiptLanguage) ? raw.tailorReceiptLanguage : d.tailorReceiptLanguage,
-    twoStepRequired: typeof raw.twoStepRequired === 'boolean' ? raw.twoStepRequired : d.twoStepRequired,
+    customerReceiptLanguage: isLanguage(raw.customerReceiptLanguage)
+      ? raw.customerReceiptLanguage
+      : d.customerReceiptLanguage,
+    tailorReceiptLanguage: isLanguage(raw.tailorReceiptLanguage)
+      ? raw.tailorReceiptLanguage
+      : d.tailorReceiptLanguage,
+    twoStepRequired:
+      typeof raw.twoStepRequired === 'boolean' ? raw.twoStepRequired : d.twoStepRequired,
     lockout: {
-      maxFailedAttempts: Number.isInteger(lockout.maxFailedAttempts) ? (lockout.maxFailedAttempts as number) : d.lockout.maxFailedAttempts,
-      lockMinutes: Number.isInteger(lockout.lockMinutes) ? (lockout.lockMinutes as number) : d.lockout.lockMinutes,
+      maxFailedAttempts: Number.isInteger(lockout.maxFailedAttempts)
+        ? (lockout.maxFailedAttempts as number)
+        : d.lockout.maxFailedAttempts,
+      lockMinutes: Number.isInteger(lockout.lockMinutes)
+        ? (lockout.lockMinutes as number)
+        : d.lockout.lockMinutes,
     },
   };
 }

@@ -27,13 +27,21 @@ export class PlatformController {
 
   @Post(':id/activate')
   @HttpCode(200)
-  activate(@Param('id') id: string, @Body() body: { reason: string }, @CurrentPlatformAdmin() admin: PlatformPrincipal) {
+  activate(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @CurrentPlatformAdmin() admin: PlatformPrincipal,
+  ) {
     return this.platform.setStatus(id, 'active', body.reason, admin);
   }
 
   @Post(':id/block')
   @HttpCode(200)
-  block(@Param('id') id: string, @Body() body: { reason: string }, @CurrentPlatformAdmin() admin: PlatformPrincipal) {
+  block(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @CurrentPlatformAdmin() admin: PlatformPrincipal,
+  ) {
     return this.platform.setStatus(id, 'blocked', body.reason, admin);
   }
 

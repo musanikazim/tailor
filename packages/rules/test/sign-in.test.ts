@@ -32,6 +32,9 @@ describe('lockout (ACC-2)', () => {
 
   it('starts a fresh count after an expired lock', () => {
     const state = { failedAttempts: 5, lockedUntil: new Date('2026-12-15T09:00:00Z') };
-    expect(recordFailedAttempt(state, policy, now)).toEqual({ failedAttempts: 1, lockedUntil: null });
+    expect(recordFailedAttempt(state, policy, now)).toEqual({
+      failedAttempts: 1,
+      lockedUntil: null,
+    });
   });
 });

@@ -45,7 +45,9 @@ export class AccessPolicyService {
       select: {
         id: true,
         permissions: { select: { permissionKey: true } },
-        roles: { select: { role: { select: { permissions: { select: { permissionKey: true } } } } } },
+        roles: {
+          select: { role: { select: { permissions: { select: { permissionKey: true } } } } },
+        },
       },
     });
     return new Map(
@@ -83,7 +85,9 @@ export class AccessPolicyService {
       const beforeKeys = before.get(userId) ?? [];
       // A user who just became a Super Admin "gains" all operational access they hold.
       const alreadyCounted = beforeKeys.includes(SUPER_ADMIN_PERMISSION) ? beforeKeys : [];
-      const gained = afterKeys.filter((k) => isOperationalPermission(k) && !alreadyCounted.includes(k));
+      const gained = afterKeys.filter(
+        (k) => isOperationalPermission(k) && !alreadyCounted.includes(k),
+      );
       if (gained.length === 0) continue;
 
       const user = await this.db.tx.user.findUniqueOrThrow({

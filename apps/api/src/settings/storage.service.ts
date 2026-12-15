@@ -25,7 +25,10 @@ export class StorageService implements OnModuleInit {
       endpoint: config.storage.url,
       region: config.storage.region,
       forcePathStyle: true,
-      credentials: { accessKeyId: config.storage.accessKey, secretAccessKey: config.storage.secretKey },
+      credentials: {
+        accessKeyId: config.storage.accessKey,
+        secretAccessKey: config.storage.secretKey,
+      },
     });
   }
 
@@ -44,7 +47,9 @@ export class StorageService implements OnModuleInit {
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
+    await this.client.send(
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }),
+    );
   }
 
   async get(key: string): Promise<Readable> {

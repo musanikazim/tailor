@@ -79,7 +79,9 @@ export function readConfig(): AppConfig {
     encryptionKey,
     oidc: {
       cookieKeys: required('OIDC_COOKIE_KEYS').split(','),
-      jwks: JSON.parse(Buffer.from(required('OIDC_JWKS'), 'base64').toString('utf8')) as AppConfig['oidc']['jwks'],
+      jwks: JSON.parse(
+        Buffer.from(required('OIDC_JWKS'), 'base64').toString('utf8'),
+      ) as AppConfig['oidc']['jwks'],
     },
   };
 }

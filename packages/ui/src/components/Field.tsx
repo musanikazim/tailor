@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
 
 interface FieldFrameProps {
   label: string;
@@ -35,21 +41,44 @@ function FieldFrame({ label, hint, error, children }: FieldFrameProps) {
 
 type Common = { label: string; hint?: string; error?: string };
 
-export function TextField({ label, hint, error, ...props }: Common & InputHTMLAttributes<HTMLInputElement>) {
+export function TextField({
+  label,
+  hint,
+  error,
+  ...props
+}: Common & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <FieldFrame label={label} hint={hint} error={error}>
       {(id, describedBy) => (
-        <input id={id} className="tl-input" aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
+        <input
+          id={id}
+          className="tl-input"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          {...props}
+        />
       )}
     </FieldFrame>
   );
 }
 
-export function TextAreaField({ label, hint, error, ...props }: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  ...props
+}: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <FieldFrame label={label} hint={hint} error={error}>
       {(id, describedBy) => (
-        <textarea id={id} className="tl-textarea" rows={3} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
+        <textarea
+          id={id}
+          className="tl-textarea"
+          rows={3}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          {...props}
+        />
       )}
     </FieldFrame>
   );
@@ -82,7 +111,10 @@ export function SelectField({
   );
 }
 
-export function Checkbox({ label, ...props }: { label: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+export function Checkbox({
+  label,
+  ...props
+}: { label: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="tl-check">
       <input type="checkbox" {...props} />

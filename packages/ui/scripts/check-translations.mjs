@@ -13,7 +13,9 @@ const load = (name) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8'
 function keys(value, prefix = '') {
   return Object.entries(value).flatMap(([key, child]) => {
     const path = prefix ? `${prefix}.${key}` : key;
-    return typeof child === 'object' ? keys(child, path) : [path.replace(/_(one|other|zero|two|few|many)$/, '')];
+    return typeof child === 'object'
+      ? keys(child, path)
+      : [path.replace(/_(one|other|zero|two|few|many)$/, '')];
   });
 }
 
@@ -24,7 +26,8 @@ const missingInEnglish = [...ur].filter((k) => !en.has(k));
 
 if (missingInUrdu.length || missingInEnglish.length) {
   if (missingInUrdu.length) console.error(`Missing in ur.json:\n  ${missingInUrdu.join('\n  ')}`);
-  if (missingInEnglish.length) console.error(`Missing in en.json:\n  ${missingInEnglish.join('\n  ')}`);
+  if (missingInEnglish.length)
+    console.error(`Missing in en.json:\n  ${missingInEnglish.join('\n  ')}`);
   process.exit(1);
 }
 console.log(`Translations complete: ${en.size} entries in English and Urdu.`);

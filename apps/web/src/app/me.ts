@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Me } from '@tailor/contract';
-import type { PermissionKey } from '@tailor/rules';
 import { api, unwrap } from '../api/client';
 
 /** The signed-in user, with permissions and branches. */
@@ -10,12 +9,6 @@ export function useMe() {
     queryFn: async (): Promise<Me> => unwrap(await api.GET('/me')),
     staleTime: 60_000,
   });
-}
-
-/** True when the user holds at least one of the permissions. */
-export function can(me: Me | undefined, ...keys: PermissionKey[]): boolean {
-  if (!me) return false;
-  return keys.some((key) => me.permissions.includes(key));
 }
 
 const BRANCH_KEY = 'tailor.branch';
@@ -30,3 +23,6 @@ export function currentBranchId(me: Me): string | null {
 export function setCurrentBranchId(id: string): void {
   localStorage.setItem(BRANCH_KEY, id);
 }
+
+// Kept in its own file so it can be used without loading the API client.
+export { can } from './can';

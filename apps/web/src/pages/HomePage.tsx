@@ -20,7 +20,9 @@ export function HomePage() {
       {me.kind === 'shop' && (
         <Card title={t('home.workingIn')}>
           <p>{branch ? branch.name : t('home.noBranch')}</p>
-          {me.branches.length > 1 && <p className="tl-muted">{t('home.branchCount', { count: me.branches.length })}</p>}
+          {me.branches.length > 1 && (
+            <p className="tl-muted">{t('home.branchCount', { count: me.branches.length })}</p>
+          )}
         </Card>
       )}
       <Card title={t('home.youCan')}>

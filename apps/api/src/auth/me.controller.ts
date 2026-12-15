@@ -26,7 +26,10 @@ export class MeController {
 
   @Post('password')
   @HttpCode(204)
-  async changePassword(@Req() req: Request, @Body() body: { currentPassword: string; newPassword: string }) {
+  async changePassword(
+    @Req() req: Request,
+    @Body() body: { currentPassword: string; newPassword: string },
+  ) {
     await this.me.changePassword(req.principal!, body.currentPassword, body.newPassword);
   }
 

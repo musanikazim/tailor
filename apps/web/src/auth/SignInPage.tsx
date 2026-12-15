@@ -109,7 +109,10 @@ export function SignInPage() {
   }
 
   const otherLanguage = i18n.language === 'ur' ? 'en' : 'ur';
-  const fieldError = (name: string) => (fieldErrors[name] ? t(`signIn.problems.${fieldErrors[name]}`, { defaultValue: fieldErrors[name] }) : undefined);
+  const fieldError = (name: string) =>
+    fieldErrors[name]
+      ? t(`signIn.problems.${fieldErrors[name]}`, { defaultValue: fieldErrors[name] })
+      : undefined;
 
   return (
     <div className="signin">
@@ -134,9 +137,26 @@ export function SignInPage() {
                   dir="ltr"
                 />
               )}
-              <TextField name="username" label={t('signIn.username')} autoComplete="username" required dir="ltr" />
-              <TextField name="password" type="password" label={t('signIn.password')} autoComplete="current-password" required dir="ltr" />
-              <Checkbox label={t('signIn.platformAdmin')} checked={platform} onChange={(e) => setPlatform(e.target.checked)} />
+              <TextField
+                name="username"
+                label={t('signIn.username')}
+                autoComplete="username"
+                required
+                dir="ltr"
+              />
+              <TextField
+                name="password"
+                type="password"
+                label={t('signIn.password')}
+                autoComplete="current-password"
+                required
+                dir="ltr"
+              />
+              <Checkbox
+                label={t('signIn.platformAdmin')}
+                checked={platform}
+                onChange={(e) => setPlatform(e.target.checked)}
+              />
               <div className="tl-row" style={{ marginBlockStart: '1rem' }}>
                 <Button type="submit" disabled={busy}>
                   {t('signIn.submit')}
@@ -149,8 +169,25 @@ export function SignInPage() {
             <form onSubmit={submitPassword}>
               <h2 className="tl-card__title">{t('signIn.changeTitle')}</h2>
               <p className="tl-muted">{t('signIn.changeHelp')}</p>
-              <TextField name="newPassword" type="password" label={t('signIn.newPassword')} autoComplete="new-password" required dir="ltr" error={fieldError('newPassword')} hint={t('signIn.passwordRule')} />
-              <TextField name="confirmPassword" type="password" label={t('signIn.confirmPassword')} autoComplete="new-password" required dir="ltr" error={fieldError('confirmPassword')} />
+              <TextField
+                name="newPassword"
+                type="password"
+                label={t('signIn.newPassword')}
+                autoComplete="new-password"
+                required
+                dir="ltr"
+                error={fieldError('newPassword')}
+                hint={t('signIn.passwordRule')}
+              />
+              <TextField
+                name="confirmPassword"
+                type="password"
+                label={t('signIn.confirmPassword')}
+                autoComplete="new-password"
+                required
+                dir="ltr"
+                error={fieldError('confirmPassword')}
+              />
               <Button type="submit" disabled={busy}>
                 {t('signIn.savePassword')}
               </Button>
@@ -171,7 +208,16 @@ export function SignInPage() {
                   </p>
                 </>
               )}
-              <TextField name="code" label={t('signIn.code')} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required dir="ltr" />
+              <TextField
+                name="code"
+                label={t('signIn.code')}
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                required
+                dir="ltr"
+              />
               <Button type="submit" disabled={busy}>
                 {t('signIn.verify')}
               </Button>

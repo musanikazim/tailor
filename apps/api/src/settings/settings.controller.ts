@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { BranchCreate, BranchUpdate, ShopSettingsUpdate } from '@tailor/contract';
-import { CurrentUser, Idempotent, Public, RequestId, RequirePermissions } from '../common/decorators.js';
+import {
+  CurrentUser,
+  Idempotent,
+  Public,
+  RequestId,
+  RequirePermissions,
+} from '../common/decorators.js';
 import type { PageQuery } from '../common/pagination.js';
 import type { ShopPrincipal } from '../common/principal.js';
 import { BranchesService } from './branches.service.js';
@@ -26,7 +32,11 @@ export class SettingsController {
 
   @Patch('settings/shop')
   @RequirePermissions('settings.manage')
-  updateShop(@Body() body: ShopSettingsUpdate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  updateShop(
+    @Body() body: ShopSettingsUpdate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.shopSettings.update(body, { principal, requestId });
   }
 
@@ -41,7 +51,11 @@ export class SettingsController {
   @Post('branches')
   @RequirePermissions('branches.manage')
   @Idempotent()
-  createBranch(@Body() body: BranchCreate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  createBranch(
+    @Body() body: BranchCreate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.branches.create(body, { principal, requestId });
   }
 
@@ -67,9 +81,16 @@ export class SettingsController {
   @Post('files')
   @RequirePermissions('settings.manage')
   @Idempotent()
-  upload(@Req() req: Request, @Body() body: { purpose: 'logo' }, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  upload(
+    @Req() req: Request,
+    @Body() body: { purpose: 'logo' },
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     // The contract check has already read the upload into memory, at most 10 MB.
-    const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'file');
+    const file = (req.files as Express.Multer.File[] | undefined)?.find(
+      (f) => f.fieldname === 'file',
+    );
     return this.files.upload(file, body.purpose, { principal, requestId });
   }
 
@@ -87,7 +108,12 @@ export class SettingsController {
     @Query() query: { shop?: string; expires?: string; signature?: string },
     @Res() res: Response,
   ) {
-    const { stream, contentType } = await this.files.open(id, query.shop ?? '', Number(query.expires), query.signature ?? '');
+    const { stream, contentType } = await this.files.open(
+      id,
+      query.shop ?? '',
+      Number(query.expires),
+      query.signature ?? '',
+    );
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('X-Content-Type-Options', 'nosniff');

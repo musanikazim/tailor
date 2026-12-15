@@ -33,7 +33,10 @@ export function sendProblem(error: unknown, req: Request, res: Response, logger:
   const problem = toProblem(error, String(req.requestId ?? ''));
   if (problem.status >= 500) {
     // Log the cause, never the request body: it may hold passwords.
-    logger.error(`${req.method} ${req.path} failed [${problem.requestId}]`, (error as Error)?.stack);
+    logger.error(
+      `${req.method} ${req.path} failed [${problem.requestId}]`,
+      (error as Error)?.stack,
+    );
   }
   if (res.headersSent) return;
   res.status(problem.status).type('application/problem+json').json(problem);

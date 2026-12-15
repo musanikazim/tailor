@@ -42,7 +42,12 @@ export class SignInController {
   @HttpCode(204)
   async signOut(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.signIn.signOut(req.cookies?.[REFRESH_COOKIE] as string | undefined);
-    const { maxAge: _maxAge, signed: _signed, overwrite: _overwrite, ...options } = this.oidc.refreshCookieOptions();
+    const {
+      maxAge: _maxAge,
+      signed: _signed,
+      overwrite: _overwrite,
+      ...options
+    } = this.oidc.refreshCookieOptions();
     res.clearCookie(REFRESH_COOKIE, options);
   }
 }

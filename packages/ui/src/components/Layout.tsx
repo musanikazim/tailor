@@ -1,10 +1,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-export function Card({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) {
+export function Card({
+  title,
+  children,
+  actions,
+}: {
+  title?: string;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <section className="tl-card">
       {(title || actions) && (
-        <div className="tl-row" style={{ justifyContent: 'space-between', marginBlockEnd: '0.75rem' }}>
+        <div
+          className="tl-row"
+          style={{ justifyContent: 'space-between', marginBlockEnd: '0.75rem' }}
+        >
           {title && <h2 className="tl-card__title">{title}</h2>}
           {actions}
         </div>
@@ -14,7 +25,13 @@ export function Card({ title, children, actions }: { title?: string; children: R
   );
 }
 
-export function Alert({ kind = 'info', children }: { kind?: 'error' | 'success' | 'info'; children: ReactNode }) {
+export function Alert({
+  kind = 'info',
+  children,
+}: {
+  kind?: 'error' | 'success' | 'info';
+  children: ReactNode;
+}) {
   return (
     <div className={`tl-alert tl-alert--${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
       {children}
@@ -26,11 +43,23 @@ export type BadgeTone = 'beige' | 'peach' | 'plum' | 'gold' | 'red';
 
 /** A status label. Always shows its text, so colour is never the only signal. */
 export function Badge({ tone = 'beige', children }: { tone?: BadgeTone; children: ReactNode }) {
-  return <span className={`tl-badge ${tone === 'beige' ? '' : `tl-badge--${tone}`}`}>{children}</span>;
+  return (
+    <span className={`tl-badge ${tone === 'beige' ? '' : `tl-badge--${tone}`}`}>{children}</span>
+  );
 }
 
 /** A modal dialog using the browser's own <dialog> element. */
-export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;

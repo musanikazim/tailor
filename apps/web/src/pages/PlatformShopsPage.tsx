@@ -10,12 +10,16 @@ export function PlatformShopsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const [changing, setChanging] = useState<{ shop: PlatformShop; action: 'block' | 'activate' | 'reset' }>();
+  const [changing, setChanging] = useState<{
+    shop: PlatformShop;
+    action: 'block' | 'activate' | 'reset';
+  }>();
   const [secret, setSecret] = useState<{ username: string; password: string }>();
 
   const shops = useQuery({
     queryKey: ['platform', 'shops'],
-    queryFn: async () => unwrap(await api.GET('/platform/shops', { params: { query: { limit: 200 } } })),
+    queryFn: async () =>
+      unwrap(await api.GET('/platform/shops', { params: { query: { limit: 200 } } })),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['platform', 'shops'] });
 
@@ -26,13 +30,19 @@ export function PlatformShopsPage() {
           body: {
             code: String(form.get('code')).trim(),
             name: String(form.get('name')).trim(),
-            superAdmin: { username: String(form.get('username')).trim(), displayName: String(form.get('displayName')).trim() },
+            superAdmin: {
+              username: String(form.get('username')).trim(),
+              displayName: String(form.get('displayName')).trim(),
+            },
           },
         }),
       ),
     onSuccess: async (result) => {
       setCreating(false);
-      setSecret({ username: result.superAdmin.username, password: result.superAdmin.temporaryPassword });
+      setSecret({
+        username: result.superAdmin.username,
+        password: result.superAdmin.temporaryPassword,
+      });
       await refresh();
     },
   });
@@ -42,11 +52,18 @@ export function PlatformShopsPage() {
       const { shop, action } = changing!;
       const reason = String(form.get('reason')).trim();
       const path = { params: { path: { id: shop.id } } };
-      if (action === 'block') unwrap(await api.POST('/platform/shops/{id}/block', { ...path, body: { reason } }));
-      if (action === 'activate') unwrap(await api.POST('/platform/shops/{id}/activate', { ...path, body: { reason } }));
+      if (action === 'block')
+        unwrap(await api.POST('/platform/shops/{id}/block', { ...path, body: { reason } }));
+      if (action === 'activate')
+        unwrap(await api.POST('/platform/shops/{id}/activate', { ...path, body: { reason } }));
       if (action === 'reset') {
         const username = String(form.get('username')).trim();
-        const result = unwrap(await api.POST('/platform/shops/{id}/super-admin-password-reset', { ...path, body: { username, reason } }));
+        const result = unwrap(
+          await api.POST('/platform/shops/{id}/super-admin-password-reset', {
+            ...path,
+            body: { username, reason },
+          }),
+        );
         setSecret({ username, password: result.temporaryPassword });
       }
     },
@@ -56,10 +73,11 @@ export function PlatformShopsPage() {
     },
   });
 
-  const submit = (mutation: { mutate: (f: FormData) => void }) => (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    mutation.mutate(new FormData(event.currentTarget));
-  };
+  const submit =
+    (mutation: { mutate: (f: FormData) => void }) => (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      mutation.mutate(new FormData(event.currentTarget));
+    };
 
   return (
     <>
@@ -82,16 +100,24 @@ export function PlatformShopsPage() {
                 </td>
                 <td>{shop.name}</td>
                 <td>
-                  <Badge tone={shop.status === 'active' ? 'gold' : 'red'}>{t(`platform.statuses.${shop.status}`)}</Badge>
+                  <Badge tone={shop.status === 'active' ? 'gold' : 'red'}>
+                    {t(`platform.statuses.${shop.status}`)}
+                  </Badge>
                 </td>
                 <td>
                   <div className="tl-row">
                     {shop.status === 'active' ? (
-                      <Button variant="ghost" onClick={() => setChanging({ shop, action: 'block' })}>
+                      <Button
+                        variant="ghost"
+                        onClick={() => setChanging({ shop, action: 'block' })}
+                      >
                         {t('platform.block')}
                       </Button>
                     ) : (
-                      <Button variant="ghost" onClick={() => setChanging({ shop, action: 'activate' })}>
+                      <Button
+                        variant="ghost"
+                        onClick={() => setChanging({ shop, action: 'activate' })}
+                      >
                         {t('platform.activate')}
                       </Button>
                     )}
@@ -109,7 +135,14 @@ export function PlatformShopsPage() {
       <Dialog open={creating} onClose={() => setCreating(false)} title={t('platform.newShop')}>
         {create.error && <Alert kind="error">{errorText(create.error)}</Alert>}
         <form onSubmit={submit(create)}>
-          <TextField name="code" label={t('platform.code')} hint={t('platform.codeHint')} required dir="ltr" pattern="[A-Za-z0-9-]{2,20}" />
+          <TextField
+            name="code"
+            label={t('platform.code')}
+            hint={t('platform.codeHint')}
+            required
+            dir="ltr"
+            pattern="[A-Za-z0-9-]{2,20}"
+          />
           <TextField name="name" label={t('platform.name')} required />
           <TextField name="displayName" label={t('platform.superAdminName')} required />
           <TextField name="username" label={t('platform.superAdminUsername')} required dir="ltr" />
@@ -124,13 +157,30 @@ export function PlatformShopsPage() {
         </form>
       </Dialog>
 
-      <Dialog open={!!changing} onClose={() => setChanging(undefined)} title={changing ? t(`platform.confirm.${changing.action}`, { name: changing.shop.name }) : ''}>
+      <Dialog
+        open={!!changing}
+        onClose={() => setChanging(undefined)}
+        title={
+          changing ? t(`platform.confirm.${changing.action}`, { name: changing.shop.name }) : ''
+        }
+      >
         {change.error && <Alert kind="error">{errorText(change.error)}</Alert>}
         <form onSubmit={submit(change)}>
-          {changing?.action === 'reset' && <TextField name="username" label={t('platform.superAdminUsername')} required dir="ltr" />}
+          {changing?.action === 'reset' && (
+            <TextField
+              name="username"
+              label={t('platform.superAdminUsername')}
+              required
+              dir="ltr"
+            />
+          )}
           <TextField name="reason" label={t('platform.reason')} required minLength={3} />
           <div className="tl-row">
-            <Button type="submit" variant={changing?.action === 'block' ? 'danger' : 'primary'} disabled={change.isPending}>
+            <Button
+              type="submit"
+              variant={changing?.action === 'block' ? 'danger' : 'primary'}
+              disabled={change.isPending}
+            >
               {t('common.confirm')}
             </Button>
             <Button variant="secondary" onClick={() => setChanging(undefined)}>
@@ -140,7 +190,11 @@ export function PlatformShopsPage() {
         </form>
       </Dialog>
 
-      <Dialog open={!!secret} onClose={() => setSecret(undefined)} title={t('users.temporaryPassword')}>
+      <Dialog
+        open={!!secret}
+        onClose={() => setSecret(undefined)}
+        title={t('users.temporaryPassword')}
+      >
         <p>{t('platform.passwordHelp', { username: secret?.username })}</p>
         <p>
           <span className="tl-secret">{secret?.password}</span>

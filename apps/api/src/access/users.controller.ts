@@ -17,7 +17,11 @@ export class UsersController {
 
   @Post()
   @Idempotent()
-  create(@Body() body: UserCreate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  create(
+    @Body() body: UserCreate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.users.create(body, { principal, requestId });
   }
 
@@ -27,25 +31,42 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: UserUpdate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  update(
+    @Param('id') id: string,
+    @Body() body: UserUpdate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.users.update(id, body, { principal, requestId });
   }
 
   @Post(':id/password-reset')
   @HttpCode(200)
-  resetPassword(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  resetPassword(
+    @Param('id') id: string,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.users.resetPassword(id, { principal, requestId });
   }
 
   @Post(':id/unlock')
   @HttpCode(200)
-  unlock(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  unlock(
+    @Param('id') id: string,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.users.unlock(id, { principal, requestId });
   }
 
   @Post(':id/two-step-reset')
   @HttpCode(200)
-  resetTwoStep(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  resetTwoStep(
+    @Param('id') id: string,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.users.resetTwoStep(id, { principal, requestId });
   }
 }

@@ -2,6 +2,7 @@
   "name": "tailor-shop",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Fintizan Tailor Shop Management System, Release 1",
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.0.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",

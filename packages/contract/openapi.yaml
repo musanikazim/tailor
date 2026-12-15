@@ -1360,7 +1360,18 @@ components:
     Branch:
       type: object
       required:
-        [id, name, address, phones, email, bankDetails, printBankDetails, createdAt, updatedAt, version]
+        [
+          id,
+          name,
+          address,
+          phones,
+          email,
+          bankDetails,
+          printBankDetails,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         name: { type: string }

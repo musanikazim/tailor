@@ -46,7 +46,15 @@ function SignedIn({ children }: { children: ReactNode }) {
 }
 
 /** Shows the page only to users holding one of the permissions. The API checks again. */
-function Allow({ permissions, platform, children }: { permissions?: PermissionKey[]; platform?: boolean; children: ReactNode }) {
+function Allow({
+  permissions,
+  platform,
+  children,
+}: {
+  permissions?: PermissionKey[];
+  platform?: boolean;
+  children: ReactNode;
+}) {
   const { data: me } = useMe();
   if (!me) return null;
   if (platform !== undefined && platform !== (me.kind === 'platform')) return <NotAllowedPage />;
@@ -68,17 +76,63 @@ function App() {
       >
         <Route index element={<HomePage />} />
         <Route path="account" element={<AccountPage />} />
-        <Route path="users" element={<Allow permissions={['users.manage']}><UsersPage /></Allow>} />
-        <Route path="roles" element={<Allow permissions={['roles.manage']}><RolesPage /></Allow>} />
-        <Route path="settings/shop" element={<Allow permissions={['settings.manage']}><ShopSettingsPage /></Allow>} />
-        <Route path="settings/branches" element={<Allow permissions={['branches.manage']}><BranchesPage /></Allow>} />
-        <Route path="audit" element={<Allow permissions={['audit.view']}><AuditPage /></Allow>} />
-        <Route path="platform/shops" element={<Allow platform><PlatformShopsPage /></Allow>} />
+        <Route
+          path="users"
+          element={
+            <Allow permissions={['users.manage']}>
+              <UsersPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="roles"
+          element={
+            <Allow permissions={['roles.manage']}>
+              <RolesPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/shop"
+          element={
+            <Allow permissions={['settings.manage']}>
+              <ShopSettingsPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/branches"
+          element={
+            <Allow permissions={['branches.manage']}>
+              <BranchesPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <Allow permissions={['audit.view']}>
+              <AuditPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="platform/shops"
+          element={
+            <Allow platform>
+              <PlatformShopsPage />
+            </Allow>
+          }
+        />
         {SHOP_MENU.filter((item) => item.later).map((item) => (
           <Route
             key={item.path}
             path={item.path.slice(1)}
-            element={<Allow permissions={item.permissions}><ComingLaterPage label={item.label} /></Allow>}
+            element={
+              <Allow permissions={item.permissions}>
+                <ComingLaterPage label={item.label} />
+              </Allow>
+            }
           />
         ))}
         <Route path="*" element={<NotAllowedPage />} />

@@ -34,7 +34,11 @@ export class RolesController {
   @Post('roles')
   @RequirePermissions('roles.manage')
   @Idempotent()
-  create(@Body() body: RoleCreate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  create(
+    @Body() body: RoleCreate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.roles.create(body, { principal, requestId });
   }
 
@@ -46,14 +50,23 @@ export class RolesController {
 
   @Patch('roles/:id')
   @RequirePermissions('roles.manage')
-  update(@Param('id') id: string, @Body() body: RoleUpdate, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  update(
+    @Param('id') id: string,
+    @Body() body: RoleUpdate,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     return this.roles.update(id, body, { principal, requestId });
   }
 
   @Delete('roles/:id')
   @RequirePermissions('roles.manage')
   @HttpCode(204)
-  async remove(@Param('id') id: string, @CurrentUser() principal: ShopPrincipal, @RequestId() requestId: string) {
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
     await this.roles.remove(id, { principal, requestId });
   }
 }

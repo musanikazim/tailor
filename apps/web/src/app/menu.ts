@@ -1,6 +1,6 @@
 import type { Me } from '@tailor/contract';
 import type { PermissionKey } from '@tailor/rules';
-import { can } from './me';
+import { can } from './can';
 
 export interface MenuItem {
   path: string;
@@ -20,7 +20,12 @@ export const SHOP_MENU: MenuItem[] = [
   { path: '/', label: 'home', permissions: [] },
   { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'], later: true },
   { path: '/orders', label: 'orders', permissions: ['orders.view'], later: true },
-  { path: '/work', label: 'myWork', permissions: ['work.view_assigned', 'work.view_all'], later: true },
+  {
+    path: '/work',
+    label: 'myWork',
+    permissions: ['work.view_assigned', 'work.view_all'],
+    later: true,
+  },
   { path: '/customers', label: 'customers', permissions: ['customers.view'], later: true },
   { path: '/dashboard', label: 'dashboard', permissions: ['dashboard.view'], later: true },
   { path: '/users', label: 'users', permissions: ['users.manage'] },

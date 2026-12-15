@@ -20,18 +20,27 @@ export class BranchesService {
 
   async list(principal: ShopPrincipal, query: PageQuery): Promise<Page<Branch>> {
     const page = pageArgs(query);
-    const rows = await this.db.tx.branch.findMany({ ...page, where: { ...page.where, ...visibleTo(principal) } });
+    const rows = await this.db.tx.branch.findMany({
+      ...page,
+      where: { AND: [page.where, visibleTo(principal)] },
+    });
     return toPage(rows, query, toBranch);
   }
 
   async get(principal: ShopPrincipal, id: string): Promise<Branch> {
-    const branch = await this.db.tx.branch.findFirst({ where: { id, ...visibleTo(principal) } });
+    // AND keeps both conditions; spreading would let the branch filter replace `id`.
+    const branch = await this.db.tx.branch.findFirst({
+      where: { AND: [{ id }, visibleTo(principal)] },
+    });
     // Another branch's record is "not found", the same as a missing one.
     if (!branch) throw new AppError('NOT_FOUND');
     return toBranch(branch);
   }
 
-  async create(input: BranchCreate, actor: { principal: ShopPrincipal; requestId?: string }): Promise<Branch> {
+  async create(
+    input: BranchCreate,
+    actor: { principal: ShopPrincipal; requestId?: string },
+  ): Promise<Branch> {
     await this.assertNameFree(input.name);
     const branch = await this.db.tx.branch.create({
       data: {
@@ -57,11 +66,16 @@ export class BranchesService {
     return created;
   }
 
-  async update(id: string, input: BranchUpdate, actor: { principal: ShopPrincipal; requestId?: string }): Promise<Branch> {
+  async update(
+    id: string,
+    input: BranchUpdate,
+    actor: { principal: ShopPrincipal; requestId?: string },
+  ): Promise<Branch> {
     const existing = await this.db.tx.branch.findUnique({ where: { id } });
     if (!existing) throw new AppError('NOT_FOUND');
     if (existing.version !== input.version) throw new AppError('VERSION_CONFLICT');
-    if (input.name !== undefined && input.name.trim() !== existing.name) await this.assertNameFree(input.name);
+    if (input.name !== undefined && input.name.trim() !== existing.name)
+      await this.assertNameFree(input.name);
 
     const branch = await this.db.tx.branch.update({
       where: { id },
@@ -92,7 +106,8 @@ export class BranchesService {
       where: { name: { equals: name.trim(), mode: 'insensitive' } },
       select: { id: true },
     });
-    if (taken) throw new AppError('ALREADY_EXISTS', undefined, [{ field: 'name', message: 'TAKEN' }]);
+    if (taken)
+      throw new AppError('ALREADY_EXISTS', undefined, [{ field: 'name', message: 'TAKEN' }]);
   }
 }
 

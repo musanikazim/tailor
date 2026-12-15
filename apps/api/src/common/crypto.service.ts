@@ -1,4 +1,10 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config.js';
 
@@ -27,10 +33,14 @@ export class CryptoService {
 
   decrypt(stored: string): string {
     const [version, nonce, tag, data] = stored.split('.');
-    if (version !== 'v1' || !nonce || !tag || !data) throw new Error('Unknown encrypted value format');
+    if (version !== 'v1' || !nonce || !tag || !data)
+      throw new Error('Unknown encrypted value format');
     const decipher = createDecipheriv('aes-256-gcm', this.key, Buffer.from(nonce, 'base64url'));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8');
+    return Buffer.concat([
+      decipher.update(Buffer.from(data, 'base64url')),
+      decipher.final(),
+    ]).toString('utf8');
   }
 
   /** Signs short-lived links, such as file links. */

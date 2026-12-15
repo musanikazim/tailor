@@ -12,7 +12,11 @@ describe('shop settings', () => {
   });
 
   it('keeps saved values and ignores unknown keys', () => {
-    const settings = readShopSettings({ receiptFooter: 'Thank you', unknown: 1, lockout: { maxFailedAttempts: 6 } });
+    const settings = readShopSettings({
+      receiptFooter: 'Thank you',
+      unknown: 1,
+      lockout: { maxFailedAttempts: 6 },
+    });
     expect(settings.receiptFooter).toBe('Thank you');
     expect(settings.lockout).toEqual({ maxFailedAttempts: 6, lockMinutes: 15 });
     expect(settings).not.toHaveProperty('unknown');

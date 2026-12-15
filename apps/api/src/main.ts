@@ -16,10 +16,18 @@ import { contractValidator, loadContract } from './contract.js';
  * Builds the API application. Also used by the tests, so they run exactly
  * what production runs.
  */
-export async function createApp(config: AppConfig, options: { checkResponses?: boolean } = {}) {
+export async function createApp(
+  config: AppConfig,
+  options: { checkResponses?: boolean; quiet?: boolean } = {},
+) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     bodyParser: false,
-    logger: config.production ? ['log', 'warn', 'error'] : ['log', 'warn', 'error', 'debug'],
+    // Tests ask for quiet logs: only warnings and errors.
+    logger: options.quiet
+      ? ['warn', 'error']
+      : config.production
+        ? ['log', 'warn', 'error']
+        : ['log', 'warn', 'error', 'debug'],
   });
   // Behind Nginx: trust X-Forwarded-For for rate limits and X-Forwarded-Proto for cookies.
   app.set('trust proxy', 1);
@@ -45,7 +53,11 @@ export async function createApp(config: AppConfig, options: { checkResponses?: b
   SwaggerModule.setup('api/docs', app, contract as never, {
     swaggerOptions: {
       persistAuthorization: false,
-      initOAuth: { clientId: 'api-docs', usePkceWithAuthorizationCodeGrant: true, scopes: ['openid'] },
+      initOAuth: {
+        clientId: 'api-docs',
+        usePkceWithAuthorizationCodeGrant: true,
+        scopes: ['openid'],
+      },
       oauth2RedirectUrl: `${config.publicUrl}/api/docs/oauth2-redirect.html`,
     },
     customSiteTitle: 'Tailor Shop API',
@@ -56,7 +68,9 @@ export async function createApp(config: AppConfig, options: { checkResponses?: b
 
   // Errors raised outside Nest (contract check, body parser) get the same answer shape.
   const logger = new Logger('Errors');
-  app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => sendProblem(error, req, res, logger));
+  app.use((error: unknown, req: Request, res: Response, _next: NextFunction) =>
+    sendProblem(error, req, res, logger),
+  );
 
   return app;
 }

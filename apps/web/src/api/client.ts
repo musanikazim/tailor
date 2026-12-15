@@ -46,7 +46,13 @@ export class ApiError extends Error {
 /** Returns the data, or throws ApiError. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.error !== undefined || !result.response.ok) {
-    const problem = (result.error ?? { code: 'INTERNAL_ERROR', title: 'Error', status: result.response.status, type: '', requestId: '' }) as Problem;
+    const problem = (result.error ?? {
+      code: 'INTERNAL_ERROR',
+      title: 'Error',
+      status: result.response.status,
+      type: '',
+      requestId: '',
+    }) as Problem;
     throw new ApiError(problem);
   }
   return result.data as T;

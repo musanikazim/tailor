@@ -15,7 +15,8 @@ export function UsersPage() {
     queryFn: async () => unwrap(await api.GET('/users', { params: { query: { limit: 200 } } })),
   });
 
-  if (editing) return <UserForm user={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
+  if (editing)
+    return <UserForm user={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
 
   return (
     <>
@@ -38,7 +39,9 @@ export function UsersPage() {
                   <td className="tl-ltr">{user.username}</td>
                   <td>
                     <div className="tl-row">
-                      <Badge tone={user.status === 'active' ? 'gold' : 'red'}>{t(`users.statuses.${user.status}`)}</Badge>
+                      <Badge tone={user.status === 'active' ? 'gold' : 'red'}>
+                        {t(`users.statuses.${user.status}`)}
+                      </Badge>
                       {user.lockedUntil && <Badge tone="red">{t('users.locked')}</Badge>}
                       {user.mustChangePassword && <Badge>{t('users.mustChange')}</Badge>}
                     </div>
@@ -61,8 +64,14 @@ export function UsersPage() {
 function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const roles = useQuery({ queryKey: ['roles'], queryFn: async () => unwrap(await api.GET('/roles', { params: { query: { limit: 200 } } })) });
-  const branches = useQuery({ queryKey: ['branches'], queryFn: async () => unwrap(await api.GET('/branches', { params: { query: { limit: 200 } } })) });
+  const roles = useQuery({
+    queryKey: ['roles'],
+    queryFn: async () => unwrap(await api.GET('/roles', { params: { query: { limit: 200 } } })),
+  });
+  const branches = useQuery({
+    queryKey: ['branches'],
+    queryFn: async () => unwrap(await api.GET('/branches', { params: { query: { limit: 200 } } })),
+  });
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
@@ -81,9 +90,19 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
     mutationFn: async () => {
       const body = { displayName, roleIds, branchIds, allBranches, permissions };
       if (user) {
-        return unwrap(await api.PATCH('/users/{id}', { params: { path: { id: user.id } }, body: { ...body, status, version: user.version } }));
+        return unwrap(
+          await api.PATCH('/users/{id}', {
+            params: { path: { id: user.id } },
+            body: { ...body, status, version: user.version },
+          }),
+        );
       }
-      const created = unwrap(await api.POST('/users', { params: { header: { 'Idempotency-Key': idempotencyKey } }, body: { ...body, username } }));
+      const created = unwrap(
+        await api.POST('/users', {
+          params: { header: { 'Idempotency-Key': idempotencyKey } },
+          body: { ...body, username },
+        }),
+      );
       setPassword(created.temporaryPassword);
       return created.user;
     },
@@ -109,7 +128,8 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
     onSuccess: refresh,
   });
 
-  const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
+  const toggle = (list: string[], id: string, on: boolean) =>
+    on ? [...list, id] : list.filter((x) => x !== id);
   const error = save.error ?? action.error;
 
   return (
@@ -119,8 +139,20 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
         {error && <Alert kind="error">{errorText(error)}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
         <div className="tl-grid">
-          <TextField label={t('users.name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
-          <TextField label={t('users.username')} value={username} onChange={(e) => setUsername(e.target.value)} disabled={!!user} required dir="ltr" />
+          <TextField
+            label={t('users.name')}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+          />
+          <TextField
+            label={t('users.username')}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={!!user}
+            required
+            dir="ltr"
+          />
           {user && (
             <SelectField
               label={t('users.status')}
@@ -137,16 +169,30 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
         <h2 className="tl-card__title">{t('users.roles')}</h2>
         <div className="tl-grid" style={{ marginBlockEnd: '1rem' }}>
           {roles.data?.items.map((role) => (
-            <Checkbox key={role.id} label={role.name} checked={roleIds.includes(role.id)} onChange={(e) => setRoleIds(toggle(roleIds, role.id, e.target.checked))} />
+            <Checkbox
+              key={role.id}
+              label={role.name}
+              checked={roleIds.includes(role.id)}
+              onChange={(e) => setRoleIds(toggle(roleIds, role.id, e.target.checked))}
+            />
           ))}
         </div>
 
         <h2 className="tl-card__title">{t('users.branches')}</h2>
-        <Checkbox label={t('users.allBranches')} checked={allBranches} onChange={(e) => setAllBranches(e.target.checked)} />
+        <Checkbox
+          label={t('users.allBranches')}
+          checked={allBranches}
+          onChange={(e) => setAllBranches(e.target.checked)}
+        />
         {!allBranches && (
           <div className="tl-grid" style={{ marginBlock: '0.5rem 1rem' }}>
             {branches.data?.items.map((branch) => (
-              <Checkbox key={branch.id} label={branch.name} checked={branchIds.includes(branch.id)} onChange={(e) => setBranchIds(toggle(branchIds, branch.id, e.target.checked))} />
+              <Checkbox
+                key={branch.id}
+                label={branch.name}
+                checked={branchIds.includes(branch.id)}
+                onChange={(e) => setBranchIds(toggle(branchIds, branch.id, e.target.checked))}
+              />
             ))}
           </div>
         )}
@@ -158,7 +204,10 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
         </details>
 
         <div className="tl-row">
-          <Button onClick={() => save.mutate()} disabled={save.isPending || displayName.trim().length < 2 || username.trim().length < 2}>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || displayName.trim().length < 2 || username.trim().length < 2}
+          >
             {t('common.save')}
           </Button>
           <Button variant="secondary" onClick={onDone}>

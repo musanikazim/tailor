@@ -58,7 +58,13 @@ export class FilesService {
       newValue: { purpose, contentType, size: file.size },
       requestId: actor.requestId,
     });
-    return { id: record.id, purpose, contentType, size: file.size, createdAt: record.createdAt.toISOString() };
+    return {
+      id: record.id,
+      purpose,
+      contentType,
+      size: file.size,
+      createdAt: record.createdAt.toISOString(),
+    };
   }
 
   /** A signed link that works for 5 minutes, without a sign-in header, so images can load it. */
@@ -68,7 +74,11 @@ export class FilesService {
 
     const expires = Math.floor(Date.now() / 1000) + LINK_SECONDS;
     const signature = this.crypto.sign(`${this.db.shopId}/${id}/${expires}`);
-    const query = new URLSearchParams({ shop: this.db.shopId, expires: String(expires), signature });
+    const query = new URLSearchParams({
+      shop: this.db.shopId,
+      expires: String(expires),
+      signature,
+    });
     return {
       url: `/api/v1/files/${id}/content?${query.toString()}`,
       expiresAt: new Date(expires * 1000).toISOString(),
@@ -76,9 +86,15 @@ export class FilesService {
   }
 
   /** Opens a file from a signed link. Expired or altered links are "not found". */
-  async open(id: string, shopId: string, expires: number, signature: string): Promise<{ stream: Readable; contentType: string }> {
+  async open(
+    id: string,
+    shopId: string,
+    expires: number,
+    signature: string,
+  ): Promise<{ stream: Readable; contentType: string }> {
     const valid =
-      expires > Date.now() / 1000 && this.crypto.verifySignature(`${shopId}/${id}/${expires}`, signature);
+      expires > Date.now() / 1000 &&
+      this.crypto.verifySignature(`${shopId}/${id}/${expires}`, signature);
     if (!valid) throw new AppError('NOT_FOUND');
 
     const file = await this.db.inShop(shopId, (tx) => tx.file.findUnique({ where: { id } }));
@@ -89,11 +105,19 @@ export class FilesService {
 
 /** Recognises JPEG, PNG and WebP by their first bytes. */
 export function detectImageType(bytes: Buffer): ImageType | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return 'image/jpeg';
+  if (
+    bytes.length >= 8 &&
+    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
     return 'image/png';
   }
-  if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') {
+  if (
+    bytes.length >= 12 &&
+    bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP'
+  ) {
     return 'image/webp';
   }
   return null;
