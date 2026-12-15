@@ -39,7 +39,10 @@
     "fields": "Field library",
     "forms": "Forms",
     "delivery": "Delivery",
-    "stages": "Work stages"
+    "stages": "Work stages",
+    "reports": "Reports",
+    "messages": "Messages",
+    "messageSettings": "Message settings"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -456,7 +459,9 @@
     "no": "No",
     "pieceOf": "{{n}} of {{count}}",
     "alteration": "Alteration",
-    "changed": "Values marked * have changed"
+    "changed": "Values marked * have changed",
+    "sharePdf": "Share PDF",
+    "pdfNotReady": "The PDF is still being made. Try again in a moment."
   },
   "orders": {
     "addGarment": "Add a garment",
@@ -679,5 +684,140 @@
     "nobody": "Nobody",
     "enabled": "Switched on",
     "add": "Add a stage"
+  },
+  "reports": {
+    "title": "Reports",
+    "total": "Total",
+    "yes": "Yes",
+    "no": "No",
+    "empty": "Nothing in this period.",
+    "from": "From",
+    "to": "To",
+    "branch": "Branch",
+    "allBranches": "All my branches",
+    "garment": "Garment",
+    "allGarments": "All garments",
+    "show": "Show",
+    "print": "Print",
+    "excel": "Save as Excel",
+    "pdf": "Save as PDF",
+    "datesIgnored": "Balance owed now. Dates do not apply.",
+    "periods": {
+      "today": "Today",
+      "yesterday": "Previous day",
+      "month": "This month",
+      "year": "This year"
+    },
+    "names": {
+      "activity": "Activity",
+      "order-status": "Order status",
+      "payments": "Payment collections",
+      "outstanding": "Outstanding payments",
+      "delivery": "Delivered and pending",
+      "cancelled": "Cancelled and deleted",
+      "stitching": "Stitching and alterations"
+    },
+    "kinds": {
+      "cancelled": "Cancelled",
+      "deleted": "Deleted"
+    },
+    "columns": {
+      "date": "Date",
+      "orders": "Orders",
+      "piecesDelivered": "Pieces handed over",
+      "payments": "Payments",
+      "status": "Status",
+      "value": "Value",
+      "receiptNo": "Receipt no.",
+      "customer": "Customer",
+      "phone": "Phone",
+      "type": "Type",
+      "method": "Method",
+      "user": "By",
+      "advance": "Advance",
+      "amount": "Amount",
+      "bookedOn": "Booked",
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance",
+      "ageDays": "Age (days)",
+      "deliveryDate": "Due",
+      "deliveredOn": "Handed over",
+      "daysLate": "Days late",
+      "kind": "What",
+      "garment": "Garment",
+      "reason": "Reason",
+      "fabricReturned": "Fabric returned",
+      "keptCharge": "Charge kept",
+      "orderRefunds": "Refunds on order",
+      "stitcher": "Stitched by",
+      "pieces": "Pieces",
+      "alterations": "Alterations"
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "figures": {
+      "totalOrders": "Orders received",
+      "pendingOrders": "Pending orders",
+      "underStitching": "Under stitching",
+      "awaitingTrial": "Awaiting trial",
+      "completed": "Completed",
+      "readyForDelivery": "Ready for delivery",
+      "delivered": "Delivered",
+      "latePieces": "Late pieces",
+      "trialsToday": "Trials today",
+      "totalOrderValue": "Total order value",
+      "advancePayments": "Advance payments",
+      "totalPaymentsReceived": "Payments received",
+      "outstanding": "Outstanding"
+    },
+    "now": "Now"
+  },
+  "messages": {
+    "title": "Messages",
+    "settingsTitle": "Message settings",
+    "channels": {
+      "sms": "SMS",
+      "whatsapp": "WhatsApp",
+      "email": "Email"
+    },
+    "enabled": "On",
+    "provider": "Provider",
+    "providers": {
+      "test": "Test (records only, sends nothing)"
+    },
+    "reminderHour": "Trial reminders go out at",
+    "wording": "Wording",
+    "placeholders": "You can use {customer}, {shop}, {receipt}, {trialDate}, {deliveryDate}, {amount} and {balance}.",
+    "custom": "Changed",
+    "useDefault": "Use built-in wording",
+    "testTo": "Send a test to",
+    "sendTest": "Send test",
+    "testQueued": "Test message queued. See it in the message list.",
+    "allOff": "All channels are off. Orders work as normal; no messages are sent.",
+    "consentNote": "Only customers who agreed to messages receive them.",
+    "events": {
+      "order_submitted": "Order received",
+      "trial_reminder": "Trial reminder",
+      "ready": "Order ready",
+      "payment_received": "Payment received",
+      "date_changed": "Date changed",
+      "order_cancelled": "Order cancelled",
+      "test": "Test"
+    },
+    "statuses": {
+      "queued": "Waiting",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "failed": "Failed"
+    },
+    "resend": "Resend",
+    "to": "To",
+    "when": "When",
+    "none": "No messages yet.",
+    "allStatuses": "All",
+    "channel": "Channel",
+    "language": "Language"
   }
 }

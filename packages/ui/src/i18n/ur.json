@@ -39,7 +39,10 @@
     "fields": "فیلڈ لائبریری",
     "forms": "فارم",
     "delivery": "ڈیلیوری",
-    "stages": "کام کے مراحل"
+    "stages": "کام کے مراحل",
+    "reports": "رپورٹس",
+    "messages": "پیغامات",
+    "messageSettings": "پیغام کی ترتیبات"
   },
   "home": {
     "welcome": "خوش آمدید، {{name}}",
@@ -456,7 +459,9 @@
     "no": "نہیں",
     "pieceOf": "{{count}} میں سے {{n}}",
     "alteration": "آلٹریشن",
-    "changed": "* والی پیمائش تبدیل ہوئی ہے"
+    "changed": "* والی پیمائش تبدیل ہوئی ہے",
+    "sharePdf": "پی ڈی ایف شیئر کریں",
+    "pdfNotReady": "پی ڈی ایف ابھی تیار ہو رہی ہے۔ تھوڑی دیر بعد کوشش کریں۔"
   },
   "orders": {
     "addGarment": "لباس شامل کریں",
@@ -679,5 +684,140 @@
     "nobody": "کوئی نہیں",
     "enabled": "فعال",
     "add": "مرحلہ شامل کریں"
+  },
+  "reports": {
+    "title": "رپورٹس",
+    "total": "کل",
+    "yes": "ہاں",
+    "no": "نہیں",
+    "empty": "اس مدت میں کچھ نہیں۔",
+    "from": "سے",
+    "to": "تک",
+    "branch": "برانچ",
+    "allBranches": "میری تمام برانچیں",
+    "garment": "لباس",
+    "allGarments": "تمام لباس",
+    "show": "دکھائیں",
+    "print": "پرنٹ",
+    "excel": "ایکسل میں محفوظ کریں",
+    "pdf": "پی ڈی ایف میں محفوظ کریں",
+    "datesIgnored": "ابھی واجب الادا بقایا۔ تاریخیں لاگو نہیں ہوتیں۔",
+    "periods": {
+      "today": "آج",
+      "yesterday": "پچھلا دن",
+      "month": "اس مہینے",
+      "year": "اس سال"
+    },
+    "names": {
+      "activity": "سرگرمی",
+      "order-status": "آرڈر کی حالت",
+      "payments": "وصولیاں",
+      "outstanding": "بقایا رقم",
+      "delivery": "ڈیلیور شدہ اور باقی",
+      "cancelled": "منسوخ اور حذف شدہ",
+      "stitching": "سلائی اور تبدیلیاں"
+    },
+    "kinds": {
+      "cancelled": "منسوخ",
+      "deleted": "حذف شدہ"
+    },
+    "columns": {
+      "date": "تاریخ",
+      "orders": "آرڈر",
+      "piecesDelivered": "حوالے کیے گئے کپڑے",
+      "payments": "ادائیگیاں",
+      "status": "حالت",
+      "value": "مالیت",
+      "receiptNo": "رسید نمبر",
+      "customer": "گاہک",
+      "phone": "فون",
+      "type": "قسم",
+      "method": "طریقہ",
+      "user": "از",
+      "advance": "پیشگی",
+      "amount": "رقم",
+      "bookedOn": "بُک کیا",
+      "total": "کل",
+      "paid": "ادا شدہ",
+      "balance": "بقایا",
+      "ageDays": "عمر (دن)",
+      "deliveryDate": "مقررہ تاریخ",
+      "deliveredOn": "حوالے کیا",
+      "daysLate": "دن تاخیر",
+      "kind": "کیا",
+      "garment": "لباس",
+      "reason": "وجہ",
+      "fabricReturned": "کپڑا واپس کیا",
+      "keptCharge": "رکھی گئی رقم",
+      "orderRefunds": "آرڈر پر واپسی",
+      "stitcher": "سلائی کار",
+      "pieces": "کپڑے",
+      "alterations": "تبدیلیاں"
+    }
+  },
+  "dashboard": {
+    "title": "ڈیش بورڈ",
+    "figures": {
+      "totalOrders": "موصول آرڈر",
+      "pendingOrders": "باقی آرڈر",
+      "underStitching": "سلائی میں",
+      "awaitingTrial": "ٹرائل کے منتظر",
+      "completed": "مکمل",
+      "readyForDelivery": "ڈیلیوری کے لیے تیار",
+      "delivered": "ڈیلیور شدہ",
+      "latePieces": "تاخیر والے کپڑے",
+      "trialsToday": "آج کے ٹرائل",
+      "totalOrderValue": "آرڈرز کی کل مالیت",
+      "advancePayments": "پیشگی ادائیگیاں",
+      "totalPaymentsReceived": "وصول شدہ ادائیگیاں",
+      "outstanding": "بقایا"
+    },
+    "now": "ابھی"
+  },
+  "messages": {
+    "title": "پیغامات",
+    "settingsTitle": "پیغام کی ترتیبات",
+    "channels": {
+      "sms": "ایس ایم ایس",
+      "whatsapp": "واٹس ایپ",
+      "email": "ای میل"
+    },
+    "enabled": "آن",
+    "provider": "فراہم کنندہ",
+    "providers": {
+      "test": "ٹیسٹ (صرف ریکارڈ، کچھ نہیں بھیجتا)"
+    },
+    "reminderHour": "ٹرائل کی یاد دہانی کا وقت",
+    "wording": "عبارت",
+    "placeholders": "آپ {customer}، {shop}، {receipt}، {trialDate}، {deliveryDate}، {amount} اور {balance} استعمال کر سکتے ہیں۔",
+    "custom": "تبدیل شدہ",
+    "useDefault": "اصل عبارت استعمال کریں",
+    "testTo": "ٹیسٹ بھیجیں",
+    "sendTest": "ٹیسٹ بھیجیں",
+    "testQueued": "ٹیسٹ پیغام قطار میں ہے۔ پیغامات کی فہرست میں دیکھیں۔",
+    "allOff": "تمام چینل بند ہیں۔ آرڈر معمول کے مطابق چلیں گے؛ کوئی پیغام نہیں جائے گا۔",
+    "consentNote": "صرف وہ گاہک پیغام وصول کرتے ہیں جنہوں نے اجازت دی ہو۔",
+    "events": {
+      "order_submitted": "آرڈر موصول",
+      "trial_reminder": "ٹرائل کی یاد دہانی",
+      "ready": "آرڈر تیار",
+      "payment_received": "ادائیگی موصول",
+      "date_changed": "تاریخ تبدیل",
+      "order_cancelled": "آرڈر منسوخ",
+      "test": "ٹیسٹ"
+    },
+    "statuses": {
+      "queued": "انتظار میں",
+      "sent": "بھیجا گیا",
+      "delivered": "پہنچ گیا",
+      "failed": "ناکام"
+    },
+    "resend": "دوبارہ بھیجیں",
+    "to": "بنام",
+    "when": "کب",
+    "none": "ابھی کوئی پیغام نہیں۔",
+    "allStatuses": "تمام",
+    "channel": "چینل",
+    "language": "زبان"
   }
 }

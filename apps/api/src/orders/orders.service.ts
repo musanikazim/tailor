@@ -360,6 +360,7 @@ export class OrdersService {
     const errors: FieldError[] = [];
     const parts = new Set<RevisionPart>();
     const orderData: Prisma.OrderUncheckedUpdateInput = {};
+    let datesChanged = false;
     const fields = checkOrderFields(
       { trialDate: input.trialDate, deliveryDate: input.deliveryDate, discount: input.discount },
       errors,
@@ -367,11 +368,13 @@ export class OrdersService {
 
     if (fields.trialDate !== undefined && !sameDate(fields.trialDate, order.trialDate)) {
       orderData.trialDate = fields.trialDate;
+      datesChanged = true;
       parts.add('details');
     }
     if (fields.deliveryDate !== undefined && !sameDate(fields.deliveryDate, order.deliveryDate)) {
       if (fields.deliveryDate === null) errors.push({ field: 'deliveryDate', message: 'REQUIRED' });
       orderData.deliveryDate = fields.deliveryDate;
+      datesChanged = true;
       parts.add('details');
     }
     const trial =
@@ -421,10 +424,12 @@ export class OrdersService {
       if (lineTrial !== undefined && !sameDate(lineTrial, line.trialDate)) {
         data.trialDate = lineTrial;
         parts.add('details');
+        datesChanged = true;
       }
       if (lineDelivery !== undefined && !sameDate(lineDelivery, line.deliveryDate)) {
         data.deliveryDate = lineDelivery;
         parts.add('details');
+        datesChanged = true;
       }
       const t = lineTrial === undefined ? line.trialDate : lineTrial;
       const d = lineDelivery === undefined ? line.deliveryDate : lineDelivery;
@@ -528,6 +533,8 @@ export class OrdersService {
       orderId: id,
       revision,
       parts: [...parts],
+      // The customer is told when a trial or delivery date moved (MSG-2).
+      datesChanged,
       assignees: [
         ...new Set(
           allPieces(changed)
@@ -627,6 +634,15 @@ export class OrdersService {
       where: { id: order.id },
       data: { total: money(totals.total), paid: money(totals.paid), status },
     });
+    // Messages and webhooks follow the whole order's status (see messageEventFor).
+    if (order.status !== 'draft' && status !== order.status) {
+      await this.outbox.add('order.status_changed', {
+        orderId: order.id,
+        receiptNo: order.receiptNo,
+        from: order.status,
+        to: status,
+      });
+    }
   }
 
   /**

@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, Checkbox, Ltr, SelectField, TextField } fro
 import { ApiError, api, errorText, newIdempotencyKey, unwrap } from '../api/client';
 import { can, useMe } from '../app/me';
 import { PAYMENT_METHODS } from './OrderEditorPage';
+import { MessageList } from './messages/MessageList';
 import { ValuesList } from './ValuesList';
 import { HandoverCard } from './work/HandoverCard';
 import { PieceActions, StatusBadge, stageName } from './work/pieces';
@@ -116,6 +117,9 @@ export function OrderPage() {
       {can(me.data, 'work.update_status') && full && <HandoverCard orderId={o.id} />}
       {full && <PaymentsCard order={full} />}
       <HistoryCard orderId={o.id} />
+      <Card title={t('messages.title')}>
+        <MessageList orderId={o.id} />
+      </Card>
       {can(me.data, 'orders.cancel') && <CancelOrderCard order={o} />}
       {can(me.data, 'orders.delete') && <DeleteCard orderId={o.id} />}
     </>

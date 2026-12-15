@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tailor Shop Management API
-  version: 1.0.0-step4
+  version: 1.0.0-step5
   description: |
     Public API of the Fintizan Tailor Shop Management System, Release 1.
 
@@ -42,6 +42,8 @@ tags:
   - name: Settings
   - name: Branches
   - name: Files
+  - name: Messages
+  - name: Reports
   - name: Audit
   - name: Platform
 security:
@@ -1660,6 +1662,192 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  # ---------------------------------------------------------------- Messages
+  /settings/messages:
+    get:
+      tags: [Messages]
+      operationId: getMessageSettings
+      summary: Channels, trial reminder hour and wording (MSG-1 to MSG-3)
+      description: |
+        Every event has wording per channel and language. Wording the shop never
+        changed is the built-in text (`custom` is false).
+      x-permissions: [messages.manage]
+      responses:
+        '200':
+          description: Message settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Messages]
+      operationId: saveMessageSettings
+      summary: Switch channels on or off and change wording (MSG-1, MSG-3)
+      description: |
+        Templates listed are saved; a `null` body, or the built-in text, goes back
+        to the built-in wording. Placeholders: `{customer}`, `{shop}`, `{receipt}`,
+        `{trialDate}`, `{deliveryDate}`, `{amount}`, `{balance}`. Any other is refused.
+      x-permissions: [messages.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageSettingsSave' }
+      responses:
+        '200':
+          description: The saved settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSettings' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /messages/test:
+    post:
+      tags: [Messages]
+      operationId: sendTestMessage
+      summary: Send wording to a number or address before saving it (MSG-3)
+      description: Placeholders are filled with sample values. Works with the channel still off.
+      x-permissions: [messages.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageTest' }
+      responses:
+        '201':
+          description: The queued test message
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /messages:
+    get:
+      tags: [Messages]
+      operationId: listMessages
+      summary: Messages sent to customers, newest first (MSG-5)
+      description: |
+        With `messages.manage`, every message. With `orders.view` only, `orderId`
+        is required and the order must be one the user may open.
+      x-permissions: [messages.manage, orders.view]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: orderId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/MessageStatus' }
+      responses:
+        '200':
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Message' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /messages/{id}/resend:
+    post:
+      tags: [Messages]
+      operationId: resendMessage
+      summary: Send a message again (MSG-5)
+      x-permissions: [messages.manage, orders.create]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The message, queued again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  # ---------------------------------------------------------------- Reports
+  /dashboard:
+    get:
+      tags: [Reports]
+      operationId: getDashboard
+      summary: Dashboard figures for a period (BRD "Dashboard")
+      description: |
+        Dates default to the current month in the shop's time zone. Each figure is
+        worked out from the rows of the report it opens. `amounts` is null for
+        users without `payments.view`.
+      x-permissions: [dashboard.view]
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportBranch'
+        - $ref: '#/components/parameters/ReportForm'
+      responses:
+        '200':
+          description: Figures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /reports/{name}:
+    get:
+      tags: [Reports]
+      operationId: getReport
+      summary: A report as JSON, Excel or PDF (REP-1 to REP-7)
+      description: |
+        - `activity`: orders, pieces handed over and payments per day (REP-1).
+        - `order-status`: count and value per order status, orders booked in the period (REP-2).
+        - `payments`: payments, refunds and reversals with method and user (REP-3).
+        - `outstanding`: balance owed now, with age; dates do not apply (REP-4).
+        - `delivery`: orders due or fully handed over in the period, with days late (REP-5).
+        - `cancelled`: cancelled pieces and deleted orders (REP-6).
+        - `stitching`: pieces and alterations by stitcher and garment (REP-7).
+
+        Amount columns are left out for users without `payments.view`; the
+        `payments` and `outstanding` reports need it. Ask for
+        `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (Excel)
+        or `application/pdf`; files need `reports.export`.
+      x-permissions: [reports.view]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ReportName' }
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportBranch'
+        - $ref: '#/components/parameters/ReportForm'
+        - $ref: '#/components/parameters/ReceiptLanguage'
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
   # ---------------------------------------------------------------- Platform
   /platform/shops:
     get:
@@ -2148,6 +2336,25 @@ components:
       in: query
       description: Language of the receipt. Defaults to the shop's language.
       schema: { $ref: '#/components/schemas/Language' }
+    ReportFrom:
+      name: from
+      in: query
+      description: First day, in the shop's time zone. Defaults to the first of this month.
+      schema: { $ref: '#/components/schemas/Date' }
+    ReportTo:
+      name: to
+      in: query
+      description: Last day, at most 366 days after `from`. Defaults to today.
+      schema: { $ref: '#/components/schemas/Date' }
+    ReportBranch:
+      name: branchId
+      in: query
+      schema: { $ref: '#/components/schemas/Uuid' }
+    ReportForm:
+      name: formId
+      in: query
+      description: Garment type (a form). Orders with at least one such garment.
+      schema: { $ref: '#/components/schemas/Uuid' }
   responses:
     Problem:
       description: Problem details
@@ -4113,3 +4320,199 @@ components:
           properties:
             username: { $ref: '#/components/schemas/Username' }
             displayName: { type: string, minLength: 2, maxLength: 100 }
+    MessageChannel:
+      type: string
+      enum: [sms, whatsapp, email]
+    MessageStatus:
+      type: string
+      enum: [queued, sent, delivered, failed]
+    MessageEvent:
+      type: string
+      enum:
+        [order_submitted, trial_reminder, ready, payment_received, date_changed, order_cancelled]
+    MessageSettings:
+      type: object
+      required: [channels, providers, trialReminderHour, templates]
+      properties:
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/MessageChannelSetting' }
+        providers:
+          type: object
+          description: Connectors available per channel. `test` records the message without sending it.
+          required: [sms, whatsapp, email]
+          properties:
+            sms: { type: array, items: { type: string } }
+            whatsapp: { type: array, items: { type: string } }
+            email: { type: array, items: { type: string } }
+        trialReminderHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          description: Hour of the day, shop time, when trial reminders go out.
+        templates:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/MessageTemplate'
+              - type: object
+                required: [custom]
+                properties:
+                  custom: { type: boolean }
+    MessageChannelSetting:
+      type: object
+      additionalProperties: false
+      required: [channel, enabled, provider]
+      properties:
+        channel: { $ref: '#/components/schemas/MessageChannel' }
+        enabled: { type: boolean }
+        provider: { type: string, maxLength: 40 }
+    MessageTemplate:
+      type: object
+      required: [event, channel, language, body]
+      properties:
+        event: { $ref: '#/components/schemas/MessageEvent' }
+        channel: { $ref: '#/components/schemas/MessageChannel' }
+        language: { $ref: '#/components/schemas/Language' }
+        body: { type: string, maxLength: 1000 }
+    MessageSettingsSave:
+      type: object
+      additionalProperties: false
+      required: [channels, trialReminderHour, templates]
+      properties:
+        channels:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/MessageChannelSetting' }
+        trialReminderHour: { type: integer, minimum: 0, maximum: 23 }
+        templates:
+          type: array
+          maxItems: 36
+          items:
+            type: object
+            additionalProperties: false
+            required: [event, channel, language, body]
+            properties:
+              event: { $ref: '#/components/schemas/MessageEvent' }
+              channel: { $ref: '#/components/schemas/MessageChannel' }
+              language: { $ref: '#/components/schemas/Language' }
+              body:
+                type: [string, 'null']
+                maxLength: 1000
+    MessageTest:
+      type: object
+      additionalProperties: false
+      required: [channel, language, recipient, body]
+      properties:
+        channel: { $ref: '#/components/schemas/MessageChannel' }
+        language: { $ref: '#/components/schemas/Language' }
+        recipient: { type: string, minLength: 3, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 1000 }
+    Message:
+      type: object
+      required:
+        [
+          id,
+          orderId,
+          event,
+          channel,
+          language,
+          recipient,
+          body,
+          status,
+          attempts,
+          error,
+          createdAt,
+          sentAt,
+          deliveredAt,
+        ]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        orderId:
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        event:
+          type: string
+          description: One of MessageEvent, or `test`.
+        channel: { $ref: '#/components/schemas/MessageChannel' }
+        language: { $ref: '#/components/schemas/Language' }
+        recipient: { type: string }
+        body: { type: string }
+        status: { $ref: '#/components/schemas/MessageStatus' }
+        attempts: { type: integer }
+        error: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: [string, 'null'], format: date-time }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+    ReportName:
+      type: string
+      enum: [activity, order-status, payments, outstanding, delivery, cancelled, stitching]
+    Report:
+      type: object
+      required: [name, from, to, columns, rows, totals]
+      properties:
+        name: { $ref: '#/components/schemas/ReportName' }
+        from: { $ref: '#/components/schemas/Date' }
+        to: { $ref: '#/components/schemas/Date' }
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, type]
+            properties:
+              key: { type: string }
+              type: { type: string, enum: [text, number, money, date, yesno] }
+        rows:
+          type: array
+          description: One object per row, keyed by column. Money is text such as "1500.00".
+          items:
+            type: object
+            additionalProperties:
+              type: [string, number, boolean, 'null']
+        totals:
+          type: object
+          description: Sums of the number and money columns.
+          additionalProperties:
+            type: [string, number, boolean, 'null']
+    Dashboard:
+      type: object
+      required: [from, to, counts, amounts]
+      properties:
+        from: { $ref: '#/components/schemas/Date' }
+        to: { $ref: '#/components/schemas/Date' }
+        counts:
+          type: object
+          required:
+            [
+              totalOrders,
+              pendingOrders,
+              underStitching,
+              awaitingTrial,
+              completed,
+              readyForDelivery,
+              delivered,
+              latePieces,
+              trialsToday,
+            ]
+          properties:
+            totalOrders: { type: integer }
+            pendingOrders: { type: integer }
+            underStitching: { type: integer }
+            awaitingTrial: { type: integer }
+            completed: { type: integer }
+            readyForDelivery: { type: integer }
+            delivered: { type: integer }
+            latePieces: { type: integer }
+            trialsToday: { type: integer }
+        amounts:
+          description: Null without `payments.view`.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [totalOrderValue, advancePayments, totalPaymentsReceived, outstanding]
+              properties:
+                totalOrderValue: { $ref: '#/components/schemas/Money' }
+                advancePayments: { $ref: '#/components/schemas/Money' }
+                totalPaymentsReceived: { $ref: '#/components/schemas/Money' }
+                outstanding: { $ref: '#/components/schemas/Money' }

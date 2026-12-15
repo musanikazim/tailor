@@ -9,6 +9,7 @@ import { Alert, Button, SelectField } from '@tailor/ui';
 import en from '@tailor/ui/i18n/en.json';
 import ur from '@tailor/ui/i18n/ur.json';
 import { api, errorText, unwrap } from '../api/client';
+import { shareFile } from '../api/files';
 
 const LABELS = { en: en.receipt, ur: ur.receipt };
 
@@ -60,6 +61,27 @@ export function PrintPage() {
     }
   }
 
+  /** Shares the stored A5 PDF by hand, for example over WhatsApp (MSG-6). */
+  async function sharePdf() {
+    setError(null);
+    try {
+      const options = {
+        params: { path: { id }, query: { lang: language } },
+        headers: { Accept: 'application/pdf' },
+        parseAs: 'blob' as const,
+      };
+      const result =
+        kind === 'customer'
+          ? await api.GET('/orders/{id}/receipts/customer', options)
+          : await api.GET('/orders/{id}/receipts/tailor', options);
+      const blob = unwrap(result) as unknown as Blob;
+      const name = `${receipt.data!.receiptNo.replace(/[^\w-]+/g, '-')}-${kind}.pdf`;
+      await shareFile(blob, name);
+    } catch (e) {
+      setError(e);
+    }
+  }
+
   if (receipt.error) return <Alert kind="error">{errorText(receipt.error)}</Alert>;
   if (!receipt.data) return null;
   const options = { labels: LABELS[language], copy, logoSrc: logo.data?.url ?? null };
@@ -83,6 +105,9 @@ export function PrintPage() {
           ]}
         />
         <Button onClick={() => void print()}>{t('orders.print')}</Button>
+        <Button variant="secondary" onClick={() => void sharePdf()}>
+          {t('receipt.sharePdf')}
+        </Button>
         {error ? <Alert kind="error">{errorText(error)}</Alert> : null}
       </div>
       {/* The template escapes every value it prints. */}

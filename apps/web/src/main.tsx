@@ -30,6 +30,10 @@ import { OrderPage } from './pages/OrderPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { PrintPage } from './pages/PrintPage';
 import { RevisePage } from './pages/RevisePage';
+import { MessageSettingsPage } from './pages/messages/MessageSettingsPage';
+import { MessagesPage } from './pages/messages/MessagesPage';
+import { DashboardPage } from './pages/reports/DashboardPage';
+import { ReportPage } from './pages/reports/ReportPage';
 import { StagesPage } from './pages/StagesPage';
 import { DeliveryPage } from './pages/work/DeliveryPage';
 import { WorkPage } from './pages/work/WorkPage';
@@ -207,6 +211,38 @@ function App() {
           element={
             <Allow permissions={['work.update_status']}>
               <DeliveryPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="dashboard"
+          element={
+            <Allow permissions={['dashboard.view']}>
+              <DashboardPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="reports/:name?"
+          element={
+            <Allow permissions={['reports.view']}>
+              <ReportPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="messages"
+          element={
+            <Allow permissions={['messages.manage']}>
+              <MessagesPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="settings/messages"
+          element={
+            <Allow permissions={['messages.manage']}>
+              <MessageSettingsPage />
             </Allow>
           }
         />
