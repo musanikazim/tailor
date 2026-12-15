@@ -20,7 +20,8 @@
     "db:migrate": "pnpm --filter @tailor/database run migrate",
     "db:seed": "pnpm --filter @tailor/database run seed",
     "dev:api": "pnpm --filter @tailor/api run dev",
-    "dev:web": "pnpm --filter @tailor/web run dev"
+    "dev:web": "pnpm --filter @tailor/web run dev",
+    "test:load": "pnpm --filter @tailor/e2e run load"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

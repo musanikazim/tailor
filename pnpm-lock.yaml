@@ -542,6 +542,9 @@ importers:
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
+      '@tailor/database':
+        specifier: workspace:*
+        version: link:../database
       '@types/node':
         specifier: ^26.0.0
         version: 26.6.12

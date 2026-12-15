@@ -33,7 +33,7 @@ export class DatabaseService implements OnModuleDestroy {
   private readonly scope = new AsyncLocalStorage<ShopScope>();
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
-    this.app = createPrismaClient(config.databaseUrl);
+    this.app = createPrismaClient(config.databaseUrl, config.databasePoolSize);
     this.platform = createPrismaClient(config.platformDatabaseUrl, 3);
   }
 

@@ -2,10 +2,12 @@
  * The worker's PDF renderer (RCP-3, RCP-4). Needs a Chromium: set
  * CHROMIUM_PATH, or install the Playwright browser. Skipped when none is found.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { TailorReceipt } from '@tailor/contract';
 import { receiptDocument, renderTailorReceipt } from '@tailor/receipts';
+import en from '@tailor/ui/i18n/en.json' with { type: 'json' };
 import ur from '@tailor/ui/i18n/ur.json' with { type: 'json' };
 import { PdfRenderer } from '../src/pdf.js';
 
@@ -71,5 +73,33 @@ describe.skipIf(!chromium || !existsSync(chromium))('PdfRenderer', () => {
       receiptDocument(renderTailorReceipt(slip(8), { labels: ur.receipt })),
     );
     expect(pages(pdf).length).toBeGreaterThan(1);
+  });
+  it('prints an English slip on A5 portrait as well', async () => {
+    const english: TailorReceipt = {
+      ...slip(1),
+      language: 'en',
+      shop: { ...slip(1).shop, name: 'Sample Tailors', branchName: 'Main', address: 'Lahore' },
+    };
+    const pdf = await renderer.render(
+      receiptDocument(renderTailorReceipt(english, { labels: en.receipt })),
+    );
+    const [size] = pages(pdf);
+    expect([Math.round(size![2]!), Math.round(size![3]!)]).toEqual([420, 595]);
+  });
+
+  // Step 7 print check: with PRINT_SAMPLES_DIR set, the PDFs are kept so they
+  // can be printed on the shop's printer and compared with the approved samples.
+  it.skipIf(!process.env.PRINT_SAMPLES_DIR)('writes sample slips for comparison', async () => {
+    const dir = process.env.PRINT_SAMPLES_DIR!;
+    mkdirSync(dir, { recursive: true });
+    for (const [name, receipt, labels] of [
+      ['tailor-slip-ur.pdf', slip(1), ur.receipt],
+      ['tailor-slip-ur-3-garments.pdf', slip(3), ur.receipt],
+    ] as const) {
+      const pdf = await renderer.render(
+        receiptDocument(renderTailorReceipt(receipt, { labels: labels as never })),
+      );
+      writeFileSync(join(dir, name), pdf);
+    }
   });
 });

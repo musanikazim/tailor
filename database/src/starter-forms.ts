@@ -414,7 +414,12 @@ export async function insertStarterForms(
     })),
   });
   const ids = new Map(
-    (await tx.field.findMany({ select: { id: true, key: true } })).map((f) => [f.key, f.id]),
+    // Filtered by shop as well as by row security, so this also works with the
+    // migration role (seed, load test), which is not limited to one shop.
+    (await tx.field.findMany({ where: { shopId }, select: { id: true, key: true } })).map((f) => [
+      f.key,
+      f.id,
+    ]),
   );
   // Links are stored in both directions, so either field finds the other.
   await tx.fieldLink.createMany({
