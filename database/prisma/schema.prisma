@@ -628,6 +628,10 @@ model OrderLine {
   instructions   String?
   trialDate      DateTime? @map("trial_date") @db.Date
   deliveryDate   DateTime? @map("delivery_date") @db.Date
+  /// Set while a copied line is waiting to be checked (ORD-8): the old line,
+  /// its order and receipt number, and the original and altered values.
+  /// Cleared when the user confirms the copied values; submit needs it cleared.
+  copySource     Json?     @map("copy_source")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   version        Int       @default(1)

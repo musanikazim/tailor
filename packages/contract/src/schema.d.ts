@@ -332,6 +332,29 @@ export interface paths {
     patch: operations['updateCustomer'];
     trace?: never;
   };
+  '/customers/{id}/history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The customer's orders, measurements and alterations (CUS-6, CUS-7)
+     * @description Every order of the customer in every branch, newest first, with the
+     *     labels of the form version it was taken on. No amounts, so orders of
+     *     branches the user cannot open are safe to list (CUS-7). `canOpen` says
+     *     whether the user may open the order itself.
+     */
+    get: operations['getCustomerHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/customers/{id}/merge': {
     parameters: {
       query?: never;
@@ -564,6 +587,32 @@ export interface paths {
      *     that are not reversed is refused with 409 `PAYMENTS_EXIST`.
      */
     post: operations['deleteOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/orders/{id}/copy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a new draft from a previous order (ORD-8 to ORD-10)
+     * @description The old order is not changed. Each copied line keeps `copy` until the
+     *     user confirms its values: send the line back with `copiedFromLineId`
+     *     while it is unchecked, and without it once checked. Submit refuses
+     *     unchecked lines. Altered measurements are used first; the original
+     *     values are in `copy.originalValues`. Copying to another garment
+     *     (`formId`) fills only linked fields (FRM-9). Charges are copied only
+     *     from orders of the user's own branches.
+     */
+    post: operations['copyOrder'];
     delete?: never;
     options?: never;
     head?: never;
@@ -904,8 +953,10 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Upload a logo (SHP-1). Fabric photos follow in step 3.
-     * @description JPEG, PNG or WebP up to 10 MB.
+     * Upload a logo (SHP-1) or a fabric photo (ORD-3)
+     * @description JPEG, PNG or WebP up to 10 MB. A logo needs `settings.manage`; a fabric
+     *     photo needs `orders.create` or `orders.edit.details`. Location and other
+     *     hidden picture data are removed from fabric photos before they are stored.
      */
     post: operations['uploadFile'];
     delete?: never;
@@ -1479,6 +1530,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/work-items/{id}/fabric': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set or clear the piece's fabric photo and note (ORD-3)
+     * @description Upload the photo first with `POST /files` (purpose `fabric`). The photo
+     *     is optional; an order submits without one.
+     */
+    put: operations['setPieceFabric'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/work-items/{id}/cancel': {
     parameters: {
       query?: never;
@@ -1837,7 +1909,7 @@ export interface components {
     FileInfo: {
       id: components['schemas']['Uuid'];
       /** @enum {string} */
-      purpose: 'logo';
+      purpose: 'logo' | 'fabric';
       /** @enum {string} */
       contentType: 'image/jpeg' | 'image/png' | 'image/webp';
       size: number;
@@ -2171,6 +2243,9 @@ export interface components {
       everDelivered: boolean;
       cancelReason: string | null;
       fabricReturned: boolean | null;
+      /** @description The fabric photo. Open it with `GET /files/{id}/link`. */
+      fabricFileId: components['schemas']['Uuid'] | null;
+      fabricNote: string | null;
       alterations: components['schemas']['Alteration'][];
       /** @description Actions this user may take on the piece now */
       allowed: components['schemas']['MoveAction'][];
@@ -2337,6 +2412,11 @@ export interface components {
       chargePerPiece: components['schemas']['MoneyInput'];
       values?: components['schemas']['FormValues'];
       instructions?: string | null;
+      /**
+       * @description Only on a draft made by copying: the `copy.fromLineId` of a line
+       *     whose values are not checked yet. Leave it out once checked.
+       */
+      copiedFromLineId?: components['schemas']['Uuid'];
       /** @description Only when this line differs from the order */
       trialDate?: components['schemas']['Date'] | null;
       /** @description Only when this line differs from the order */
@@ -2386,6 +2466,8 @@ export interface components {
     OrderWorkLine: {
       id: components['schemas']['Uuid'];
       position: number;
+      /** @description Set while copied values wait to be checked (ORD-8) */
+      copy: components['schemas']['CopySource'] | null;
       form: components['schemas']['LineForm'];
       quantity: number;
       values: components['schemas']['FormValues'];
@@ -2463,6 +2545,56 @@ export interface components {
       createdAt: components['schemas']['Timestamp'];
       updatedAt: components['schemas']['Timestamp'];
       version: components['schemas']['Version'];
+    };
+    CopySource: {
+      fromLineId: components['schemas']['Uuid'];
+      fromOrderId: components['schemas']['Uuid'];
+      fromReceiptNo: string | null;
+      /** @description The old line's values, fitted to this line's form */
+      originalValues: components['schemas']['FormValues'];
+      /** @description With the old pieces' alterations applied, fitted to this form. Null when never altered. */
+      alteredValues: components['schemas']['FormValues'] | null;
+    };
+    OrderCopy: {
+      /** @description The branch of the new draft */
+      branchId: components['schemas']['Uuid'];
+      /** @description Lines to copy, each to its own garment or another (`formId`). All lines when left out. */
+      lines?: {
+        lineId: components['schemas']['Uuid'];
+        formId?: components['schemas']['Uuid'];
+      }[];
+    };
+    /** @description One order in a customer's history. No amounts (CUS-7). */
+    HistoryOrder: {
+      id: components['schemas']['Uuid'];
+      receiptNo: string | null;
+      branch: components['schemas']['BranchSummary'];
+      status: components['schemas']['OrderStatus'];
+      /** Format: date-time */
+      bookedAt: string | null;
+      trialDate: components['schemas']['Date'] | null;
+      deliveryDate: components['schemas']['Date'] | null;
+      /** @description The user may open this order */
+      canOpen: boolean;
+      lines: {
+        id: components['schemas']['Uuid'];
+        form: components['schemas']['LineForm'];
+        /** @description The form version's fields, with the labels used at the time */
+        definition: {
+          [key: string]: unknown;
+        };
+        quantity: number;
+        values: components['schemas']['FormValues'];
+        alteredValues: components['schemas']['FormValues'] | null;
+        alterations: {
+          id: components['schemas']['Uuid'];
+          pieceNo: number;
+          requestText: string;
+          changes: components['schemas']['FormValues'];
+          /** Format: date-time */
+          createdAt: string;
+        }[];
+      }[];
     };
     OrderSummary: {
       id: components['schemas']['Uuid'];
@@ -3627,6 +3759,38 @@ export interface operations {
       409: components['responses']['Problem'];
     };
   };
+  getCustomerHistory: {
+    parameters: {
+      query?: {
+        limit?: components['parameters']['Limit'];
+        /** @description The `nextCursor` from the previous page */
+        cursor?: components['parameters']['Cursor'];
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: components['schemas']['HistoryOrder'][];
+            nextCursor: components['schemas']['NextCursor'];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
   mergeCustomer: {
     parameters: {
       query?: never;
@@ -4121,6 +4285,40 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  copyOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderCopy'];
+      };
+    };
+    responses: {
+      /** @description The new draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderView'];
+        };
       };
       400: components['responses']['ValidationFailed'];
       401: components['responses']['Problem'];
@@ -4727,7 +4925,7 @@ export interface operations {
       content: {
         'multipart/form-data': {
           /** @enum {string} */
-          purpose: 'logo';
+          purpose: 'logo' | 'fabric';
           /** Format: binary */
           file: string;
         };
@@ -5676,6 +5874,41 @@ export interface operations {
     };
     responses: {
       /** @description The work item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkItem'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  setPieceFabric: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          version: components['schemas']['Version'];
+          fileId: components['schemas']['Uuid'] | null;
+          note: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The piece */
       200: {
         headers: {
           [name: string]: unknown;

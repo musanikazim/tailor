@@ -688,6 +688,60 @@ order from a plain script with only the key, and checks the signature of the
   the test machine; without it that part is skipped and noted.
 - Urdu wording of the Integrations screen needs the native check.
 
+## Step 7a: Release 1 features left from earlier steps (15 Dec 2026)
+
+Before the load and security checks, the Release 1 requirements that earlier
+steps had listed as "not built yet" were finished, because acceptance test 9
+depends on them.
+
+### Built
+
+- **Copy a previous order** (ORD-8 to ORD-10): "Copy to new order" on the
+  order page and on each garment in the customer's history, as the same
+  garment or another. Altered measurements are filled in first, with a button
+  for the original ones. Copied values are highlighted until "Values checked";
+  submit refuses unchecked garments. The old order is never changed.
+- **Customer history** (CUS-6, CUS-7): every order of the customer in every
+  branch, with the labels of the form version used at the time, altered
+  values and alteration requests, and no amounts. Orders of other branches
+  are listed but cannot be opened.
+- **Fabric photos** (ORD-3, SEC-4): per piece on the order page, taken with
+  the phone camera or chosen from files, with a short note. Location and other
+  hidden picture data are removed before storing; photos open only through
+  five-minute links.
+- **Scan receipt** (CUS-5): reads the receipt QR code with the camera where the
+  browser can (Chrome, Edge, Android), or the receipt number can be typed.
+
+### Tests
+
+`packages/rules/test/copy.test.ts` (5, written first),
+`apps/api/test/copy-history.test.ts` (8) and the browser test
+`tests/e2e/step7.spec.ts` ("a repeat order is copied in under two minutes
+with a new number", acceptance test 9). All suites pass: rules 193, API 163,
+browser 9.
+
+### Choices made
+
+- Copying matches fields by key on the same garment and only by field links on
+  another garment (TSD). Photos are never copied.
+- Charges are copied only for the same garment from an order of the user's own
+  branches; otherwise the charge starts at 0, so no amount leaks between
+  branches.
+- Dates, discount and advance are not copied: they belong to the new order.
+- The copy mark is kept on the line (`order_lines.copy_source`) so it survives
+  saving a draft and coming back to it.
+- Fabric photos are set after submit, on the piece, because pieces exist only
+  from submit (ORD-3 makes the photo optional).
+- Picture data is removed by reading the file's own blocks (JPEG APP1/APP13
+  and comments, PNG text and eXIf chunks, WebP EXIF and XMP), without
+  re-encoding and without a new image library.
+
+### Decisions made without Kazim (easy to change)
+
+- Uploading a fabric photo needs `orders.create` or `orders.edit.details`.
+- Copying an order from another branch is allowed (customers are shared), but
+  its charges are not carried over.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

@@ -6,6 +6,7 @@ import { CryptoService } from '../common/crypto.service.js';
 import { AppError } from '../common/errors.js';
 import type { ShopPrincipal } from '../common/principal.js';
 import { DatabaseService } from '../database/database.service.js';
+import { stripImageMetadata } from './image-metadata.js';
 import { StorageService } from './storage.service.js';
 
 /** File links stop working after 5 minutes (TSD "Data protection"). */
@@ -14,8 +15,9 @@ const LINK_SECONDS = 5 * 60;
 type ImageType = FileInfo['contentType'];
 
 /**
- * Uploaded files. Step 1 accepts the shop logo (SHP-1). Fabric photos, with
- * location data removal, come with orders in step 3.
+ * Uploaded files: the shop logo (SHP-1) and fabric photos (ORD-3). Fabric
+ * photos have their hidden picture data, such as GPS location, removed
+ * before they are stored.
  */
 @Injectable()
 export class FilesService {
@@ -28,13 +30,28 @@ export class FilesService {
 
   async upload(
     file: { buffer: Buffer; size: number } | undefined,
-    purpose: 'logo',
+    purpose: 'logo' | 'fabric',
     actor: { principal: ShopPrincipal; requestId?: string },
   ): Promise<FileInfo> {
+    // The route lets in any of the three permissions; each purpose needs its own.
+    const may = actor.principal.permissions;
+    const allowed =
+      purpose === 'logo'
+        ? may.has('settings.manage')
+        : may.has('orders.create') || may.has('orders.edit.details');
+    if (!allowed) throw new AppError('PERMISSION_DENIED');
     if (!file) throw AppError.validation([{ field: 'file', message: 'REQUIRED' }]);
     // Trust the bytes, not the name or the declared type.
     const contentType = detectImageType(file.buffer);
     if (!contentType) throw new AppError('FILE_TYPE_NOT_ALLOWED');
+    let bytes = file.buffer;
+    if (purpose === 'fabric') {
+      try {
+        bytes = stripImageMetadata(file.buffer, contentType);
+      } catch {
+        throw new AppError('FILE_TYPE_NOT_ALLOWED');
+      }
+    }
 
     const record = await this.db.tx.file.create({
       data: {
@@ -42,12 +59,12 @@ export class FilesService {
         purpose,
         storageKey: '',
         contentType,
-        size: file.size,
+        size: bytes.length,
         createdById: actor.principal.userId,
       },
     });
     const storageKey = `shops/${this.db.shopId}/${purpose}/${record.id}`;
-    await this.storage.put(storageKey, file.buffer, contentType);
+    await this.storage.put(storageKey, bytes, contentType);
     await this.db.tx.file.update({ where: { id: record.id }, data: { storageKey } });
 
     await this.audit.record({
@@ -55,14 +72,14 @@ export class FilesService {
       action: 'file.uploaded',
       record: 'file',
       recordId: record.id,
-      newValue: { purpose, contentType, size: file.size },
+      newValue: { purpose, contentType, size: bytes.length },
       requestId: actor.requestId,
     });
     return {
       id: record.id,
       purpose,
       contentType,
-      size: file.size,
+      size: bytes.length,
       createdAt: record.createdAt.toISOString(),
     };
   }

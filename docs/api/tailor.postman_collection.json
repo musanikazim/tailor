@@ -461,6 +461,38 @@
           }
         },
         {
+          "name": "The customer's orders, measurements and alterations (CUS-6, CUS-7)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/customers/:id/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["customers", ":id", "history"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The `nextCursor` from the previous page"
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "The customer's orders, measurements and alterations (CUS-6, CUS-7)\n\nEvery order of the customer in every branch, newest first, with the\nlabels of the form version it was taken on. No amounts, so orders of\nbranches the user cannot open are safe to list (CUS-7). `canOpen` says\nwhether the user may open the order itself.\n"
+          }
+        },
+        {
           "name": "Merge a duplicate record into this customer (CUS-8)",
           "request": {
             "method": "POST",
@@ -932,6 +964,39 @@
           }
         },
         {
+          "name": "Start a new draft from a previous order (ORD-8 to ORD-10)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id/copy",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id", "copy"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Start a new draft from a previous order (ORD-8 to ORD-10)\n\nThe old order is not changed. Each copied line keeps `copy` until the\nuser confirms its values: send the line back with `copiedFromLineId`\nwhile it is unchecked, and without it once checked. Submit refuses\nunchecked lines. Altered measurements are used first; the original\nvalues are in `copy.originalValues`. Copying to another garment\n(`formId`) fills only linked fields (FRM-9). Charges are copied only\nfrom orders of the user's own branches.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": {\n    \"0\": \"{\",\n    \"1\": \"{\",\n    \"2\": \"i\",\n    \"3\": \"d\",\n    \"4\": \"}\",\n    \"5\": \"}\"\n  }\n}"
+            }
+          }
+        },
+        {
           "name": "Revision history of an order (ORD-7)",
           "request": {
             "method": "GET",
@@ -1209,6 +1274,35 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1,\n  \"requestText\": \"text\",\n  \"dueDate\": \"2027-01-15\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set or clear the piece's fabric photo and note (ORD-3)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/:id/fabric",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", ":id", "fabric"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Set or clear the piece's fabric photo and note (ORD-3)\n\nUpload the photo first with `POST /files` (purpose `fabric`). The photo\nis optional; an order submits without one.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"fileId\": \"{{id}}\",\n  \"note\": \"text\"\n}"
             }
           }
         },
@@ -1737,7 +1831,7 @@
       "name": "Files",
       "item": [
         {
-          "name": "Upload a logo (SHP-1). Fabric photos follow in step 3.",
+          "name": "Upload a logo (SHP-1) or a fabric photo (ORD-3)",
           "request": {
             "method": "POST",
             "header": [
@@ -1753,7 +1847,7 @@
               "query": [],
               "variable": []
             },
-            "description": "Upload a logo (SHP-1). Fabric photos follow in step 3.\n\nJPEG, PNG or WebP up to 10 MB."
+            "description": "Upload a logo (SHP-1) or a fabric photo (ORD-3)\n\nJPEG, PNG or WebP up to 10 MB. A logo needs `settings.manage`; a fabric\nphoto needs `orders.create` or `orders.edit.details`. Location and other\nhidden picture data are removed from fabric photos before they are stored.\n"
           }
         },
         {

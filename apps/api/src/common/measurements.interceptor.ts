@@ -7,7 +7,8 @@ import { map, type Observable } from 'rxjs';
  * (Proposal "Authorization and API permissions"). Without it, every
  * measurement and choice in an answer comes back empty, keeping the answer's
  * shape:
- * - `values` and `changes` (order lines, work items, alterations) become `{}`;
+ * - `values` and `changes` (order lines, work items, alterations) and the
+ *   copied `originalValues` and `alteredValues` become `{}`;
  * - the tailor slip's measurement `groups` become `[]`.
  * Users signed in on the screens are not affected; their access is set by
  * their permissions.
@@ -25,6 +26,8 @@ export class MeasurementsInterceptor implements NestInterceptor {
   }
 }
 
+const MEASUREMENT_KEYS = new Set(['values', 'changes', 'originalValues', 'alteredValues']);
+
 export function withoutMeasurements(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutMeasurements);
   // Only plain JSON objects; files (PDF, Excel) pass through untouched.
@@ -37,7 +40,7 @@ export function withoutMeasurements(value: unknown): unknown {
   const out: Record<string, unknown> = {};
   const record = value as Record<string, unknown>;
   for (const [key, inner] of Object.entries(record)) {
-    if ((key === 'values' || key === 'changes') && inner && typeof inner === 'object') {
+    if (MEASUREMENT_KEYS.has(key) && inner && typeof inner === 'object') {
       out[key] = {};
     } else if (key === 'groups' && Array.isArray(inner) && 'pieces' in record) {
       out[key] = [];

@@ -107,3 +107,6 @@ export type ApiClientSecret = Schemas['ApiClientSecret'];
 export type WebhookEvent = Schemas['WebhookEvent'];
 export type WebhookSubscription = Schemas['WebhookSubscription'];
 export type WebhookDelivery = Schemas['WebhookDelivery'];
+export type CopySource = Schemas['CopySource'];
+export type OrderCopy = Schemas['OrderCopy'];
+export type HistoryOrder = Schemas['HistoryOrder'];

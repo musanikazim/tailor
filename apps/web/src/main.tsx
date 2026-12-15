@@ -32,6 +32,7 @@ import { PrintPage } from './pages/PrintPage';
 import { RevisePage } from './pages/RevisePage';
 import { MessageSettingsPage } from './pages/messages/MessageSettingsPage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
+import { ScanPage } from './pages/ScanPage';
 import { MessagesPage } from './pages/messages/MessagesPage';
 import { DashboardPage } from './pages/reports/DashboardPage';
 import { ReportPage } from './pages/reports/ReportPage';
@@ -244,6 +245,14 @@ function App() {
           element={
             <Allow permissions={['messages.manage']}>
               <MessageSettingsPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="scan"
+          element={
+            <Allow permissions={['orders.view']}>
+              <ScanPage />
             </Allow>
           }
         />

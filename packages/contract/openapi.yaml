@@ -622,6 +622,37 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /customers/{id}/history:
+    get:
+      tags: [Customers]
+      operationId: getCustomerHistory
+      summary: The customer's orders, measurements and alterations (CUS-6, CUS-7)
+      description: |
+        Every order of the customer in every branch, newest first, with the
+        labels of the form version it was taken on. No amounts, so orders of
+        branches the user cannot open are safe to list (CUS-7). `canOpen` says
+        whether the user may open the order itself.
+      x-permissions: [customers.view]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/HistoryOrder' }
+                  nextCursor: { $ref: '#/components/schemas/NextCursor' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /customers/{id}/merge:
     post:
       tags: [Customers]
@@ -1063,6 +1094,39 @@ paths:
             schema: { $ref: '#/components/schemas/Reason' }
       responses:
         '204': { description: Erased or hidden }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /orders/{id}/copy:
+    post:
+      tags: [Orders]
+      operationId: copyOrder
+      summary: Start a new draft from a previous order (ORD-8 to ORD-10)
+      description: |
+        The old order is not changed. Each copied line keeps `copy` until the
+        user confirms its values: send the line back with `copiedFromLineId`
+        while it is unchecked, and without it once checked. Submit refuses
+        unchecked lines. Altered measurements are used first; the original
+        values are in `copy.originalValues`. Copying to another garment
+        (`formId`) fills only linked fields (FRM-9). Charges are copied only
+        from orders of the user's own branches.
+      x-permissions: [orders.create]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderCopy' }
+      responses:
+        '201':
+          description: The new draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderView' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1568,9 +1632,12 @@ paths:
     post:
       tags: [Files]
       operationId: uploadFile
-      summary: Upload a logo (SHP-1). Fabric photos follow in step 3.
-      description: JPEG, PNG or WebP up to 10 MB.
-      x-permissions: [settings.manage]
+      summary: Upload a logo (SHP-1) or a fabric photo (ORD-3)
+      description: |
+        JPEG, PNG or WebP up to 10 MB. A logo needs `settings.manage`; a fabric
+        photo needs `orders.create` or `orders.edit.details`. Location and other
+        hidden picture data are removed from fabric photos before they are stored.
+      x-permissions: [settings.manage, orders.create, orders.edit.details]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1583,7 +1650,7 @@ paths:
               properties:
                 purpose:
                   type: string
-                  enum: [logo]
+                  enum: [logo, fabric]
                 file:
                   type: string
                   format: binary
@@ -2457,6 +2524,43 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/fabric:
+    put:
+      tags: [Work]
+      operationId: setPieceFabric
+      summary: Set or clear the piece's fabric photo and note (ORD-3)
+      description: |
+        Upload the photo first with `POST /files` (purpose `fabric`). The photo
+        is optional; an order submits without one.
+      x-permissions: [orders.create, orders.edit.details]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, fileId, note]
+              properties:
+                version: { $ref: '#/components/schemas/Version' }
+                fileId:
+                  oneOf:
+                    - $ref: '#/components/schemas/Uuid'
+                    - type: 'null'
+                note: { type: ['string', 'null'], maxLength: 200 }
+      responses:
+        '200':
+          description: The piece
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkItem' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /work-items/{id}/cancel:
     post:
       tags: [Work]
@@ -3188,7 +3292,7 @@ components:
         id: { $ref: '#/components/schemas/Uuid' }
         purpose:
           type: string
-          enum: [logo]
+          enum: [logo, fabric]
         contentType:
           type: string
           enum: [image/jpeg, image/png, image/webp]
@@ -3766,6 +3870,8 @@ components:
           everDelivered,
           cancelReason,
           fabricReturned,
+          fabricFileId,
+          fabricNote,
           alterations,
           allowed,
           version,
@@ -3802,6 +3908,12 @@ components:
         everDelivered: { type: boolean }
         cancelReason: { type: ['string', 'null'] }
         fabricReturned: { type: ['boolean', 'null'] }
+        fabricFileId:
+          description: The fabric photo. Open it with `GET /files/{id}/link`.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        fabricNote: { type: ['string', 'null'] }
         alterations:
           type: array
           items: { $ref: '#/components/schemas/Alteration' }
@@ -4110,6 +4222,12 @@ components:
         chargePerPiece: { $ref: '#/components/schemas/MoneyInput' }
         values: { $ref: '#/components/schemas/FormValues' }
         instructions: { type: ['string', 'null'], maxLength: 1000 }
+        copiedFromLineId:
+          description: |
+            Only on a draft made by copying: the `copy.fromLineId` of a line
+            whose values are not checked yet. Leave it out once checked.
+          allOf:
+            - $ref: '#/components/schemas/Uuid'
         trialDate:
           description: Only when this line differs from the order
           oneOf:
@@ -4205,10 +4323,15 @@ components:
     OrderWorkLine:
       type: object
       required:
-        [id, position, form, quantity, values, instructions, trialDate, deliveryDate, pieces]
+        [id, position, form, quantity, values, instructions, trialDate, deliveryDate, copy, pieces]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         position: { type: integer }
+        copy:
+          description: Set while copied values wait to be checked (ORD-8)
+          oneOf:
+            - $ref: '#/components/schemas/CopySource'
+            - type: 'null'
         form: { $ref: '#/components/schemas/LineForm' }
         quantity: { type: integer }
         values: { $ref: '#/components/schemas/FormValues' }
@@ -4379,6 +4502,91 @@ components:
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
         version: { $ref: '#/components/schemas/Version' }
+    CopySource:
+      type: object
+      required: [fromLineId, fromOrderId, fromReceiptNo, originalValues, alteredValues]
+      properties:
+        fromLineId: { $ref: '#/components/schemas/Uuid' }
+        fromOrderId: { $ref: '#/components/schemas/Uuid' }
+        fromReceiptNo: { type: ['string', 'null'] }
+        originalValues:
+          description: The old line's values, fitted to this line's form
+          allOf:
+            - $ref: '#/components/schemas/FormValues'
+        alteredValues:
+          description: With the old pieces' alterations applied, fitted to this form. Null when never altered.
+          oneOf:
+            - $ref: '#/components/schemas/FormValues'
+            - type: 'null'
+    OrderCopy:
+      type: object
+      additionalProperties: false
+      required: [branchId]
+      properties:
+        branchId:
+          description: The branch of the new draft
+          allOf:
+            - $ref: '#/components/schemas/Uuid'
+        lines:
+          description: Lines to copy, each to its own garment or another (`formId`). All lines when left out.
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [lineId]
+            properties:
+              lineId: { $ref: '#/components/schemas/Uuid' }
+              formId: { $ref: '#/components/schemas/Uuid' }
+    HistoryOrder:
+      type: object
+      description: One order in a customer's history. No amounts (CUS-7).
+      required: [id, receiptNo, branch, status, bookedAt, trialDate, deliveryDate, canOpen, lines]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        receiptNo: { type: ['string', 'null'] }
+        branch: { $ref: '#/components/schemas/BranchSummary' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        bookedAt: { type: ['string', 'null'], format: date-time }
+        trialDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        deliveryDate:
+          oneOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        canOpen: { type: boolean, description: The user may open this order }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, form, definition, quantity, values, alteredValues, alterations]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              form: { $ref: '#/components/schemas/LineForm' }
+              definition:
+                description: The form version's fields, with the labels used at the time
+                type: object
+                additionalProperties: true
+              quantity: { type: integer }
+              values: { $ref: '#/components/schemas/FormValues' }
+              alteredValues:
+                oneOf:
+                  - $ref: '#/components/schemas/FormValues'
+                  - type: 'null'
+              alterations:
+                type: array
+                items:
+                  type: object
+                  required: [id, pieceNo, requestText, changes, createdAt]
+                  properties:
+                    id: { $ref: '#/components/schemas/Uuid' }
+                    pieceNo: { type: integer }
+                    requestText: { type: string }
+                    changes: { $ref: '#/components/schemas/FormValues' }
+                    createdAt: { type: string, format: date-time }
     OrderSummary:
       type: object
       required:

@@ -7,7 +7,7 @@ import { formatAmount, formatDate } from '@tailor/receipts';
 import type { Language } from '@tailor/rules';
 import { Alert, Badge, Button, Card, Checkbox, Ltr, SelectField, TextField } from '@tailor/ui';
 import { ApiError, api, errorText, newIdempotencyKey, unwrap } from '../api/client';
-import { can, useMe } from '../app/me';
+import { can, currentBranchId, useMe } from '../app/me';
 import { PAYMENT_METHODS } from './OrderEditorPage';
 import { MessageList } from './messages/MessageList';
 import { ValuesList } from './ValuesList';
@@ -79,6 +79,7 @@ export function OrderPage() {
                 {t('orders.editOrder')}
               </Link>
             )}
+            {can(me.data, 'orders.create') && <CopyButton orderId={o.id} />}
           </div>
         }
       >
@@ -213,6 +214,7 @@ function GarmentCard({
               ))}
             </ul>
           )}
+          <FabricPhoto piece={p} onChanged={refresh} />
           <PieceActions
             piece={p}
             versionId={line.form.versionId}
@@ -223,6 +225,124 @@ function GarmentCard({
         </section>
       ))}
     </Card>
+  );
+}
+
+/**
+ * The piece's fabric photo and note (ORD-3). The photo opens through a
+ * private link that stops working after five minutes (SEC-4). On a phone the
+ * camera opens directly.
+ */
+function FabricPhoto({
+  piece,
+  onChanged,
+}: {
+  piece: OrderView['lines'][number]['pieces'][number];
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const [note, setNote] = useState(piece.fabricNote ?? '');
+  const link = useQuery({
+    queryKey: ['file-link', piece.fabricFileId],
+    queryFn: async () =>
+      unwrap(await api.GET('/files/{id}/link', { params: { path: { id: piece.fabricFileId! } } })),
+    enabled: !!piece.fabricFileId,
+    staleTime: 4 * 60_000,
+  });
+  const editable =
+    (can(me.data, 'orders.create') || can(me.data, 'orders.edit.details')) &&
+    !piece.everDelivered &&
+    piece.status !== 'cancelled';
+  const save = useMutation({
+    mutationFn: async (input: { file?: File; clear?: boolean }) => {
+      let fileId = input.clear ? null : piece.fabricFileId;
+      if (input.file) {
+        const body = new FormData();
+        body.append('purpose', 'fabric');
+        body.append('file', input.file);
+        fileId = unwrap(
+          await api.POST('/files', {
+            params: { header: { 'Idempotency-Key': newIdempotencyKey() } },
+            // The generated type describes the fields; the browser sends them as multipart form data.
+            body: body as never,
+            bodySerializer: (b) => b as unknown as FormData,
+          }),
+        ).id;
+      }
+      return unwrap(
+        await api.PUT('/work-items/{id}/fabric', {
+          params: { path: { id: piece.id } },
+          body: { version: piece.version, fileId, note: note.trim() || null },
+        }),
+      );
+    },
+    onSuccess: onChanged,
+  });
+
+  if (!piece.fabricFileId && !piece.fabricNote && !editable) return null;
+  return (
+    <div className="fabric">
+      {link.data && (
+        <img className="fabric__photo" src={link.data.url} alt={t('orders.fabric.photo')} />
+      )}
+      {!editable && piece.fabricNote && <p className="tl-muted">{piece.fabricNote}</p>}
+      {editable && (
+        <div className="tl-row">
+          <TextField
+            label={t('orders.fabric.note')}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => note !== (piece.fabricNote ?? '') && save.mutate({})}
+          />
+          <label className="tl-button tl-button--secondary">
+            {piece.fabricFileId ? t('orders.fabric.replace') : t('orders.fabric.add')}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) save.mutate({ file });
+              }}
+            />
+          </label>
+          {piece.fabricFileId && (
+            <Button variant="ghost" onClick={() => save.mutate({ clear: true })}>
+              {t('orders.fabric.remove')}
+            </Button>
+          )}
+        </div>
+      )}
+      {save.error && <Alert kind="error">{errorText(save.error)}</Alert>}
+    </div>
+  );
+}
+
+/** Starts a new draft from this order, every garment copied (ORD-8, acceptance test 9). */
+function CopyButton({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  const [key] = useState(newIdempotencyKey);
+  const copy = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/orders/{id}/copy', {
+          params: { path: { id: orderId }, header: { 'Idempotency-Key': key } },
+          body: { branchId: currentBranchId(me.data!)! },
+        }),
+      ),
+    onSuccess: (draft) => void navigate(`/orders/${draft.id}/edit`),
+  });
+  return (
+    <>
+      <Button variant="secondary" onClick={() => copy.mutate()} disabled={copy.isPending}>
+        {t('orders.copy.button')}
+      </Button>
+      {copy.error && <Alert kind="error">{errorText(copy.error)}</Alert>}
+    </>
   );
 }
 
