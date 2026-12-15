@@ -18,6 +18,13 @@ export type ErrorCode =
   | 'ROLE_IN_USE'
   | 'LAST_SUPER_ADMIN'
   | 'CNIC_EXISTS'
+  | 'ORDER_LOCKED'
+  | 'PAYMENTS_EXIST'
+  | 'AMOUNT_TOO_HIGH'
+  | 'NO_NUMBER_FORMAT'
+  | 'PREFIX_IN_USE'
+  | 'NUMBER_CLASH'
+  | 'RECEIPT_NOT_READY'
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'FILE_TOO_LARGE'
   | 'FILE_TYPE_NOT_ALLOWED'
@@ -39,6 +46,13 @@ const STATUS: Record<ErrorCode, number> = {
   ROLE_IN_USE: 409,
   LAST_SUPER_ADMIN: 409,
   CNIC_EXISTS: 409,
+  ORDER_LOCKED: 409,
+  PAYMENTS_EXIST: 409,
+  AMOUNT_TOO_HIGH: 422,
+  NO_NUMBER_FORMAT: 409,
+  PREFIX_IN_USE: 409,
+  NUMBER_CLASH: 409,
+  RECEIPT_NOT_READY: 409,
   IDEMPOTENCY_KEY_REUSED: 422,
   FILE_TOO_LARGE: 413,
   FILE_TYPE_NOT_ALLOWED: 422,
@@ -62,6 +76,13 @@ const TITLE: Record<ErrorCode, string> = {
   ROLE_IN_USE: 'The role is still given to users',
   LAST_SUPER_ADMIN: 'The last active Super Admin cannot be removed',
   CNIC_EXISTS: 'Another customer already has this CNIC',
+  ORDER_LOCKED: 'This order is submitted and can no longer be changed here',
+  PAYMENTS_EXIST: 'Reverse the payments of this order before deleting it',
+  AMOUNT_TOO_HIGH: 'The amount is more than allowed',
+  NO_NUMBER_FORMAT: 'Set the receipt number format for this branch first',
+  PREFIX_IN_USE: 'Another branch already uses this prefix',
+  NUMBER_CLASH: 'This format could repeat a receipt number already used',
+  RECEIPT_NOT_READY: 'The PDF is being prepared. Try again in a few seconds',
   IDEMPOTENCY_KEY_REUSED: 'The Idempotency-Key was already used for a different request',
   FILE_TOO_LARGE: 'The file is larger than 10 MB',
   FILE_TYPE_NOT_ALLOWED: 'Only JPEG, PNG and WebP images are accepted',

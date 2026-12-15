@@ -129,3 +129,137 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* New order: garments beside the payment card. On a phone the payment card
+   moves below the garments and the buttons stay at the bottom (TSD "New order"). */
+.order-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.order-layout aside {
+  position: sticky;
+  inset-block-start: 1rem;
+}
+
+@media (max-width: 64rem) {
+  .order-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .order-layout aside {
+    position: static;
+  }
+
+  .order-actions {
+    position: sticky;
+    inset-block-end: 0;
+    background: var(--tl-page-bg);
+    padding-block: 0.5rem;
+  }
+}
+
+.totals th {
+  font-weight: normal;
+}
+
+.totals td {
+  text-align: end;
+}
+
+.totals .is-strong th,
+.totals .is-strong td,
+.totals__balance {
+  font-weight: 700;
+}
+
+.pick-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+
+.pick-list__item {
+  width: 100%;
+  text-align: start;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  font: inherit;
+  cursor: pointer;
+  margin-block-end: 0.25rem;
+}
+
+.pick-list__item:hover,
+.pick-list__item:focus-visible {
+  border-color: var(--tl-primary);
+  outline: 2px solid var(--tl-focus);
+  outline-offset: 1px;
+}
+
+.values-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.25rem 1rem;
+}
+
+.values-list div {
+  display: flex;
+  justify-content: space-between;
+  border-block-end: 1px dotted var(--tl-border);
+}
+
+.values-list dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.money-form {
+  border-block-start: 1px solid var(--tl-border);
+  margin-block-start: 1rem;
+  padding-block-start: 0.5rem;
+}
+
+.is-reversed td {
+  text-decoration: line-through;
+  color: var(--tl-text-soft);
+}
+
+/* Receipt printing: the sheet is shown as A5 on screen; only the sheet prints. */
+.print-page {
+  padding: 1rem;
+}
+
+.print-toolbar {
+  margin-block-end: 1rem;
+  align-items: end;
+}
+
+.print-sheet {
+  width: 148mm;
+  min-height: 210mm;
+  padding: 8mm;
+  background: var(--tl-white);
+  box-shadow: var(--tl-shadow);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .print-page {
+    padding: 0;
+  }
+
+  .print-sheet {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}

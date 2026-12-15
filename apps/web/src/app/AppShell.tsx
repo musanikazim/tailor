@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import type { Language } from '@tailor/rules';
 import { Button } from '@tailor/ui';
 import { api, unwrap } from '../api/client';
@@ -17,6 +17,7 @@ export function AppShell() {
   const { data: me } = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
   const [branchId, setBranchId] = useState<string | null>(null);
+  const { pathname } = useLocation();
 
   const notices = useQuery({
     queryKey: ['notifications'],
@@ -33,6 +34,12 @@ export function AppShell() {
 
   if (!me) return null;
   const selectedBranch = branchId ?? currentBranchId(me);
+  const menu = menuFor(me);
+  // Only the closest item is marked, so New order and Orders are never both lit.
+  const activePath = menu
+    .map((item) => item.path)
+    .filter((path) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)))
+    .sort((a, b) => b.length - a.length)[0];
 
   /** SHP-5: the user's own choice, saved to their account only. */
   async function switchLanguage(language: Language) {
@@ -111,16 +118,16 @@ export function AppShell() {
         className={`shell__nav ${menuOpen ? 'shell__nav--open' : ''}`}
         aria-label={t('shell.menu')}
       >
-        {menuFor(me).map((item) => (
-          <NavLink
+        {menu.map((item) => (
+          <Link
             key={item.path}
             to={item.path}
-            end={item.path === '/'}
-            className="shell__link"
+            className={`shell__link ${item.path === activePath ? 'active' : ''}`}
+            aria-current={item.path === activePath ? 'page' : undefined}
             onClick={() => setMenuOpen(false)}
           >
             {t(`menu.${item.label}`)}
-          </NavLink>
+          </Link>
         ))}
       </nav>
 

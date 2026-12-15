@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import type { CustomerReceipt, TailorReceipt } from '@tailor/contract';
+import { renderCustomerReceipt, renderTailorReceipt, type ReceiptLabels } from '../src/index.js';
+import { formatAmount, formatDate } from '../src/html.js';
+
+const labels = new Proxy({} as ReceiptLabels, { get: (_t, key) => `[${String(key)}]` });
+
+const header = {
+  orderId: '01900000-0000-7000-8000-000000000001',
+  receiptNo: 'MB/001',
+  revision: 1,
+  qrUrl: 'http://localhost:8080/orders/01900000-0000-7000-8000-000000000001',
+  bookedAt: '2026-12-15T10:00:00.000Z',
+  trialDate: '2027-01-10',
+  deliveryDate: '2027-01-15',
+  language: 'en' as const,
+  shop: {
+    name: 'Demo <Tailors>',
+    logoFileId: null,
+    branchName: 'Main Branch',
+    address: '12 Market Road',
+    phones: ['+923000000001'],
+    bankDetails: null,
+  },
+};
+
+const customer: CustomerReceipt = {
+  ...header,
+  customerName: 'Ahmed Raza',
+  customerPhone: '+923001234567',
+  currency: 'PKR',
+  garments: [{ name: 'Shirt', quantity: 3, chargePerPiece: '1500.00', amount: '4500.00' }],
+  discount: '500.00',
+  totals: {
+    activeCharges: '4500.00',
+    discountUsed: '500.00',
+    total: '4000.00',
+    paid: '1000.00',
+    balance: '3000.00',
+  },
+};
+
+const tailor: TailorReceipt = {
+  ...header,
+  garments: [
+    {
+      name: 'Shirt',
+      quantity: 3,
+      pieces: ['1 of 3', '2 of 3', '3 of 3'],
+      trialDate: null,
+      deliveryDate: null,
+      groups: [{ title: 'Body', items: [{ label: 'Chest', value: '40¼"' }] }],
+      instructions: 'Double stitch',
+    },
+  ],
+};
+
+describe('customer receipt (RCP-1)', () => {
+  const html = renderCustomerReceipt(customer, { labels });
+
+  it('shows number, amounts and outstanding', () => {
+    expect(html).toContain('MB/001');
+    expect(html).toContain('4,000.00');
+    expect(html).toContain('3,000.00');
+    expect(html).toContain('[outstanding]');
+  });
+
+  it('escapes shop text', () => {
+    expect(html).toContain('Demo &lt;Tailors&gt;');
+    expect(html).not.toContain('<Tailors>');
+  });
+
+  it('marks a reprint as a copy (RCP-5)', () => {
+    expect(html).not.toContain('rc-copy');
+    expect(renderCustomerReceipt(customer, { labels, copy: true })).toContain('[copy]');
+  });
+
+  it('shows a refund due instead of a negative balance', () => {
+    const refund = renderCustomerReceipt(
+      { ...customer, totals: { ...customer.totals, balance: '-200.00' } },
+      { labels },
+    );
+    expect(refund).toContain('[refundDue]');
+    expect(refund).not.toContain('-200.00');
+  });
+});
+
+describe('tailor slip (RCP-2)', () => {
+  const html = renderTailorReceipt(tailor, { labels });
+
+  it('shows every measurement and instruction', () => {
+    expect(html).toContain('Chest');
+    expect(html).toContain('40¼&quot;');
+    expect(html).toContain('Double stitch');
+    expect(html).toContain('3 of 3');
+  });
+
+  it('has no amount', () => {
+    expect(html).not.toMatch(/\d\.\d\d\b/);
+    expect(html).not.toContain('[total]');
+  });
+
+  it('repeats the receipt number on every page (RCP-4)', () => {
+    expect(html).toMatch(/<thead>[\s\S]*MB\/001[\s\S]*<\/thead>/);
+  });
+
+  it('draws a QR code', () => {
+    expect(html).toContain('<svg');
+  });
+
+  it('turns Urdu pages right to left', () => {
+    expect(renderTailorReceipt({ ...tailor, language: 'ur' }, { labels })).toContain('dir="rtl"');
+  });
+});
+
+describe('formatting', () => {
+  it('groups thousands without rounding', () => {
+    expect(formatAmount('1234567.05')).toBe('1,234,567.05');
+    expect(formatAmount('-500.00')).toBe('-500.00');
+  });
+
+  it('prints dates day first', () => {
+    expect(formatDate('2027-01-15')).toBe('15-01-2027');
+    expect(formatDate('2026-12-15T10:00:00.000Z')).toBe('15-12-2026');
+  });
+});

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { HTTP_CODE_METADATA } from '@nestjs/common/constants.js';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { from, lastValueFrom, type Observable } from 'rxjs';
@@ -57,11 +58,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
           return previous.responseBody;
         }
 
+        // The status the route answers with: its @HttpCode, or Nest's default.
+        const status =
+          this.reflector.get<number | undefined>(HTTP_CODE_METADATA, context.getHandler()) ??
+          (req.method === 'POST' ? 201 : 200);
         const body = await lastValueFrom(next.handle(), { defaultValue: undefined });
         await tx.idempotencyKey.update({
           where: { shopId_caller_key: { shopId: principal.shopId, caller: principal.userId, key } },
           data: {
-            responseStatus: req.method === 'POST' ? 201 : 200,
+            responseStatus: status,
             responseBody: (body ?? undefined) as Prisma.InputJsonValue | undefined,
           },
         });

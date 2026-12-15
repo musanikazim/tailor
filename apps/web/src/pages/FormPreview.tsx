@@ -15,29 +15,30 @@ import { Alert, Button, Checkbox, SelectField, TextAreaField, TextField } from '
 type VersionField = FormVersionDefinition['groups'][number]['fields'][number];
 
 /**
- * A form as staff will fill it in, in English or Urdu. The same rules check
- * the values here and, from step 3, on the server when an order is saved.
+ * The inputs of a published form version, in English or Urdu. Used by the
+ * form builder's preview and by each garment line of an order. Values are
+ * kept by the caller, by field key.
  */
-export function FormPreview({
+export function FormFields({
   definition,
   language,
   unit,
+  values,
+  onChange,
+  check,
 }: {
   definition: FormVersionDefinition;
   language: Language;
   unit: MeasurementUnit;
+  values: Record<string, unknown>;
+  onChange: (key: string, value: unknown) => void;
+  /** Result of the last check, to show errors and warnings beside the fields. */
+  check?: FormCheck | null;
 }) {
   const { t } = useTranslation();
-  const [values, setValues] = useState<Record<string, unknown>>({});
-  const [check, setCheck] = useState<FormCheck | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  // Labels follow the preview language; screen words follow the user's language.
+  // Labels follow the form language; screen words follow the user's language.
   const label = (f: { labelEn: string; labelUr: string | null }) => fieldLabel(f, language);
-  const set = (key: string, value: unknown) => {
-    setValues((v) => ({ ...v, [key]: value }));
-    setCheck(null);
-    setConfirmed(false);
-  };
+  const set = onChange;
   const problem = (key: string) => {
     const error = check?.errors.find((e) => e.key === key);
     if (error) return t(`forms.valueErrors.${error.code}`);
@@ -142,9 +143,6 @@ export function FormPreview({
       }
     }
   }
-
-  const ready = check && check.errors.length === 0 && (check.warnings.length === 0 || confirmed);
-
   return (
     <div lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'}>
       {definition.groups.map((group, i) => (
@@ -157,6 +155,45 @@ export function FormPreview({
           </div>
         </section>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A form as staff will fill it in, in English or Urdu. The same rules check
+ * the values here and on the server when an order is saved.
+ */
+export function FormPreview({
+  definition,
+  language,
+  unit,
+}: {
+  definition: FormVersionDefinition;
+  language: Language;
+  unit: MeasurementUnit;
+}) {
+  const { t } = useTranslation();
+  const [values, setValues] = useState<Record<string, unknown>>({});
+  const [check, setCheck] = useState<FormCheck | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const set = (key: string, value: unknown) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setCheck(null);
+    setConfirmed(false);
+  };
+
+  const ready = check && check.errors.length === 0 && (check.warnings.length === 0 || confirmed);
+
+  return (
+    <div>
+      <FormFields
+        definition={definition}
+        language={language}
+        unit={unit}
+        values={values}
+        onChange={set}
+        check={check}
+      />
       <TextAreaField
         label={t('forms.instructions')}
         hint={t('forms.instructionsHint')}

@@ -15,6 +15,7 @@ COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
 COPY packages/contract/package.json packages/contract/
 COPY packages/rules/package.json packages/rules/
+COPY packages/receipts/package.json packages/receipts/
 COPY packages/ui/package.json packages/ui/
 COPY database/package.json database/
 COPY tests/package.json tests/
@@ -50,8 +51,11 @@ COPY --from=build /repo/database/prisma.config.ts ./
 CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$SEED_SAMPLE_DATA\" = \"true\" ]; then node dist/seed/seed.js; fi"]
 
 # ---------------------------------------------------------------- worker
+# Chromium turns receipts into A5 PDFs (TSD "Receipts").
 FROM ${NODE_IMAGE} AS worker
 ENV NODE_ENV=production
+RUN apk add --no-cache chromium
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 WORKDIR /app
 COPY --from=build /out/worker ./
 COPY --from=build /repo/apps/worker/dist ./dist

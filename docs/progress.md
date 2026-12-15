@@ -221,6 +221,160 @@ every shop can also change its own copy on screen.
 - C5: partial delivery against the balance rule.
 - I3: receipt number format.
 
+## Step 3: orders, numbering, payments and receipts (15 Dec 2026)
+
+### Built
+
+- Receipt number format per branch on the Branches screen: prefix, separator,
+  digits, start number, suffix and yearly restart, with a live example.
+- New order screen: find or register the customer (everyone on a shared phone
+  is listed by name), add garments from the published forms, quantity, charge
+  per piece, measurements and choices, instructions, trial and delivery dates,
+  discount and advance. Totals are previewed with the shared rules. Enter moves
+  to the next measurement. Save draft or Submit.
+- Drafts: no receipt number, may be incomplete, can be changed or erased.
+- Submit, in one transaction: required fields and dates, pieces (quantity 3
+  gives 1 of 3, 2 of 3, 3 of 3), the receipt number, totals, the advance as the
+  first payment, revision 1 as a full copy, audit entry and `order.submitted`
+  event. If anything fails nothing is saved and no number is used.
+- Orders list with search by receipt number (separator, zeros and letter case
+  ignored), customer name or phone. No amounts in the list.
+- Order details: garments, values and pieces; totals; payment history; take a
+  payment, refund, reverse; delete a mistaken order.
+- Customer receipt and tailor slip on A5, printed from the browser, with a QR
+  code that holds only the order's address. A reprint is marked COPY and
+  logged. The worker makes the same receipts as A5 PDFs with headless Chromium
+  and the bundled Noto fonts, stored per receipt type, revision and language.
+
+### Requirements covered
+
+ORD-1 to ORD-6; NUM-1 to NUM-7; PAY-1 to PAY-7; RCP-1 to RCP-6; DEL-1 and
+DEL-2. Acceptance tests 1, 2, 7 and 10 pass through the API, and 1 and 2 also
+through the screens.
+
+Partly or not yet:
+
+- ORD-3 fabric photos: the piece has the column; upload with location data
+  removal comes with the work list (step 4).
+- ORD-7 editing a submitted order with a reason and a new revision, and
+  ORD-8 to ORD-10 copying orders: step 4, with revisions and customer history.
+- PAY-8 delivery with a balance: the rule is written and tested in
+  `packages/rules` (`checkHandOver`); the delivery screen is step 4.
+- CUS-5 search by receipt number works on the orders list; the QR scan screen
+  and CUS-6 history come with step 4.
+- Assigning a default tailor on submit: pieces start as Assigned with nobody
+  assigned. Who gets them is part of the work list (step 4, review item C1).
+
+### Tests (all passing at the end of step 3)
+
+| Suite                                       | Tests |
+| ------------------------------------------- | ----- |
+| `packages/rules` (written first)            | 133   |
+| `packages/receipts`                         | 11    |
+| `packages/contract`                         | 4     |
+| `apps/api` (API + database, real app)       | 107   |
+| `apps/worker` (PDF, needs Chromium)         | 2     |
+| `apps/web`                                  | 3     |
+| `packages/ui` translation and colour checks | pass  |
+| `prototypes/offline-sync`                   | 8     |
+| `tests` browser (Playwright)                | 5     |
+
+Done when "three shirts are ordered and printed on A5":
+`tests/e2e/step3.spec.ts` takes the order on screen as counter staff (3 × 1,500,
+discount 500, advance 1,000), checks 4,000 total, 3,000 outstanding and three
+pieces, prints the customer receipt (amounts, no measurements, COPY on the
+second print) and the tailor slip (measurements, no amounts, also in Urdu),
+and fetches the worker's PDF, checking it is A5 portrait.
+`apps/api/test/orders.test.ts` covers 50 submits at once (50 numbers in
+sequence, no repeats), the yearly restart, number clashes, deleted numbers not
+reused, payment limits, reversals, branch separation and that no amount field
+reaches users without `payments.view` or the tailor slip.
+
+### Choices made
+
+- Decision C5 (shop owner, 15 Dec 2026): the full order balance is due at the
+  first pickup, even for one piece. Users with `payments.deliver_with_balance`
+  may hand over with a balance and a reason. Coded as `checkHandOver` in the
+  rules; used by the delivery screen in step 4.
+- Decision I3 (shop owner, 15 Dec 2026):
+  - saving a format that could issue a number already used is refused
+    (`NUMBER_CLASH`);
+  - a yearly restart needs a letter suffix (A, B ... Z, AA) or a year token
+    (`{YYYY}` or `{YY}`); a year token needs the yearly restart switched on;
+  - prefixes and suffixes are compared ignoring letter case, and an empty
+    prefix is a value, so two branches cannot both leave it empty.
+- A series that has issued numbers is never changed: a new format closes it
+  and opens a new one. A series that issued nothing is changed in place.
+- The yearly restart happens on the first submit of the new year in the shop's
+  time zone, inside the number lock, and starts again from the series' start
+  number. If those numbers were already used (only possible if the database was
+  changed by hand), it carries on after the last one instead of failing at the
+  counter.
+- NUM-2 is met as "no gaps and no repeats": the branch's series row is locked
+  for the rest of the submit transaction, so submits wait their turn. Strict
+  arrival order cannot be promised by a lock (review item I3).
+- A branch has no number format until one is saved. Submit is refused with
+  `NO_NUMBER_FORMAT` and the screen points to the Branches page. The sample
+  branches have MB, SB and RW with three digits.
+- Order status is only `draft` or `submitted` for now. The status worked out
+  from the pieces (In progress, Ready, Closed ...) comes with the work list,
+  after review items C1 and C2 are decided.
+- `GET /orders/{id}` answers `OrderView` (with amounts) to users with
+  `payments.view` and `OrderWorkView` (no amount fields at all) to everyone
+  else. The work view is built field by field, never by removing amounts.
+- The tailor slip response type (`TailorReceipt`) has no amount fields.
+  Tests walk every key of the answer to make sure.
+- Money is whole paisa in a `bigint` inside the rules, `numeric(12,2)` in the
+  database, and text such as `"1500.00"` in the API. No floating point.
+- The discount can never be more than the charges, and the advance never more
+  than the total; both are refused when the draft is saved.
+- Payments, refunds, reversals, revisions and prints can only be added: the
+  database gives the application no UPDATE or DELETE right on them. A database
+  trigger refuses to erase a submitted order.
+- A payment is booked to the order's branch.
+- Values of a line are sent and received as one `values` object; the database
+  keeps measurement fields and the rest in separate columns, as the TSD data
+  model says.
+- Receipts: one template package (`packages/receipts`) is used by the browser
+  print page and the worker, so paper and PDF match. Everything sits in a table
+  whose header repeats on every printed page, so the receipt number is on each
+  page (RCP-4). No filled areas in shop colours; text is the darkest theme
+  brown. Urdu uses Noto Nastaliq Urdu with more line height. Numbers, phones
+  and receipt numbers stay left to right.
+- Printing is recorded through `POST /orders/{id}/receipts/{kind}/prints`
+  before the print dialog opens. The first print is the original; later ones
+  are copies and go into the audit log.
+- PDFs are made when first asked for (`Accept: application/pdf`); the request
+  waits up to 10 seconds, then answers `RECEIPT_NOT_READY`. Making them on
+  submit would need the worker to read the outbox, which comes with messages
+  in step 5.
+- New libraries: `qrcode` (small, draws the QR code, in `packages/receipts`),
+  `playwright-core` for the worker's Chromium (Playwright was already approved
+  for tests), `bullmq` in the API to send jobs (already used by the worker).
+  The worker image installs Alpine's `chromium` package.
+- Idempotent replays now answer with the route's own status code (a repeated
+  submit answers 200, not 201).
+
+### Not finished or known issues
+
+- The worker's Docker image now installs Chromium from the Alpine package
+  mirror. That build step could not run in the build sandbox (the mirror is
+  blocked there), so PDFs were checked with the worker running outside Docker
+  against the same database, Redis and storage. Build the worker image once on
+  a normal network before staging.
+- Urdu receipt text (`receipt.*`, `orders.*`, `payments.*`, `numbering.*`)
+  needs the same native check as the rest of the Urdu text.
+- Print sizes were checked as PDFs (A5 portrait, long orders continue on a
+  second page). A check on a real A5 printer is still needed (TSD print tests,
+  step 7).
+
+### Open before step 4
+
+- C1: missing status moves (back from Ready or Finalized to alteration, undo
+  last step, trial flag on the alteration, position of added stages, unassigned
+  queue).
+- C2: the order status list and how each is worked out from the pieces.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and
