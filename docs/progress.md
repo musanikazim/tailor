@@ -742,6 +742,75 @@ browser 9.
 - Copying an order from another branch is allowed (customers are shared), but
   its charges are not carried over.
 
+## Step 7b: load, security and print checks (15 Dec 2026)
+
+Only the parts of step 7 that can be tested without the shop are done here.
+The pilot, the outside security test and printer checks need people and
+hardware.
+
+### Load test (`pnpm test:load`, tests/load/load.mjs)
+
+Creates a separate LOAD shop with 100,000 customers and 50 API keys, then
+runs 32 searches and 50 submits at the same moment, and checks the numbers
+come out as L/0001 to L/0050 with no gaps or repeats.
+
+| Check                        | Limit              | Dev, 1 API copy | Production mode, 2 API copies |
+| ---------------------------- | ------------------ | --------------- | ----------------------------- |
+| Customer search (slowest)    | 1 s                | 0.20 s          | 0.34 s                        |
+| 50 submits at once (slowest) | 2 s                | 2.1 s (fail)    | 1.9 s (pass)                  |
+| Receipt numbers              | no gaps or repeats | pass            | pass                          |
+
+Honest note: the submit check passes only with the production layout from
+the TSD (two API copies, production mode), and only just, on a shared
+4-core test machine. One submit alone takes about 60 ms; the time is spent
+waiting in line, because every submit of a branch must take the next number
+in turn. This must be measured again on the real server before go-live.
+
+Changes made for it:
+
+- Submit now checks the advance payment and records it before taking the
+  receipt number, so the number row stays locked for as short a time as
+  possible.
+- The database connection pool size is a technical setting,
+  `DATABASE_POOL_SIZE` (default 20).
+- Starter forms filtered fields by shop only through row security; the
+  migration account bypasses it, so the filter is now explicit.
+
+### Security self-check
+
+docs/security-self-check.md lists what was checked. apps/api/test/security.test.ts
+proves that a user of another shop with every permission gets 404 on every
+`{id}` read in the contract, that SVG and HTML uploads are refused, that
+files over 10 MB are refused and that fake or altered tokens are refused.
+The web server now sends security headers and a content security policy
+(deploy/nginx/security-headers.conf and app-csp.conf).
+
+### Print checks
+
+The worker PDF tests now cover the English slip on A5 as well. Setting
+`PRINT_SAMPLES_DIR` writes sample PDFs for a person to check on paper.
+
+### Acceptance tests
+
+docs/acceptance-tests.md maps each of the 10 BRD acceptance tests to the
+automated test that covers it, and says which parts still need a person.
+
+### Decisions made without Kazim
+
+- Pool size default 20 per API copy (PostgreSQL default allows 100 connections).
+- Content security policy allows only this site's own scripts. Inline styles
+  stay allowed because some screens set style attributes.
+- Camera is allowed for this site only (QR scan page); microphone and
+  location are turned off.
+
+### Still needs Kazim or the shop
+
+- Load test again on the real server.
+- Outside security tester.
+- Printing the A5 samples on the shop's printer and approving them.
+- Checking that the worker image's Chromium works (the sandbox could not
+  download Alpine packages).
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

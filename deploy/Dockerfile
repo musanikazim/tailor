@@ -67,5 +67,6 @@ CMD ["node", "--enable-source-maps", "dist/main.js"]
 # ---------------------------------------------------------------- web
 FROM nginx:stable-alpine AS web
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/security-headers.conf deploy/nginx/app-csp.conf /etc/nginx/snippets/
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

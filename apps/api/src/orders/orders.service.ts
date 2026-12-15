@@ -285,8 +285,6 @@ export class OrdersService {
       await this.addPieces(id, line.id, 1, line.quantity, actor);
     }
 
-    const number = await this.numbering.issue(this.db.tx, draft.branchId);
-
     // The advance becomes the first payment. It cannot be more than the total (PAY-5).
     const totals = orderTotals(await this.reload(id));
     if (draft.advanceAmount && draft.advanceMethod) {
@@ -309,6 +307,10 @@ export class OrdersService {
         },
       });
     }
+
+    // The number is taken as late as possible (PRF-2): its row lock queues
+    // every submit of the branch until this transaction commits.
+    const number = await this.numbering.issue(this.db.tx, draft.branchId);
 
     try {
       await this.db.tx.order.update({

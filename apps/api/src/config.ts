@@ -15,6 +15,8 @@ export interface AppConfig {
   publicUrl: string;
   port: number;
   databaseUrl: string;
+  /** Database connections each API copy keeps open (DATABASE_POOL_SIZE). */
+  databasePoolSize: number;
   platformDatabaseUrl: string;
   redisUrl: string;
   storage: {
@@ -73,6 +75,7 @@ export function readConfig(): AppConfig {
     publicUrl: required('PUBLIC_URL').replace(/\/$/, ''),
     port: Number(process.env.API_PORT ?? 3000),
     databaseUrl: required('DATABASE_URL'),
+    databasePoolSize: Number(process.env.DATABASE_POOL_SIZE ?? 20),
     platformDatabaseUrl: required('PLATFORM_DATABASE_URL'),
     redisUrl: required('REDIS_URL'),
     storage: {
