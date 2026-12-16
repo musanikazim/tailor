@@ -1,0 +1,22 @@
+# Keep LF line endings in every text file, on every operating system.
+# Scripts and config files are read inside Linux containers, where a CRLF
+# ending breaks them (for example "/bin/sh^M: bad interpreter", exit 126).
+* text=auto eol=lf
+
+# Windows-only scripts, if any are added later, keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.dump binary

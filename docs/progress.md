@@ -854,6 +854,27 @@ Gaps found and fixed:
 - Outside security tester, load test on the real server, worker image
   Chromium check, pilot.
 
+## Windows start fix (16 Dec 2026)
+
+Problem: on a Windows clone, `docker compose up` stopped with
+`tailor-postgres-1 exited (126)`. Git converted the database set-up script to
+CRLF, and Linux read its first line as `/bin/sh\r` ("bad interpreter").
+Reproduced here with a CRLF copy of the script.
+
+Choices:
+
+- `.gitattributes` forces LF for all text files, so new clones are right
+  whatever `core.autocrlf` says.
+- The database set-up is now `deploy/postgres/init-roles.sql`, using psql's
+  `\getenv` for the passwords. No shell involved, so line endings cannot break
+  it. It stops with a clear message if a password is missing.
+- The storage container strips CR from its start script before running it.
+- `deploy/init-env.mjs` writes `.env` with LF even from a CRLF example file.
+- Checked: the SQL file and the storage script both start cleanly from CRLF
+  copies, and the roles, ownership and grants match the old script.
+- Windows steps (clear the half-made volume, refresh old CRLF files, free
+  ports) are in `docs/operations.md`.
+
 ## Offline sync prototype (Release 2 preparation)
 
 Shows that devices working offline with UUID v7 IDs, an outbox and

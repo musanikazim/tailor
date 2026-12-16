@@ -44,7 +44,9 @@ const values = {
   OIDC_JWKS: Buffer.from(JSON.stringify({ keys: [signingKey] })).toString('base64'),
 };
 
-let text = readFileSync(join(root, '.env.example'), 'utf8');
+// Windows checkouts may have CRLF endings; keep .env plain LF so no value
+// picks up a stray carriage return.
+let text = readFileSync(join(root, '.env.example'), 'utf8').replace(/\r\n/g, '\n');
 for (const [name, value] of Object.entries(values)) {
   // Fill the placeholder in the example file and every ${NAME} reference.
   text = text.replace(new RegExp(`^${name}=.*$`, 'm'), `${name}=${value}`);
