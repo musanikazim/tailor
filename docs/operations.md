@@ -15,6 +15,16 @@ docker compose ps               # wait until api shows "healthy"
 Open http://localhost:8080. Sample shops and their sign-in details are in
 `sample-credentials.txt`, written on first start.
 
+Sign-in starts from http://localhost:8080 for every user. Shop staff enter
+their shop code; the Platform Admin ticks "I am a Fintizan Platform Admin"
+and leaves the shop code empty, then lands on `/platform/shops`. There is no
+`/admin` page.
+
+If the browser jumps to an address this app does not have (for example
+`/api/v1/auth/iam/start`), another app that used port 8080 earlier left a
+cached redirect or service worker. Clear the site data for `localhost:8080`
+(DevTools, Application, Clear site data) or use a private window.
+
 Useful commands:
 
 ```sh
