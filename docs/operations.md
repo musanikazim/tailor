@@ -24,6 +24,38 @@ docker compose down                    # stop (data is kept)
 docker compose down -v                 # stop and delete all data
 ```
 
+### On Windows
+
+Works with Docker Desktop (WSL 2 backend) from PowerShell. The repository's
+`.gitattributes` keeps every text file at LF line endings, whatever Git's
+`core.autocrlf` setting is, because the database and storage start-up files
+run inside Linux containers and a CRLF ending breaks a shell script there
+(`/bin/sh^M: bad interpreter`, exit code 126). The database set-up is plain
+SQL and the storage script is cleaned of CRLF on start, so even a copy with
+CRLF endings now starts.
+
+If a start failed before, the database volume was created but its roles were
+not, and PostgreSQL skips the set-up on every later start. Clear it once:
+
+```powershell
+git pull
+docker compose down -v          # deletes the half-made database (no real data yet)
+docker compose up -d --build
+```
+
+A copy cloned before `.gitattributes` existed keeps its CRLF files until they
+are checked out again. To refresh them (this discards local changes to
+tracked files):
+
+```powershell
+git rm -r --cached -q .
+git reset --hard
+```
+
+Ports 5432, 6379, 8333 and 8080 must be free. A PostgreSQL installed directly
+on Windows usually holds 5432; stop its service or change the port in
+`compose.yaml`.
+
 Per-installation technical settings go in `.env.custom`, which overrides
 `.env`. Message providers can stay switched off: every order function works
 without them.

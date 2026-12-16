@@ -25,7 +25,8 @@ services:
     env_file: .env
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./deploy/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+      # SQL rather than a shell script, so it works from a Windows checkout too.
+      - ./deploy/postgres/init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
     # Published on this computer only, for running the apps and tests outside Docker.
     ports:
       - '127.0.0.1:5432:5432'
@@ -49,7 +50,10 @@ services:
   storage:
     image: chrislusf/seaweedfs:latest
     env_file: .env
-    entrypoint: ['/bin/sh', '/start.sh']
+    # Strips Windows line endings before running the script, so a checkout made
+    # with CRLF endings still starts.
+    entrypoint:
+      ['/bin/sh', '-c', "tr -d '\\r' < /start.sh > /tmp/start.sh && exec /bin/sh /tmp/start.sh"]
     volumes:
       - ./deploy/storage/start.sh:/start.sh:ro
       - storage-data:/data
