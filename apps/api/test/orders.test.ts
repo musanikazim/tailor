@@ -359,6 +359,16 @@ describe('submit (ORD-6, acceptance test 1)', () => {
     const numbers = results
       .map((r) => Number(r.body.receiptNo.split('/')[1]))
       .sort((a, b) => a - b);
+    for (const [index, result] of results.entries()) {
+      expect(result.body).toMatchObject({
+        id: drafts[index]!.id,
+        version: drafts[index]!.version + 1,
+        revision: 1,
+        advance: null,
+        totals: { total: '4000.00', paid: '1000.00', balance: '3000.00' },
+      });
+      expect(result.body.lines[0].pieces).toHaveLength(3);
+    }
     expect(new Set(numbers).size).toBe(50);
     expect(numbers[49]! - numbers[0]!).toBe(49);
   }, 60_000);

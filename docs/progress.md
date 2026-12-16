@@ -883,3 +883,56 @@ requests and answers. Also shows that a pull cursor based only on sequence
 skips rows when transactions commit out of order, and that holding the cursor
 below the oldest open write fixes it (review item I13). In PostgreSQL this
 maps to `pg_snapshot_xmin(pg_current_snapshot())`.
+
+## Step 7 pilot preparation (16 Dec 2026)
+
+### Changes
+
+- Updated the OpenAPI descriptions first and regenerated the contract types.
+  The submission response includes the issued number, pieces and totals.
+  Printing runs separately. Both receipts repeat their number on every page.
+- PRF-2, NUM-2, ORD-6 and PAY-5. The initial local load run took up to
+  2,126 ms for submission, above the limit. A repeat took 1,847 ms.
+  Submission now loads the pieces, payment and display context before taking
+  the branch number lock. One update saves the totals and booking details.
+  Number allocation, revision, audit and outbox remain in the same transaction.
+  The 50-order regression checks each response against its own draft.
+- RCP-1 to RCP-4 and SHP-6. Worker tests read both kinds of PDF in both
+  languages, check the size and number on every page, count all 48 fractions
+  on each tailor slip and check the customer balance. CI enables these checks.
+  See docs/acceptance-tests.md for reproducing the samples.
+- PRF-4. Chromium checked 13 screens at widths of 390, 768 and 1280 pixels
+  in English and Urdu, including direction and horizontal overflow.
+
+### Local verification
+
+One API process, PostgreSQL 17 and a running worker. Each load run used a new
+shop with 100,000 customers, 32 searches and 50 simultaneous submissions.
+
+| Run | Slowest search (PRF-1) | Slowest submit (PRF-2) | Numbers (NUM-2) |
+| --- | ---------------------- | ---------------------- | --------------- |
+| 1   | 626 ms                 | 948 ms                 | L/0001–L/0050   |
+| 2   | 63 ms                  | 999 ms                 | L/0001–L/0050   |
+| 3   | 149 ms                 | 947 ms                 | L/0001–L/0050   |
+
+- 406 distinct passing tests across the runs. Rules 193, API 167, contract
+  4, receipts 12, web 3, worker 8 including the expanded PDF rerun, browser
+  11 and offline prototype 8. Includes yearly restart (NUM-4), receipt
+  permissions and reprints (RCP-5, RCP-6), and existing isolation, encryption,
+  audit and file access checks (SEC-1 to SEC-4). Build, lint, formatting,
+  type checks and production dependency audit passed.
+- PRF-3 partial. A local PostgreSQL dump and restore into a separate database
+  took 3 seconds. The restored database held 200,051 customers, 308 orders,
+  190 payments and 34 tables with forced row security. The application role
+  saw zero customers without a shop context.
+- Used the repository SQL directly for local setup after a container file
+  permission issue and a blocked Prisma engine download. The web app, API
+  and worker ran locally. A fresh full Compose build remains unverified.
+
+### Still open before acceptance
+
+Repeat load checks on the target deployment. Verify daily backups, recovery
+within 15 minutes of the chosen data point, and a timed full restore including
+files and keys. Complete the outside security review, Edge and Safari checks,
+Urdu and starter field review, shop printer comparison and all ten pilot tests
+with staff. No live messaging accounts were used.

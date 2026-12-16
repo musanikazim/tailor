@@ -24,3 +24,25 @@ Both languages: the browser test "switching to Urdu changes the text and
 mirrors the layout" and the translation check (every screen word in both
 files) run automatically. The Urdu wording itself still needs a native
 speaker's review before the pilot.
+
+## Reproduce the A5 checks before the pilot
+
+On a test machine with the workspace built, Chromium and Poppler installed,
+run the worker tests from the repository root. Use absolute paths for the
+executables and the output directory.
+
+```sh
+CHROMIUM_PATH="$(command -v chromium)" \
+PDFTOTEXT_PATH="$(command -v pdftotext)" \
+PRINT_SAMPLES_DIR="$PWD/tests/test-results/receipts" \
+pnpm --filter @tailor/worker test
+```
+
+Check that all eight worker tests run. The four long samples are
+`customer-en.pdf`, `customer-ur.pdf`, `tailor-en.pdf` and `tailor-ur.pdf`.
+Print at actual size on A5 portrait. Check each page for clipped text and
+the number MB/001. Check all 48 fractional measurements on the tailor slips
+and the balance 58,500.00 on the customer receipts. These are independent
+stress samples with different line counts. The QR codes use a local test URL.
+Record the printer model, driver, language, reviewer and any differences
+from the approved samples before accepting RCP-3 and RCP-4.

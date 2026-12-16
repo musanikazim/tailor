@@ -286,8 +286,8 @@ export class OrdersService {
     }
 
     // The advance becomes the first payment. It cannot be more than the total (PAY-5).
-    const totals = orderTotals(await this.reload(id));
     if (draft.advanceAmount && draft.advanceMethod) {
+      const totals = orderTotals(draft);
       const advance = paisa(draft.advanceAmount);
       if (checkPayment(totals, advance)) {
         throw new AppError('AMOUNT_TOO_HIGH', undefined, [
@@ -308,15 +308,26 @@ export class OrdersService {
       });
     }
 
+    // The draft lock protects these relations. Read them once, after inserting
+    // the pieces and payment, before blocking other orders on the series lock.
+    const prepared = await this.reload(id);
+    const pieces = allPieces(prepared);
+    const ctx = await this.context.forPieces(actor.principal, pieces);
+    const currency = await this.currency();
+    const totals = orderTotals({ ...prepared, status: 'in_progress' });
+
     // The number is taken as late as possible (PRF-2): its row lock queues
     // every submit of the branch until this transaction commits.
     const number = await this.numbering.issue(this.db.tx, draft.branchId);
 
+    let saved;
     try {
-      await this.db.tx.order.update({
+      saved = await this.db.tx.order.update({
         where: { id },
         data: {
-          status: 'in_progress',
+          status: orderStatus(pieces, totals.balance),
+          total: money(totals.total),
+          paid: money(totals.paid),
           receiptNo: number.receiptNo,
           receiptKey: number.receiptKey,
           seriesId: number.seriesId,
@@ -338,9 +349,8 @@ export class OrdersService {
       throw error;
     }
 
-    const submitted = await this.reload(id);
-    await this.saveTotal(submitted);
-    const view = await this.fullView(actor.principal, id);
+    // Use the persisted scalar values, including version and booking time.
+    const view = toFullView({ ...prepared, ...saved }, currency, ctx);
 
     // Revision 1 is a full copy of the order as submitted.
     await this.db.tx.orderRevision.create({

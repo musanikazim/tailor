@@ -561,7 +561,10 @@ export interface paths {
      *     issues the number from the branch's series, saves the advance as the first
      *     payment and saves revision 1. If anything fails, nothing is saved and no
      *     number is used. A repeated request with the same Idempotency-Key gets the
-     *     first answer. Refused with 409 `NO_NUMBER_FORMAT` when the branch has no
+     *     first answer. The response includes the issued number, pieces and updated
+     *     totals including any advance. PDF generation runs after submission and
+     *     is excluded from the two-second target for 50 concurrent users (PRF-2).
+     *     Refused with 409 `NO_NUMBER_FORMAT` when the branch has no
      *     number format, and 409 `ORDER_LOCKED` when the order is already submitted.
      */
     post: operations['submitOrder'];
@@ -803,7 +806,8 @@ export interface paths {
     /**
      * The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)
      * @description Needs both `orders.view` and `payments.view`. Shows amounts and no
-     *     measurements. Ask for `application/pdf` to get the stored PDF; while it is
+     *     measurements. Each A5 page repeats the receipt number (RCP-4).
+     *     Ask for `application/pdf` to get the stored PDF; while it is
      *     being prepared the answer is 409 `RECEIPT_NOT_READY` with `Retry-After`.
      */
     get: operations['getCustomerReceipt'];
@@ -825,7 +829,8 @@ export interface paths {
     /**
      * The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)
      * @description Has every measurement, choice and instruction, and no amount anywhere: the
-     *     response type has no amount fields. PDF works as for the customer receipt.
+     *     response type has no amount fields. Each A5 page repeats the receipt
+     *     number (RCP-4). PDF availability works as for the customer receipt.
      */
     get: operations['getTailorReceipt'];
     put?: never;

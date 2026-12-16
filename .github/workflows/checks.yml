@@ -42,6 +42,15 @@ jobs:
       # contract cannot drift apart (BRD API-6).
       - run: pnpm contract:types && git diff --exit-code -- packages/contract
 
+      - name: Enable bilingual A5 print checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          command -v google-chrome
+          command -v pdftotext
+          echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "PDFTOTEXT_PATH=$(command -v pdftotext)" >> "$GITHUB_ENV"
+          echo "PRINT_SAMPLES_DIR=$RUNNER_TEMP/receipts" >> "$GITHUB_ENV"
       - run: pnpm test
 
       # Known vulnerabilities in production dependencies fail the build.
