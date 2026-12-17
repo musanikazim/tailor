@@ -936,3 +936,69 @@ within 15 minutes of the chosen data point, and a timed full restore including
 files and keys. Complete the outside security review, Edge and Safari checks,
 Urdu and starter field review, shop printer comparison and all ten pilot tests
 with staff. No live messaging accounts were used.
+
+## Release 1 audit and shop installation trial (17 Dec 2026)
+
+Branch `release-1/step-7-qa`. Application checkpoints `04a3b19` and
+`47575a9`. The [requirements audit](release-1-audit.md) maps all 110
+numbered BRD conditions to implementation, test evidence and remaining
+checks. Use [shop installation](shop-install.md) for a fresh local trial.
+The development profile includes sample data.
+
+### Changes
+
+- Updated OpenAPI and the generated client contract. Restricted order,
+  copy, submit, payment, audit and replay responses by current access.
+  Checked tenant and upload purpose for image fields. Covered ORD-1,
+  PAY-1 and PAY-2, RCP-1 and RCP-2, API-6 and SEC-1 through SEC-4.
+- Added receipt date format, footer, separate language defaults, form
+  image capture and print handling. Cached documents vary with receipt
+  content. Checked SHP-1, SHP-6, FRM-3 and RCP-3 through RCP-6.
+- Added a separate local Docker profile without sample accounts. It uses
+  generated secrets, a one-time interactive administrator setup, a migration
+  ledger, persistent volumes and two monitored backup jobs. Production
+  denies private webhook targets. Fixed static file permissions and worker
+  shutdown after printing. Backup folders are excluded from source checks.
+
+### Verification
+
+- 413 distinct automated checks passed across the full run and updated
+  worker and browser runs. Rules 193, API 171, receipts 14, worker 9,
+  contract 4, web 3, browser 11 including signed webhook delivery, plus
+  8 separate offline prototype checks outside Release 1.
+
+- Build, lint, type checks, formatting with protected backups excluded,
+  generated contract comparison and production dependency audit passed.
+  The PostgreSQL driver warns about concurrent queries on one client.
+  Review before upgrading to pg 9. The web build reports a chunk size warning.
+- Load run on development hardware with 100,000 customers. Slowest of 32
+  searches was 290 ms (PRF-1). Slowest of 50 simultaneous submissions was
+  1,148 ms (PRF-2). Numbers L/0001 through L/0050 had no gaps or repeats
+  (NUM-2). The rules and API suites cover the annual restart (NUM-4).
+- Built the shop images with local network proxy and certificate settings.
+  Verified eight healthy services and successful migrations on fresh and
+  repeated starts. Created an administrator, a shop, a branch and counter
+  staff. Checked forced password changes and menu permissions (ACC-3,
+  ACC-9). Submitted order MB/001 in the browser with three pieces, 4,000
+  total, 1,000 paid and 3,000 outstanding. Checked A5 customer and tailor
+  PDFs in both languages and reopened the order after restarting Docker
+  services. The final web stage and compiled worker change were tested
+  separately in Docker. The worker stopped on SIGTERM after rendering.
+- PRF-3 local drill. Restored PostgreSQL into an isolated database and
+  checked order totals, payment and zero rows with no shop selected.
+  Restored a second stack on the same host from the dump, original keys
+  and file backup in under two minutes. Both copied objects passed byte
+  comparison. Sign-in and receipt retrieval succeeded. A different port
+  changed the QR destination and PDF bytes. Extracted text matched.
+
+### Before live use
+
+The single-computer profile is for supervised testing. Release 1 specifies
+managed data services and replicated API and web instances. Verify HTTPS,
+external secrets, monitoring, continuous log archiving and off-site file
+versioning in that environment. Repeat load and recovery on target hardware
+with a 15-minute recovery point and four-hour restore target. Complete the
+independent security review, native Urdu and tailor field review, real
+printer, device and browser checks and ten shop scenarios in both languages.
+Messaging remains on the test provider. Obtain approval for the staged build
+before live deployment.
