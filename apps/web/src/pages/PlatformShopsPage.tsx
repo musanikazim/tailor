@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { PlatformShop } from '@tailor/contract';
 import { Alert, Badge, Button, Card, Dialog, Ltr, TextField } from '@tailor/ui';
 import { api, errorText, unwrap } from '../api/client';
+import { CopyPassword } from './CopyPassword';
 
 /** Platform console (S14, ACC-12): create, activate and block shops. */
 export function PlatformShopsPage() {
@@ -205,26 +206,5 @@ export function PlatformShopsPage() {
         </form>
       </Dialog>
     </>
-  );
-}
-
-function CopyPassword({ password }: { password: string }) {
-  const { t } = useTranslation();
-  const [status, setStatus] = useState<'copied' | 'manual'>();
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(password);
-      setStatus('copied');
-    } catch {
-      setStatus('manual');
-    }
-  }
-  return (
-    <div>
-      <Button type="button" variant="secondary" onClick={copy}>
-        {t('platform.copyPassword')}
-      </Button>
-      <p role="status">{status && t(`platform.${status}`)}</p>
-    </div>
   );
 }

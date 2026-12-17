@@ -5,6 +5,7 @@ import type { User } from '@tailor/contract';
 import { Alert, Badge, Button, Card, Checkbox, Dialog, SelectField, TextField } from '@tailor/ui';
 import { api, errorText, newIdempotencyKey, unwrap } from '../api/client';
 import { PermissionPicker } from './PermissionPicker';
+import { CopyPassword } from './CopyPassword';
 
 /** Users, their roles, extra permissions and branches (S10, ACC-3, ACC-5 to ACC-7). */
 export function UsersPage() {
@@ -245,6 +246,7 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
         <p>
           <span className="tl-secret">{password}</span>
         </p>
+        {password && <CopyPassword password={password} />}
         <form method="dialog">
           <Button type="submit">{t('common.done')}</Button>
         </form>

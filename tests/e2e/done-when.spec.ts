@@ -38,8 +38,31 @@ test('a custom role limits a user to one branch and its own actions', async ({ p
   // The temporary password is shown once, in a dialog.
   const secret = page.locator('.tl-secret');
   await expect(secret).toHaveText(/\S{8,}/);
-  const temporary = (await secret.textContent())!.trim();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  async function copyTemporary() {
+    const password = (await secret.innerText()).trim();
+    await page.getByRole('button', { name: 'Copy password' }).click();
+    await expect(page.getByText(/Password copied/)).toBeVisible();
+    expect(
+      await page.evaluate(async (value) => {
+        const matches = (await navigator.clipboard.readText()) === value;
+        await navigator.clipboard.writeText('');
+        return matches;
+      }, password),
+    ).toBe(true);
+    await page.getByRole('button', { name: 'Done' }).click();
+    return password;
+  }
+  const initial = await copyTemporary();
+  await page
+    .getByRole('row')
+    .filter({ hasText: username })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  await page.getByRole('button', { name: 'Reset password', exact: true }).click();
+  await expect(secret).toHaveText(/\S{8,}/);
+  const temporary = await copyTemporary();
+  expect(initial !== temporary).toBe(true);
   await page.getByRole('button', { name: 'Sign out' }).click();
 
   // The new user signs in and must choose a password first.
