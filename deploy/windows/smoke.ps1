@@ -41,6 +41,11 @@ try{
  if(!(Get-ChildItem "$root\Store\Backups\*.dump")){throw 'Missing backups'}
 }catch{
  $problem=$_.Exception.Message
+ Write-Output "::error::Step $($_.InvocationInfo.ScriptLineNumber) $problem"
+ if(Test-Path "$root\install.log"){
+  $result=& powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\location.ps1 -Path $root
+  if($LASTEXITCODE -ne 0){Write-Output "::error::Folder validation $result"}
+ }
  foreach($file in @("$root\install.log") + @(Get-ChildItem "$root\Store\*.log" -ErrorAction SilentlyContinue|ForEach-Object FullName)){
   if(Test-Path $file){
    $lines=Get-Content $file -Tail 16|Where-Object {$_ -notmatch 'password|secret|postgresql://|key=|token|redis://'}
