@@ -1044,3 +1044,29 @@ before live deployment.
   installation, actual multi-device networking, power loss recovery and
   migration between distinct versions. Windows maintenance dialogs are in
   English. The shop application retains English and Urdu.
+
+## Shop setup and Windows installer follow-up
+
+- Fixed NUM-1 for new branches. An empty successful response now opens
+  the first receipt series form. A failed request offers a retry and
+  prevents saving until the configuration has loaded.
+- Shop users land on Dashboard. Existing permissions govern business
+  figures and amounts. Other users see their branch and shortcuts to
+  authorized actions. Platform administration remains separate.
+- Added an English and Urdu copy action for temporary shop passwords
+  with manual instructions when clipboard access is unavailable.
+- Added a suit icon, illustrated setup pages, a choice of installation
+  folder for new installations, elapsed time during extraction and startup,
+  and a selectable first password on the final page. Updates reuse the
+  registered service path. See [Windows instructions](windows.md).
+- Verified 404 automated checks, two Windows gateway checks and 13 browser
+  scenarios including first-time numbering, recovery from a failed read,
+  and the administrator and owner landing screens.
+- Messaging remains on the test provider for SMS, WhatsApp and email.
+  Test delivery statuses are simulated. Live credentials are unsupported.
+- [Windows Server 2025 tests](https://github.com/musanikazim/tailor/actions/runs/50106696996)
+  passed in both the default and custom folders. Each run checked the
+  desktop icon reference, password copying, first numbering setup through
+  the browser, order and receipt verification, service restart, same-build
+  reinstall and local restore. Windows 11 interactive setup and upgrading
+  an existing installation from the earlier build remain unverified.

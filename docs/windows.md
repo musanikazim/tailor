@@ -12,16 +12,23 @@ until your installation and recovery procedure have been checked.
 
 1. Download `Fintizan-Tailor-Setup.exe` on the main PC. Close any active
    counter sessions. Double-click the installer and approve the Windows
-   administrator dialog. If the Visual C++ runtime is missing the installer
-   needs Internet access to download and verify it from Microsoft.
-2. Wait for the service check. Save the first temporary password privately.
-   The initial dialog supports Ctrl+C. Clear clipboard history afterwards.
+   administrator dialog. Select a new folder directly under Program Files
+   or at the root of a fixed NTFS drive, such as `D:\Fintizan Tailor`.
+   Use a short folder name with letters, digits, spaces, underscores or
+   hyphens. Existing installations retain their location automatically.
+   If the Visual C++ runtime is missing, setup needs internet access to
+   download and verify it from Microsoft.
+2. Watch the extraction and service status messages. After the checks,
+   select and copy the temporary password on the final setup page. Save
+   it privately before clicking Finish. Clear clipboard history afterwards.
 3. Open the **Fintizan Tailor** desktop shortcut. The default address is
    `http://localhost:17480`. Select the platform administrator option,
    leave the shop code empty, enter `platform` and the temporary password,
    and change the password immediately.
 4. Open **Shops → New shop**. Set the code and create a separate shop
-   administrator. Sign out. Sign in with the new shop code and account.
+   administrator. Use **Copy password** to save the one-time shop
+   password privately before closing the dialog. Sign out. Sign in with
+   the new shop code and account.
    Configure the branch, receipt series, staff roles and forms. See
    [the illustrated guide](guide/README.md#chapter-4) from page 4 onward
    or [the Urdu guide](Fintizan-Shop-Guide-Urdu.pdf). Skip the Docker
@@ -30,6 +37,19 @@ until your installation and recovery procedure have been checked.
    the link. Staff can close their browser without stopping the server.
    Keep the PC awake, connected to power and on the network during business
    hours. The service starts automatically after a reboot.
+
+## Configure a new shop
+
+- Shop accounts open on **Dashboard**. The Owner sees business figures.
+  Staff without **View dashboard** see their branch and permitted actions.
+  Financial figures also require **View payments and amounts**. Give each person only
+  the access needed for their work.
+- Save the branch, then choose **Branches → Edit → Receipt numbers**.
+  Set the prefix, separator, digits and start number. Check the preview
+  and choose Save within the receipt section before submitting orders.
+- **Integrations** manages access for websites and accounting systems.
+  **Message settings** controls SMS, WhatsApp and email. The test provider
+  records messages without delivering them. Review them in **Messages**.
 
 ## Connect other devices
 
@@ -62,8 +82,9 @@ synchronize independent installations or provide automatic cloud failover.
 
 ## Back up, restore and update
 
-The application lives in `C:\Program Files\Fintizan Tailor\current`.
-The protected sibling folder `Store` contains PostgreSQL data, file objects,
+The default application location is `C:\Program Files\Fintizan Tailor\current`.
+For a custom location, substitute your chosen folder. The protected sibling
+folder `Store` contains PostgreSQL data, file objects,
 the job queue, encryption keys, service logs and backups. Do not share that
 folder over the network, move the installation or delete keys. The backup
 folder includes sensitive records and keys. Restrict access accordingly.

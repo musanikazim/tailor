@@ -28,3 +28,23 @@ test('NUM-1: set the first receipt series on a newly saved branch', async ({ pag
   await edit.click();
   await expect(card.getByLabel('Prefix')).toHaveValue(prefix);
 });
+
+test('receipt settings show a retry after a failed read without offering a blank overwrite', async ({
+  page,
+}) => {
+  await signIn(page, 'DEMO1', 'superadmin', samplePassword('DEMO1', 'superadmin'));
+  await waitForShell(page);
+  await page.locator('.shell__nav').getByRole('link', { name: 'Branches' }).click();
+  const endpoint = '**/api/v1/branches/*/numbering';
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 503, json: { code: 'INTERNAL_ERROR' } }),
+  );
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const card = page.locator('section.tl-card').filter({ hasText: 'Receipt numbers' });
+  const retry = card.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await page.unroute(endpoint);
+  await retry.click();
+  await expect(card.getByLabel('Prefix')).toBeVisible();
+});
