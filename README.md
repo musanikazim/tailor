@@ -1,5 +1,7 @@
 # Tailor Shop Management System
 
+[Read the illustrated business guide](docs/guide/README.md) · [Printable PDF](docs/Fintizan-Shop-Guide.pdf)
+
 Fintizan Tailor Shop Management System, Release 1. Built from the Release 1
 Proposal, BRD and TSD. Progress and every design choice are in
 [docs/progress.md](docs/progress.md).

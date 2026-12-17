@@ -13,7 +13,7 @@ Compose file against a shop. Use a separate Docker host or context per
 independent installation. The default project name is `fintizan-shop`.
 
 ```sh
-git clone --single-branch --branch release-1/step-7-qa https://github.com/musanikazim/tailor.git fintizan-shop
+git clone --single-branch --branch main https://github.com/musanikazim/tailor.git fintizan-shop
 cd fintizan-shop
 node deploy/init-env.mjs --shop
 ```
@@ -97,7 +97,7 @@ project name. Never use `down -v` or delete Docker volumes.
 
 ```sh
 docker compose --env-file .env.shop -f compose.shop.yaml stop
-git pull --ff-only origin release-1/step-7-qa
+git pull --ff-only origin main
 docker compose --env-file .env.shop -f compose.shop.yaml up -d --build --wait --wait-timeout 240
 ```
 

@@ -1002,3 +1002,16 @@ independent security review, native Urdu and tailor field review, real
 printer, device and browser checks and ten shop scenarios in both languages.
 Messaging remains on the test provider. Obtain approval for the staged build
 before live deployment.
+
+## Shop operations guide
+
+- Added a [50-step illustrated guide](guide/README.md) and a
+  [54-page printable PDF](Fintizan-Shop-Guide.pdf). The installation guide
+  now points to main for new checkouts and updates.
+- Captured the running application with fictional records. Traced NT/001
+  through submission, stitching, collection, alteration and second delivery.
+  Verified the three payments total PKR 1,700. Copied the altered measurements
+  to NT/002 and cancelled the repeat before stitching.
+- Checked the screenshot references, PDF step sequence and navigation.
+  Physical print testing remains with the shop. No live customer messages
+  or external integrations were used.
