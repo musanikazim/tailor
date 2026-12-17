@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $root="C:\Fintizan QA"
 if($env:INSTALL_LOCATION -eq 'default'){$root="$env:ProgramFiles\Fintizan Tailor"}
-if($env:INSTALL_LOCATION -eq 'second-drive'){
+if($env:INSTALL_LOCATION -in 'second-drive','drive-root'){
  # Create a new disposable VHD on the hosted runner. Never select a physical disk.
  if(Test-Path 'R:\'){throw 'Test drive letter occupied'}
  $file=Join-Path $env:RUNNER_TEMP ("shop-"+[guid]::NewGuid()+".vhdx")
@@ -11,9 +11,10 @@ if($env:INSTALL_LOCATION -eq 'second-drive'){
  if($LASTEXITCODE -ne 0 -or !(Test-Path 'R:\')){throw 'Second NTFS test volume unavailable'}
  $root='R:\Fintizan\Products\Tailor Shop'
 }
+if($env:INSTALL_LOCATION -eq 'drive-root'){$root='R:\Fintizan Tailor'}
 $env:FINTIZAN_TEST_ROOT=$root
 function Test-Install {
- $arguments=if($env:INSTALL_LOCATION -eq "default" -or (Test-Path "$root\install.log")){"/S"}else{"/S /D=$root"}
+ $arguments=if($env:INSTALL_LOCATION -eq "default" -or (Test-Path "$root\install.log")){"/S"}elseif($env:INSTALL_LOCATION -eq 'drive-root'){'/S /D=R:\'}else{"/S /D=$root"}
  $p=Start-Process (Resolve-Path .\dist\Fintizan-Tailor-Setup.exe) -ArgumentList $arguments -Wait -PassThru
  if($p.ExitCode -ne 0){throw "Setup exit $($p.ExitCode)"}
  if((Invoke-WebRequest -UseBasicParsing 'http://localhost:17480/').StatusCode -ne 200){throw 'Web unavailable'}

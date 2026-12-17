@@ -5,6 +5,9 @@ Name "Fintizan Tailor"
 OutFile "${OUTPUT}"
 RequestExecutionLevel admin
 InstallDir "$PROGRAMFILES64\Fintizan Tailor"
+; The folder picker may select a volume. ExpandDrive always adds a private
+; subdirectory before validation. location.ps1 independently rejects roots.
+AllowRootDirInstall true
 SetCompress off
 ShowInstDetails show
 !include "MUI2.nsh"
@@ -21,7 +24,7 @@ InstallColors 7A1F3D FBF6EE
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckUpgrade
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE ValidateLocation
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a new folder on a fixed NTFS drive, for example E:\Fintizan\Tailor. Keep the full path within 50 characters. Choose your previous folder to reopen existing records. A different folder starts a separate database."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Select a fixed NTFS drive for a Fintizan Tailor folder or choose a folder up to 50 characters long. Choose your previous folder to reopen existing records. A different folder starts a separate database."
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_INSTFILESPAGE_TITLE "Preparing your shop"
 !define MUI_INSTFILESPAGE_SUBTITLE "Keep this window open while setup unpacks files and checks the local service."
@@ -49,7 +52,24 @@ useExisting:
   StrCpy $INSTDIR $Existing
 done:
 FunctionEnd
+Function ExpandDrive
+  StrCpy $0 $INSTDIR 2
+  StrCpy $1 $0 1 1
+  StrCmp $1 ":" 0 done
+  StrCmp $INSTDIR "$0" expand
+  StrCmp $INSTDIR "$0\" expand done
+expand:
+  StrCpy $INSTDIR "$0\Fintizan Tailor"
+done:
+FunctionEnd
 Function ValidateLocation
+  StrCpy $2 $INSTDIR
+  Call ExpandDrive
+  StrCmp $2 $INSTDIR checkPath
+  SendMessage $mui.DirectoryPage.Directory 0x000C 0 "STR:$INSTDIR"
+  MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Setup will use this folder:$\r$\n$INSTDIR$\r$\n$\r$\nClick OK to continue or Cancel to choose another folder." IDOK checkPath
+  Abort
+checkPath:
   ${DisableX64FSRedirection}
   InitPluginsDir
   File "/oname=$PLUGINSDIR\location.ps1" "location.ps1"
@@ -87,6 +107,7 @@ Section
   ${EndIf}
   ${DisableX64FSRedirection}
   SetShellVarContext all
+  Call ExpandDrive
   InitPluginsDir
   File "/oname=$PLUGINSDIR\location.ps1" "location.ps1"
   DetailPrint "Checking the installation folder..."
