@@ -20,7 +20,7 @@ tar -xzf "$cache/pg.tar.gz" --strip-components=1 -C "$out/postgres"
 unzip -jq "$cache/redis.zip" -d "$out/redis"
 # Avoid NTFS junctions and deep pnpm store paths on customer machines.
 for app in api worker; do
-  pnpm --config.node-linker=hoisted --filter "@tailor/$app" deploy --prod --legacy "$stage/$app"
+  CI=false pnpm --config.node-linker=hoisted --filter "@tailor/$app" deploy --prod --legacy "$stage/$app"
   mkdir "$out/$app"
   mv "$stage/$app/node_modules" "$out/$app/"
   cp -r "apps/$app/dist" "apps/$app/package.json" "$out/$app/"

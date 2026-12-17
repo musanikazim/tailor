@@ -140,6 +140,7 @@ async function boot(){
  writeFileSync(ready,stamp())
  const save=()=>{if(!backup&&!stopping)backup=snapshot().catch(err=>console.error(err.message)).finally(()=>{backup=undefined})}
  save()
+ setInterval(()=>{const req=join(store,"backup-now");if(!backup&&!stopping&&existsSync(req))backup=snapshot().then(()=>rmSync(req,{force:true})).catch(err=>console.error(err.message)).finally(()=>{backup=undefined})},3000)
  setInterval(save,300000)
 }
 boot().catch(err=>{console.error(err.message);void end(1)})
