@@ -1015,3 +1015,11 @@ before live deployment.
 - Checked the screenshot references, PDF step sequence and navigation.
   Physical print testing remains with the shop. No live customer messages
   or external integrations were used.
+
+## Urdu shop operations guide
+
+- Added the [Urdu edition](Fintizan-Shop-Guide-Urdu.pdf) with the same 54 pages
+  and 50 steps as the English guide. Captured the Urdu interface in a separate
+  training shop and kept installation commands and receipt numbers left to right.
+- Verified page layout, embedded Urdu fonts, illustrated steps and PDF
+  navigation. The English edition remains available.

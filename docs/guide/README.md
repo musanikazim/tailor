@@ -1,6 +1,6 @@
 # Fintizan shop operations guide
 
-[Download the printable PDF](../Fintizan-Shop-Guide.pdf) · [Installation and recovery](../shop-install.md)
+[Download the printable PDF](../Fintizan-Shop-Guide.pdf) · [Installation and recovery](../shop-install.md) · [اردو رہنما (PDF)](../Fintizan-Shop-Guide-Urdu.pdf)
 
 Follow Noor Tailors from setup to a paid order, alteration, repeat sale and end-of-day reconciliation. The screenshots show fictional training records. Use your own codes, dates and receipt numbers.
 
