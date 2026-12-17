@@ -15,7 +15,6 @@ ShowInstDetails show
 !define MUI_UNICON "suit.ico"
 Var Existing
 Var FinishText
-Var FirstPassword
 BrandingText "Fintizan   /   Tailor Shop"
 InstallColors 7A1F3D FBF6EE
 !define MUI_WELCOMEFINISHPAGE_BITMAP "tailoring.bmp"
@@ -24,7 +23,7 @@ InstallColors 7A1F3D FBF6EE
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckUpgrade
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE ValidateLocation
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Select a fixed NTFS drive for a Fintizan Tailor folder or choose a folder up to 50 characters long. Choose your previous folder to reopen existing records. A different folder starts a separate database."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Select a fixed drive with Windows file permissions for a Fintizan Tailor folder or choose a folder up to 50 characters long. Choose your previous folder to reopen existing records. A different folder starts a separate database."
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_INSTFILESPAGE_TITLE "Preparing your shop"
 !define MUI_INSTFILESPAGE_SUBTITLE "Keep this window open while setup unpacks files and checks the local service."
@@ -35,7 +34,6 @@ InstallColors 7A1F3D FBF6EE
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
 !define MUI_FINISHPAGE_RUN_TEXT "Open Fintizan Tailor in my browser"
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowFirst
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -89,17 +87,6 @@ FunctionEnd
 Function Launch
   Exec '"$SYSDIR\explorer.exe" "$DESKTOP\Fintizan Tailor.lnk"'
 FunctionEnd
-Function ShowFirst
-  StrCmp $FirstPassword "" done
-  ${NSD_CreateLabel} 120u 122u 193u 11u "Temporary password (select and copy)"
-  Pop $0
-  SetCtlColors $0 7A1F3D FFFFFF
-  ${NSD_CreateText} 120u 135u 193u 15u "$FirstPassword"
-  Pop $0
-  SendMessage $0 0x00CF 1 0
-done:
-FunctionEnd
-
 Section
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "64-bit Windows is required."
@@ -150,10 +137,7 @@ success:
   StrCpy $FinishText "Use your existing account to sign in. Your shop files are in $INSTDIR\Store."
   IfSilent complete
   IfFileExists "$INSTDIR\Store\first.txt" 0 complete
-  FileOpen $0 "$INSTDIR\Store\first.txt" r
-  FileRead $0 $FirstPassword
-  FileClose $0
-  StrCpy $FinishText "Choose Platform Admin. Leave shop code blank. Sign in as platform with the temporary password below. Save it privately and change it on first sign-in."
+  StrCpy $FinishText "Your private sign-in file is in $INSTDIR\Store\first.txt.$\r$\n$\r$\nTo read it, use Start > Fintizan > Manage shop server > 7. Change the password at first sign-in."
 complete:
 SectionEnd
 Section "Uninstall"

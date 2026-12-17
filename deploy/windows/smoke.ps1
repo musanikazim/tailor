@@ -1,14 +1,16 @@
 $ErrorActionPreference='Stop'
 $root="C:\Fintizan QA"
 if($env:INSTALL_LOCATION -eq 'default'){$root="$env:ProgramFiles\Fintizan Tailor"}
-if($env:INSTALL_LOCATION -in 'second-drive','drive-root'){
+if($env:INSTALL_LOCATION -in 'second-drive','drive-root','refs'){
  # Create a new disposable VHD on the hosted runner. Never select a physical disk.
  if(Test-Path 'R:\'){throw 'Test drive letter occupied'}
+ $format=if($env:INSTALL_LOCATION -eq 'refs'){'refs'}else{'ntfs'}
  $file=Join-Path $env:RUNNER_TEMP ("shop-"+[guid]::NewGuid()+".vhdx")
  $script=Join-Path $env:RUNNER_TEMP 'new-test-volume.txt'
- @("create vdisk file=""$file"" maximum=6144 type=expandable","select vdisk file=""$file""",'attach vdisk','create partition primary','format fs=ntfs quick label=ShopQA','assign letter=R','exit')|Set-Content $script -Encoding ascii
+ @("create vdisk file=""$file"" maximum=6144 type=expandable","select vdisk file=""$file""",'attach vdisk','create partition primary',"format fs=$format quick label=ShopQA",'assign letter=R','exit')|Set-Content $script -Encoding ascii
  diskpart.exe /s $script
- if($LASTEXITCODE -ne 0 -or !(Test-Path 'R:\')){throw 'Second NTFS test volume unavailable'}
+ if($LASTEXITCODE -ne 0 -or !(Test-Path 'R:\')){throw 'Second test volume unavailable'}
+ if((Get-Volume -DriveLetter R).FileSystem -ne $format){throw 'Unexpected test volume format'}
  $root='R:\Fintizan\Products\Tailor Shop'
 }
 if($env:INSTALL_LOCATION -eq 'drive-root'){$root='R:\Fintizan Tailor'}
@@ -36,9 +38,11 @@ try{
  $shortcut=$shell.CreateShortcut("$env:PUBLIC\Desktop\Fintizan Tailor.lnk")
  if(!(Test-Path "$root\current\suit.ico") -or !$shortcut.IconLocation.StartsWith("$root\current\suit.ico")){throw 'Missing suit shortcut icon'}
  if(!(Test-Path "$root\Store\first.txt")){throw 'Missing bootstrap'}
+ if(!(Select-String -Quiet -SimpleMatch 'Username: platform' -LiteralPath "$root\Store\first.txt")){throw 'Missing initial username'}
  Check-Order
  Restart-Service FintizanTailor
  Wait-Server
+ if(Test-Path "$root\Store\first.txt"){throw 'Initial credentials remain after password change and restart'}
  Check-Order
  Test-Install
  Check-Order

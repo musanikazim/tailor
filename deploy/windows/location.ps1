@@ -6,7 +6,22 @@ try {
   if($Path -ne $folder -or $folder.Length -gt 50){throw 'Choose a full folder path up to 50 characters long.'}
   $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($folder))
   if(!$drive.IsReady -or $drive.DriveType -ne 'Fixed'){throw 'Use an available fixed local drive.'}
-  if($drive.DriveFormat -ne 'NTFS'){throw 'Choose an NTFS drive. The shop requires Windows folder permissions.'}
+  # FILE_PERSISTENT_ACLS is required for the service, the database and first login.
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ShopVolume {
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool GetVolumeInformation(string root, IntPtr label, uint labelSize,
+    IntPtr serial, IntPtr componentLength, out uint flags, IntPtr filesystem, uint filesystemSize);
+}
+'@
+  [uint32]$flags=0
+  $none=[IntPtr]::Zero
+  if(![ShopVolume]::GetVolumeInformation($drive.Name,$none,0,$none,$none,[ref]$flags,$none,0)){
+    throw 'Windows could not verify storage permissions on this drive.'
+  }
+  if(!($flags -band 8)){throw 'This drive cannot protect private shop files. Choose a volume supporting Windows file permissions, such as NTFS or ReFS.'}
   $image=Get-ItemPropertyValue -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\FintizanTailor' -Name ImagePath -ErrorAction SilentlyContinue
   if($image -and $image.Trim('"') -ne "$folder\current\service.exe"){
     throw 'An existing installation uses another folder. Use its original location.'
