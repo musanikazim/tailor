@@ -107,12 +107,13 @@ async function login(username, shop) {
         .click();
       const card = page.locator('section.tl-card').filter({ hasText: 'Receipt numbers' });
       await card.getByLabel('Prefix').fill('MB');
+      await card.getByLabel('Suffix', { exact: true }).fill('{YYYY}');
+      assert.equal(await card.getByRole('checkbox').isChecked(), false);
       await card.getByRole('button', { name: 'Save' }).click();
       await card.getByText('Saved', { exact: true }).waitFor();
-      assert.equal(
-        (await api('GET', '/branches/' + branch.id + '/numbering')).nextReceiptNo,
-        'MB/001',
-      );
+      const series = await api('GET', '/branches/' + branch.id + '/numbering');
+      assert.equal(series.yearlyRestart, false);
+      assert.match(series.nextReceiptNo, /^MB\/001\/\d{4}$/);
       state.number = true;
       save();
     }

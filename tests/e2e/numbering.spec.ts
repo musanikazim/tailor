@@ -22,11 +22,15 @@ test('NUM-1: set the first receipt series on a newly saved branch', async ({ pag
   await expect(card.getByText(/no number format yet/)).toBeVisible();
   const prefix = Date.now().toString(36).toUpperCase();
   await card.getByLabel('Prefix').fill(prefix);
+  await card.getByLabel('Suffix', { exact: true }).fill('{YYYY}');
+  await expect(card.getByRole('checkbox')).not.toBeChecked();
   await card.getByRole('button', { name: 'Save' }).click();
   await expect(card.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await edit.click();
   await expect(card.getByLabel('Prefix')).toHaveValue(prefix);
+  await expect(card.getByLabel('Suffix', { exact: true })).toHaveValue('{YYYY}');
+  await expect(card.getByRole('checkbox')).not.toBeChecked();
 });
 
 test('receipt settings show a retry after a failed read without offering a blank overwrite', async ({

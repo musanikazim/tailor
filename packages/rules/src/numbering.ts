@@ -89,7 +89,7 @@ export function restartedSuffix(format: NumberFormat, currentValue: string, year
 
 export interface FormatProblem {
   field: keyof NumberFormat;
-  code: 'INVALID' | 'RESTART_NEEDS_LETTERS_OR_YEAR' | 'YEAR_TOKEN_NEEDS_RESTART';
+  code: 'INVALID' | 'RESTART_NEEDS_LETTERS_OR_YEAR';
 }
 
 /** Checks a format typed on the settings screen. Returns an empty list when it is fine. */
@@ -116,8 +116,6 @@ export function checkNumberFormat(format: NumberFormat): FormatProblem[] {
     if (!LETTERS.test(format.suffix.trim()) && !hasYearToken(format.suffix)) {
       problems.push({ field: 'yearlyRestart', code: 'RESTART_NEEDS_LETTERS_OR_YEAR' });
     }
-  } else if (hasYearToken(format.suffix)) {
-    problems.push({ field: 'suffix', code: 'YEAR_TOKEN_NEEDS_RESTART' });
   }
   return problems;
 }

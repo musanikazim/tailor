@@ -615,7 +615,7 @@
     "length": "Digits",
     "start": "Start number",
     "suffix": "Suffix",
-    "suffixHint": "Letters such as A, or {YYYY} or {YY} for the year",
+    "suffixHint": "Use letters like A or a year like {YYYY} or {YY}. Leave restart off to keep counting across years.",
     "yearlyRestart": "Start again from the start number every 1 January",
     "example": "Example",
     "next": "Next number",
@@ -623,8 +623,7 @@
     "clash": "This could repeat a number already used. Choose a higher start number or another prefix or suffix.",
     "problems": {
       "INVALID": "Not valid",
-      "RESTART_NEEDS_LETTERS_OR_YEAR": "A yearly restart needs a letter suffix (A, B, ...) or a year ({YYYY} or {YY}), so numbers never repeat.",
-      "YEAR_TOKEN_NEEDS_RESTART": "A year in the suffix needs the yearly restart switched on."
+      "RESTART_NEEDS_LETTERS_OR_YEAR": "A yearly restart needs a letter suffix (A, B, ...) or a year ({YYYY} or {YY}), so numbers never repeat."
     }
   },
   "work": {

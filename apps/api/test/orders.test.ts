@@ -705,3 +705,60 @@ it('prints a shirt and pants on the same receipt (ORD-1)', async () => {
     totals: { total: '2200.00', balance: '1200.00' },
   });
 });
+
+describe('NUM-4 year suffix and independent restart policy', () => {
+  it.each([
+    ['{YYYY}', false, 'LONG'],
+    ['{YY}', false, 'SHORT'],
+    ['{YYYY}', true, 'RESET'],
+    ['{YY}', true, 'RESTART'],
+  ] as const)(
+    'updates %s with restart %s on concurrent first orders',
+    async (suffix, yearlyRestart, prefix) => {
+      const path = `/api/v1/branches/${mainBranch}/numbering`;
+      const current = await admin.get(path);
+      const format = { prefix, separator: '-', length: 3, start: 7, suffix, yearlyRestart };
+      const saved = await admin.put(path, { ...format, version: current.body.version });
+      expect(saved.status).toBe(200);
+      const year = saved.body.currentSuffix;
+      const previous = String(Number(year) - 1).padStart(year.length, '0');
+      // Simulate a series which issued 007 through 009 last year.
+      await ctx.db.inShop(shop.id, (tx) =>
+        tx.numberSeries.update({
+          where: { id: saved.body.id },
+          data: {
+            year: { decrement: 1 },
+            suffixValue: previous,
+            suffixKey: previous,
+            nextNumber: 10,
+          },
+        }),
+      );
+      const first = yearlyRestart ? 7 : 10;
+      const receipt = (n: number) => `${prefix}-${String(n).padStart(3, '0')}-${year}`;
+      const preview = await admin.get(path);
+      expect(preview.body).toMatchObject({
+        nextNumber: first,
+        currentSuffix: year,
+        nextReceiptNo: receipt(first),
+      });
+      const orders = await Promise.all([submitted(), submitted()]);
+      expect(orders.map((o) => o.receiptNo).sort()).toEqual([receipt(first), receipt(first + 1)]);
+      const after = await admin.get(path);
+      expect(after.body).toMatchObject({ yearlyRestart, nextReceiptNo: receipt(first + 2) });
+      const changed = await admin.put(path, {
+        ...format,
+        version: after.body.version,
+        yearlyRestart: !yearlyRestart,
+      });
+      expect(changed.body).toMatchObject({
+        yearlyRestart: !yearlyRestart,
+        nextReceiptNo: receipt(first + 2),
+      });
+      expect((await submitted()).receiptNo).toBe(receipt(first + 2));
+      expect((await admin.get('/api/v1/orders/' + orders[0].id)).body.receiptNo).toBe(
+        orders[0].receiptNo,
+      );
+    },
+  );
+});

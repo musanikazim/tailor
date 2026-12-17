@@ -940,7 +940,10 @@ export interface paths {
      *     prefix, compared without letter case. An empty prefix counts as a value.
      *     Refused with 409 `NUMBER_CLASH` when the format could issue a number already
      *     used. Once a number has been issued, a change opens a new series and the old
-     *     one is kept. A yearly restart needs a letter suffix or a year token ({YYYY} or {YY}).
+     *     one is kept. A year token ({YYYY} or {YY}) follows the shop's calendar year
+     *     even when yearlyRestart is false. In that case numbering continues.
+     *     A yearly restart requires a letter suffix or a year token. Changing only
+     *     the restart option preserves the counter and takes effect at rollover.
      */
     put: operations['saveNumbering'];
     post?: never;

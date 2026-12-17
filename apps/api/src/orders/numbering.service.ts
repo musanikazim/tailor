@@ -46,7 +46,7 @@ export class NumberingService {
   async get(principal: ShopPrincipal, branchId: string): Promise<NumberSeries | null> {
     await this.assertBranchVisible(principal, branchId);
     const row = await this.db.tx.numberSeries.findFirst({ where: { branchId, active: true } });
-    return row ? toSeries(row) : null;
+    return row ? this.preview(row) : null;
   }
 
   async save(
@@ -68,13 +68,20 @@ export class NumberingService {
       throw AppError.validation(problems.map((p) => ({ field: p.field, message: p.code })));
     }
 
-    const current = await this.db.tx.numberSeries.findFirst({
-      where: { branchId, active: true },
-    });
+    const current = await lockActiveSeries(this.db.tx, branchId);
     if ((current?.version ?? null) !== (input.version ?? null)) {
       throw new AppError('VERSION_CONFLICT');
     }
-    if (current && sameFormat(current, format)) return toSeries(current);
+    if (current && sameFormat(current, { ...format, yearlyRestart: current.yearlyRestart })) {
+      if (current.yearlyRestart === format.yearlyRestart) return this.preview(current);
+      // The restart policy changes future rollovers only, never issued receipts.
+      const updated = await this.db.tx.numberSeries.update({
+        where: { id: current.id },
+        data: { yearlyRestart: format.yearlyRestart, version: { increment: 1 } },
+      });
+      await this.recordChange(actor, branchId, current, updated);
+      return this.preview(updated);
+    }
 
     const year = yearIn(await this.shopTimezone());
     const suffixValue = hasYearToken(format.suffix)
@@ -133,6 +140,16 @@ export class NumberingService {
       });
     }
 
+    await this.recordChange(actor, branchId, current, saved);
+    return toSeries(saved);
+  }
+
+  private async recordChange(
+    actor: { principal: ShopPrincipal; requestId?: string },
+    branchId: string,
+    current: SeriesRow | null,
+    saved: SeriesRow,
+  ) {
     await this.audit.record({
       userId: actor.principal.userId,
       action: 'numbering.saved',
@@ -142,7 +159,6 @@ export class NumberingService {
       newValue: formatOf(saved),
       requestId: actor.requestId,
     });
-    return toSeries(saved);
   }
 
   /**
@@ -153,12 +169,27 @@ export class NumberingService {
     let series = await lockActiveSeries(tx, branchId);
     if (!series) throw new AppError('NO_NUMBER_FORMAT');
 
-    // Yearly restart (NUM-4): the first submit of a new year, in the shop's
-    // time zone, closes the old series and opens the next one inside the same
-    // lock. No timed job is needed.
-    const year = yearIn(await this.shopTimezone());
-    if (series.yearlyRestart && year > series.year) {
-      series = await this.restart(tx, series, year);
+    // Rotate the suffix and reserve the next number under the same lock.
+    const rollover = await this.rollover(series);
+    if (rollover) {
+      await tx.numberSeries.update({
+        where: { id: series.id },
+        data: { active: false, closedAt: new Date(), version: { increment: 1 } },
+      });
+      series = await tx.numberSeries.create({
+        data: {
+          shopId: series.shopId,
+          branchId,
+          prefix: series.prefix,
+          separator: series.separator,
+          length: series.length,
+          suffix: series.suffix,
+          yearlyRestart: series.yearlyRestart,
+          prefixKey: series.prefixKey,
+          version: series.version + 1,
+          ...rollover,
+        },
+      });
     }
 
     const number = series.nextNumber;
@@ -173,38 +204,31 @@ export class NumberingService {
     };
   }
 
-  private async restart(tx: Tx, old: SeriesRow, year: number): Promise<SeriesRow> {
+  private async preview(row: SeriesRow): Promise<NumberSeries> {
+    const next = await this.rollover(row);
+    if (!next) return toSeries(row);
+    return {
+      ...toSeries(row),
+      currentSuffix: next.suffixValue,
+      nextNumber: next.nextNumber,
+      nextReceiptNo: formatReceiptNo(formatOf(row), next.nextNumber, next.suffixValue),
+    };
+  }
+
+  private async rollover(old: SeriesRow) {
+    if (!old.yearlyRestart && !hasYearToken(old.suffix)) return null;
+    const year = yearIn(await this.shopTimezone());
+    if (year <= old.year) return null;
     const suffixValue = restartedSuffix(formatOf(old), old.suffixValue, year);
     const suffixKey = keyPart(suffixValue);
-    // If those numbers were already used (for example the suffix was typed by
-    // hand earlier), carry on after the last one instead of failing at the
-    // counter. The format screen refuses such clashes; this is the safety net.
+    // A manually configured suffix or a repeated two-digit year may have been used.
     const used = await this.issuedRanges(old.prefixKey, suffixKey, null);
-    const highest = Math.max(0, ...used.map((r) => r.lastIssued));
-    const start = Math.max(old.startNumber, highest + 1);
-
-    await tx.numberSeries.update({
-      where: { id: old.id },
-      data: { active: false, closedAt: new Date(), version: { increment: 1 } },
-    });
-    return tx.numberSeries.create({
-      data: {
-        shopId: old.shopId,
-        branchId: old.branchId,
-        prefix: old.prefix,
-        separator: old.separator,
-        length: old.length,
-        startNumber: start,
-        nextNumber: start,
-        suffix: old.suffix,
-        suffixValue,
-        yearlyRestart: true,
-        year,
-        prefixKey: old.prefixKey,
-        suffixKey,
-        version: old.version + 1,
-      },
-    });
+    const highest = Math.max(
+      0,
+      ...used.filter((r) => r.lastIssued >= r.firstIssued).map((r) => r.lastIssued),
+    );
+    const nextNumber = Math.max(old.yearlyRestart ? old.startNumber : old.nextNumber, highest + 1);
+    return { year, suffixValue, suffixKey, startNumber: old.startNumber, nextNumber };
   }
 
   /** Numbers already issued under this prefix and suffix, by every series of the shop. */

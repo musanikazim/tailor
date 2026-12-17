@@ -97,10 +97,8 @@ describe('checkNumberFormat', () => {
     ]);
   });
 
-  it('only uses a year token with a yearly restart', () => {
-    expect(checkNumberFormat(format({ suffix: '{YY}' }))).toEqual([
-      { field: 'suffix', code: 'YEAR_TOKEN_NEEDS_RESTART' },
-    ]);
+  it.each(['{YY}', '{YYYY}', 'FY{YYYY}'])('allows %s with continuous numbering', (suffix) => {
+    expect(checkNumberFormat(format({ suffix, yearlyRestart: false }))).toEqual([]);
   });
 
   it('refuses unknown tokens, the key mark and bad numbers', () => {
