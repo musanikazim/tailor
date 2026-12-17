@@ -24,7 +24,7 @@ for app in api worker; do
   mkdir "$out/$app"
   mv "$stage/$app/node_modules" "$out/$app/"
   cp -r "apps/$app/dist" "apps/$app/package.json" "$out/$app/"
-  cp -r database/dist/. "$out/$app/node_modules/@tailor/database/dist/"
+  test -f "$out/$app/node_modules/@tailor/database/dist/disk-storage.js"
   modules="$out/$app/node_modules"
   find "$modules" -type l -delete
   # The CLI, admin studio and non-Postgres engines are development-only.
@@ -33,7 +33,7 @@ for app in api worker; do
   done
   find "$modules" -name '*.map' -delete
   find "$modules/@prisma/client/runtime" -name 'query_compiler_*' ! -name '*postgresql*' -delete
-  test -f "$modules/argon2/prebuilds/win32-x64/argon2.glibc.node" || find "$modules/argon2/prebuilds/win32-x64" -name '*.node' | grep .
+  test -f "$modules/argon2/prebuilds/win32-x64/argon2.glibc.node"
 done
 cp -r apps/web/dist "$out/web"
 cp deploy/postgres/init-roles.sql deploy/windows/{service.xml,*.mjs,*.ps1} "$out/"

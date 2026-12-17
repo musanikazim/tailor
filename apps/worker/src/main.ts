@@ -205,7 +205,8 @@ async function main(): Promise<void> {
   const app = await NestFactory.create(WorkerModule);
   app.enableShutdownHooks();
   const port = Number(process.env.WORKER_HEALTH_PORT ?? 3001);
-  if(process.env.INTERNAL_BIND) await app.listen(port,process.env.INTERNAL_BIND); else await app.listen(port);
+  if (process.env.INTERNAL_BIND) await app.listen(port, process.env.INTERNAL_BIND);
+  else await app.listen(port);
   new Logger('Worker').log(`Worker running. Health checks on port ${port}. Queue "${QUEUE_NAME}".`);
 }
 

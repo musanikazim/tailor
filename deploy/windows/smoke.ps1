@@ -5,12 +5,33 @@ function Test-Install {
  if($p.ExitCode -ne 0){throw "Setup exit $($p.ExitCode)"}
  if((Invoke-WebRequest -UseBasicParsing 'http://localhost:17480/').StatusCode -ne 200){throw 'Web unavailable'}
 }
+function Check-Order {
+ & "$root\current\node.exe" tests/windows-smoke.cjs
+ if($LASTEXITCODE -ne 0){throw 'Browser test failed'}
+}
+function Wait-Server {
+ for($i=0;$i -lt 150;$i++){
+   if(Test-Path "$root\Store\ready"){return}
+   Start-Sleep 1
+ }
+ throw 'Restart timed out'
+}
 try{
  Test-Install
  if(!(Test-Path "$root\Store\first.txt")){throw 'Missing bootstrap'}
+ Check-Order
  Restart-Service FintizanTailor
- Start-Sleep 15
+ Wait-Server
+ Check-Order
  Test-Install
+ Check-Order
+ $dump=Get-ChildItem "$root\Store\Backups\*.dump"|Sort-Object Name -Descending|Select-Object -First 1
+ Stop-Service FintizanTailor
+ [IO.File]::WriteAllText("$root\Store\restore.txt",$dump.Name)
+ Start-Service FintizanTailor
+ Wait-Server
+ if(Test-Path "$root\Store\restore.txt"){throw 'Restore request pending'}
+ Check-Order
  if(!(Get-ChildItem "$root\Store\Backups\*.dump")){throw 'Missing backups'}
 }catch{
  $problem=$_.Exception.Message

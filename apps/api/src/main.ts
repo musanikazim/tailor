@@ -96,7 +96,8 @@ async function main(): Promise<void> {
   const config = readConfig();
   const app = await createApp(config);
   app.enableShutdownHooks();
-  if(process.env.INTERNAL_BIND) await app.listen(config.port,process.env.INTERNAL_BIND); else await app.listen(config.port);
+  if (process.env.INTERNAL_BIND) await app.listen(config.port, process.env.INTERNAL_BIND);
+  else await app.listen(config.port);
   new Logger('Api').log(`Listening on port ${config.port}`);
 }
 
