@@ -25,6 +25,7 @@ InstallColors 7A1F3D FBF6EE
 !define MUI_INSTFILESPAGE_TITLE "Preparing your shop"
 !define MUI_INSTFILESPAGE_SUBTITLE "Keep this window open while setup unpacks files and checks the local service."
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_TITLE "Your shop server is ready"
 !define MUI_FINISHPAGE_TEXT "$FinishText"
 !define MUI_FINISHPAGE_RUN
@@ -55,7 +56,10 @@ Function Launch
 FunctionEnd
 Function ShowFirst
   StrCmp $FirstPassword "" done
-  ${NSD_CreateText} 120u 110u 185u 15u "$FirstPassword"
+  ${NSD_CreateLabel} 120u 122u 193u 11u "Temporary password (select and copy)"
+  Pop $0
+  SetCtlColors $0 7A1F3D FFFFFF
+  ${NSD_CreateText} 120u 135u 193u 15u "$FirstPassword"
   Pop $0
   SendMessage $0 0x00CF 1 0
 done:
@@ -86,7 +90,7 @@ valid:
   StrCpy $1 ""
   IfSilent 0 +2
   StrCpy $1 "-Silent"
-  DetailPrint "Setting up Fintizan and checking the local services..."
+  DetailPrint "Preparing the database and shop service..."
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\install.ps1" $1'
   Pop $0
   StrCmp $0 "0" success
@@ -102,7 +106,6 @@ success:
   SetRegView 64
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation" "$INSTDIR"
-  SetRegView 64
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayName" "Fintizan Tailor"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayIcon" "$INSTDIR\current\suit.ico"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -112,7 +115,7 @@ success:
   FileOpen $0 "$INSTDIR\Store\first.txt" r
   FileRead $0 $FirstPassword
   FileClose $0
-  StrCpy $FinishText "Choose Platform Admin. Leave shop code blank.$\r$\nUsername: platform$\r$\n$\r$\nCopy this temporary password privately and change it at first sign-in."
+  StrCpy $FinishText "Choose Platform Admin. Leave shop code blank. Sign in as platform with the temporary password below. Save it privately and change it on first sign-in."
 complete:
 SectionEnd
 Section "Uninstall"

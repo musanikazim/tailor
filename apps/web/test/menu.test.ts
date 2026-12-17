@@ -19,7 +19,7 @@ function shopUser(permissions: string[]): Me {
 describe('menu', () => {
   it('shows only the items the user may use', () => {
     const labels = menuFor(shopUser(['audit.view', 'customers.view'])).map((i) => i.label);
-    expect(labels).toEqual(['home', 'customers', 'audit', 'account']);
+    expect(labels).toEqual(['dashboard', 'customers', 'audit', 'account']);
   });
 
   it('a Platform Admin sees only the platform menu', () => {

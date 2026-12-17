@@ -70,6 +70,7 @@ test('a custom role limits a user to one branch and its own actions', async ({ p
 test('switching to Urdu changes the text and mirrors the layout', async ({ page }) => {
   await signIn(page, 'DEMO1', 'owner', samplePassword('DEMO1', 'owner'));
   await waitForShell(page);
+  await expect(page.locator('[data-figure="totalOrders"]')).toBeVisible();
   const html = page.locator('html');
   await expect(html).toHaveAttribute('dir', 'ltr');
   const navLeftInEnglish = (await page.locator('.shell__nav').boundingBox())!.x;

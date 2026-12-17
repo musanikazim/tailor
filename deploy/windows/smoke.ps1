@@ -1,8 +1,9 @@
 $ErrorActionPreference='Stop'
 $root="C:\Fintizan QA"
+if($env:INSTALL_LOCATION -eq 'default'){$root="$env:ProgramFiles\Fintizan Tailor"}
 $env:FINTIZAN_TEST_ROOT=$root
 function Test-Install {
- $arguments=if(Test-Path "$root\install.log"){"/S"}else{"/S /D=$root"}
+ $arguments=if($env:INSTALL_LOCATION -eq "default" -or (Test-Path "$root\install.log")){"/S"}else{"/S /D=$root"}
  $p=Start-Process (Resolve-Path .\dist\Fintizan-Tailor-Setup.exe) -ArgumentList $arguments -Wait -PassThru
  if($p.ExitCode -ne 0){throw "Setup exit $($p.ExitCode)"}
  if((Invoke-WebRequest -UseBasicParsing 'http://localhost:17480/').StatusCode -ne 200){throw 'Web unavailable'}
@@ -20,6 +21,9 @@ function Wait-Server {
 }
 try{
  Test-Install
+ $shell=New-Object -ComObject WScript.Shell
+ $shortcut=$shell.CreateShortcut("$env:PUBLIC\Desktop\Fintizan Tailor.lnk")
+ if(!(Test-Path "$root\current\suit.ico") -or !$shortcut.IconLocation.StartsWith("$root\current\suit.ico")){throw 'Missing suit shortcut icon'}
  if(!(Test-Path "$root\Store\first.txt")){throw 'Missing bootstrap'}
  Check-Order
  Restart-Service FintizanTailor

@@ -5,6 +5,9 @@ test('NUM-1: set the first receipt series on a newly saved branch', async ({ pag
   const name = unique('New outlet ');
   await signIn(page, 'DEMO1', 'superadmin', samplePassword('DEMO1', 'superadmin'));
   await waitForShell(page);
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.locator('.shell__nav a').first()).toHaveText('Dashboard');
+  await expect(page.locator('[data-figure]')).toHaveCount(0);
   await page.locator('.shell__nav').getByRole('link', { name: 'Branches' }).click();
   await page.getByRole('button', { name: 'New branch' }).click();
   await page.getByLabel('Branch name').fill(name);

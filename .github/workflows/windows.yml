@@ -34,6 +34,12 @@ jobs:
           if-no-files-found: error
   install:
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        location: [default, custom]
+    env:
+      INSTALL_LOCATION: ${{ matrix.location }}
     runs-on: windows-2025
     timeout-minutes: 20
     steps:

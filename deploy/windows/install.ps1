@@ -39,7 +39,13 @@ try {
   if(!(Test-Path address.txt)){[IO.File]::WriteAllText("$PSScriptRoot\address.txt",'http://localhost:17480')}
   Record-Step 'Unpacking the application. This may take several minutes.'
   $stage=New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot ([Guid]::NewGuid().ToString()))
-  $tar=Start-Process "$env:windir\System32\tar.exe" -ArgumentList ('-xf package.zip -C "'+$stage.FullName+'"') -WorkingDirectory $PSScriptRoot -NoNewWindow -PassThru
+  $info=New-Object Diagnostics.ProcessStartInfo
+  $info.FileName="$env:windir\System32\tar.exe"
+  $info.WorkingDirectory=$PSScriptRoot
+  $info.Arguments='-xf package.zip -C "'+$stage.FullName+'"'
+  $info.UseShellExecute=$false
+  $info.CreateNoWindow=$true
+  $tar=[Diagnostics.Process]::Start($info)
   $clock=[Diagnostics.Stopwatch]::StartNew()
   while(!$tar.WaitForExit(5000)){Write-Host "Unpacking shop files ... $([int]$clock.Elapsed.TotalSeconds) seconds elapsed"}
   if($tar.ExitCode -ne 0){throw "Extraction failed ($($tar.ExitCode))"}

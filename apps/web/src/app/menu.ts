@@ -19,7 +19,7 @@ export interface MenuItem {
  * user never sees an action they cannot take (ACC-9).
  */
 export const SHOP_MENU: MenuItem[] = [
-  { path: '/', label: 'home', permissions: [] },
+  { path: '/dashboard', label: 'dashboard', permissions: [] },
   { path: '/orders/new', label: 'newOrder', permissions: ['orders.create'] },
   { path: '/orders', label: 'orders', permissions: ['orders.view'] },
   { path: '/scan', label: 'scan', permissions: ['orders.view'] },
@@ -32,7 +32,6 @@ export const SHOP_MENU: MenuItem[] = [
     alsoNeeds: ['payments.view'],
   },
   { path: '/customers', label: 'customers', permissions: ['customers.view'] },
-  { path: '/dashboard', label: 'dashboard', permissions: ['dashboard.view'] },
   { path: '/reports/activity', label: 'reports', permissions: ['reports.view'] },
   { path: '/messages', label: 'messages', permissions: ['messages.manage'] },
   { path: '/users', label: 'users', permissions: ['users.manage'] },

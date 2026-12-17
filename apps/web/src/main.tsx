@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import type { PermissionKey } from '@tailor/rules';
 import '@tailor/ui/theme.css';
 import './app/app.css';
@@ -81,6 +81,18 @@ function Allow({
   return <>{children}</>;
 }
 
+function Landing() {
+  const { data: me } = useMe();
+  if (!me) return null;
+  return me.kind === 'platform' ? <HomePage /> : <Navigate to="/dashboard" replace />;
+}
+
+function ShopDashboard() {
+  const { data: me } = useMe();
+  if (!me) return null;
+  return can(me, 'dashboard.view') ? <DashboardPage /> : <HomePage />;
+}
+
 function App() {
   return (
     <Routes>
@@ -104,7 +116,7 @@ function App() {
           </SignedIn>
         }
       >
-        <Route index element={<HomePage />} />
+        <Route index element={<Landing />} />
         <Route path="account" element={<AccountPage />} />
         <Route
           path="users"
@@ -219,8 +231,8 @@ function App() {
         <Route
           path="dashboard"
           element={
-            <Allow permissions={['dashboard.view']}>
-              <DashboardPage />
+            <Allow platform={false}>
+              <ShopDashboard />
             </Allow>
           }
         />
