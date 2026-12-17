@@ -300,11 +300,12 @@ reaches users without `payments.view` or the tailor slip.
   - saving a format that could issue a number already used is refused
     (`NUMBER_CLASH`);
   - a yearly restart needs a letter suffix (A, B ... Z, AA) or a year token
-    (`{YYYY}` or `{YY}`); a year token needs the yearly restart switched on;
+    (`{YYYY}` or `{YY}`). Year tokens now also support continuous numbering.
   - prefixes and suffixes are compared ignoring letter case, and an empty
     prefix is a value, so two branches cannot both leave it empty.
-- A series that has issued numbers is never changed: a new format closes it
-  and opens a new one. A series that issued nothing is changed in place.
+- A format change closes a series that has issued numbers and opens a new
+  one. Changing only the restart option preserves the current counter.
+  A series that issued nothing is changed in place.
 - The yearly restart happens on the first submit of the new year in the shop's
   time zone, inside the number lock, and starts again from the series' start
   number. If those numbers were already used (only possible if the database was
@@ -1090,3 +1091,22 @@ before live deployment.
   drive-only selection and ReFS. Each verified initial credentials, order
   persistence, same-build reinstallation and restore. The interactive
   Windows 11 folder picker remains a manual check.
+
+## Optional yearly restart and branch selection
+
+- NUM-1 and NUM-4 allow both `{YYYY}` and `{YY}` with either restart
+  setting. The preview and first submission use the shop's calendar year.
+  With restart off, the next counter value carries forward. With restart
+  on, the configured start is used. Both modes skip previously issued
+  numbers. Changing only the checkbox preserves the counter.
+- ORD-1 and ORD-8 use the branch displayed in the current tab. Missing
+  branch access blocks new drafts, submission and copying, with a bilingual
+  explanation. Staff can refresh assignments without losing their order.
+  Administrators see a warning for users with no branches selected.
+- 410 automated checks passed, including concurrent rollover with both year
+  tokens and both policies. Two gateway tests and 13 browser scenarios
+  passed. The order scenario simulated a missing branch, refreshed access
+  and submitted the existing form. Lint, type checks and build passed.
+- All five [Windows installation checks](https://github.com/musanikazim/tailor/actions/runs/50131738794)
+  passed with a year suffix and continuous numbering, including the
+  browser submission, service restart, reinstallation and restore.
