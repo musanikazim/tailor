@@ -1070,3 +1070,23 @@ before live deployment.
   the browser, order and receipt verification, service restart, same-build
   reinstall and local restore. Windows 11 interactive setup and upgrading
   an existing installation from the earlier build remain unverified.
+
+## Windows drive selection and initial credentials
+
+- A drive selection uses a dedicated Fintizan Tailor subfolder. Nested
+  destinations are accepted with checks for unsafe links, writable service
+  paths and unrelated files. Setup checks Windows permission support on
+  fixed volumes. An active service retains its registered path.
+- The first sign-in file includes the platform username and a unique
+  temporary password. Setup shows the file location. The next service
+  start after the password change removes the file.
+- Shop administrators can copy the temporary password on user creation
+  and reset. The platform and shop dialogs use the same English and Urdu
+  controls. All 13 browser scenarios passed, including both clipboard
+  checks and sign-in with the reset password.
+- [Windows verification](https://github.com/musanikazim/tailor/actions/runs/50129339066)
+  passed all five silent installation cases on Windows Server 2025.
+  Cases covered the default folder, custom folder, nested second volume,
+  drive-only selection and ReFS. Each verified initial credentials, order
+  persistence, same-build reinstallation and restore. The interactive
+  Windows 11 folder picker remains a manual check.

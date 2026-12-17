@@ -4,6 +4,7 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "types": ["node"],
+    "lib": ["ES2024", "DOM"],
     "noEmit": true
   },
   "include": ["e2e", "playwright.config.ts"]

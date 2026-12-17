@@ -12,15 +12,21 @@ until your installation and recovery procedure have been checked.
 
 1. Download `Fintizan-Tailor-Setup.exe` on the main PC. Close any active
    counter sessions. Double-click the installer and approve the Windows
-   administrator dialog. Select a new folder directly under Program Files
-   or at the root of a fixed NTFS drive, such as `D:\Fintizan Tailor`.
-   Use a short folder name with letters, digits, spaces, underscores or
-   hyphens. Existing installations retain their location automatically.
+   administrator dialog. Select a new folder on a fixed local drive
+   with persistent Windows file permissions, such as NTFS or ReFS.
+   Selecting a drive alone, for example `E:\`, uses `E:\Fintizan Tailor`.
+   A nested folder such as `E:\Fintizan\Products\Tailor Shop` works.
+   Use a full path up to 50 characters, including the drive letter. Keep
+   the installation separate from source code and other applications.
+   An installed service keeps its original location during upgrades.
    If the Visual C++ runtime is missing, setup needs internet access to
    download and verify it from Microsoft.
 2. Watch the extraction and service status messages. After the checks,
-   select and copy the temporary password on the final setup page. Save
-   it privately before clicking Finish. Clear clipboard history afterwards.
+   click Finish. On a new installation the service creates a unique login
+   in the protected `Store\first.txt` file. Open **Start → Fintizan →
+   Manage shop server** as administrator and choose **7** to read it.
+   Keep the file private. After changing the password, restart the service
+   between shifts to clear the file.
 3. Open the **Fintizan Tailor** desktop shortcut. The default address is
    `http://localhost:17480`. Select the platform administrator option,
    leave the shop code empty, enter `platform` and the temporary password,
@@ -37,6 +43,22 @@ until your installation and recovery procedure have been checked.
    the link. Staff can close their browser without stopping the server.
    Keep the PC awake, connected to power and on the network during business
    hours. The service starts automatically after a reboot.
+
+## Choosing another drive after uninstalling
+
+Uninstalling leaves the shop records on their original drive. Reinstalling
+in that same folder reuses the database and accounts. Choosing a new
+folder initializes a separate database with a new platform password.
+Setup does not migrate or erase the previous records. If you need the old
+shop, select its original folder. Keep a verified backup before moving PCs
+or disks.
+
+Choose a new folder on a local volume with Windows permissions.
+FAT32 and exFAT lack the permissions needed to protect these records.
+For example, try `E:\Fintizan Tailor` if the folder you first selected is
+shared or writable by other users. Avoid network shares,
+junctions and symbolic links. Do not format a drive to resolve a setup
+warning. Use the folder selection screen to choose a supported path.
 
 ## Configure a new shop
 
