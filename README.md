@@ -1,5 +1,7 @@
 # Tailor Shop Management System
 
+[Windows setup and network sharing](docs/windows.md)
+
 [Read the illustrated business guide](docs/guide/README.md) · [Printable PDF](docs/Fintizan-Shop-Guide.pdf) · [اردو رہنما (PDF)](docs/Fintizan-Shop-Guide-Urdu.pdf)
 
 Fintizan Tailor Shop Management System, Release 1. Built from the Release 1

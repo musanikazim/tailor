@@ -1023,3 +1023,24 @@ before live deployment.
   training shop and kept installation commands and receipt numbers left to right.
 - Verified page layout, embedded Urdu fonts, illustrated steps and PDF
   navigation. The English edition remains available.
+
+## Windows x64 evaluation installer
+
+- Added a Windows service and desktop shortcut for the same Release 1 web,
+  API and worker applications. Existing Docker and hosted configurations
+  retain their storage defaults. No public API contract changes were needed.
+- The host keeps PostgreSQL, the queue, files and backups locally. The
+  administrator can select local access, private LAN HTTPS or Tailscale
+  Serve. See [Windows setup and recovery](windows.md).
+- [Windows Server 2025 verification](https://github.com/musanikazim/tailor/actions/runs/50089976346)
+  passed silent installation, Edge sign-in, shop and counter setup, a
+  three-piece order, balance and English customer and Urdu tailor PDF
+  checks. The order survived service restart, same-build reinstall and
+  a local backup restore.
+- Local checks passed for 404 automated tests including eight offline
+  prototype checks, 11 browser scenarios and two Windows gateway tests.
+- The evaluation installer is unsigned. Before wider distribution, review
+  bundled licenses, sign the installer and verify interactive Windows 11
+  installation, actual multi-device networking, power loss recovery and
+  migration between distinct versions. Windows maintenance dialogs are in
+  English. The shop application retains English and Urdu.
