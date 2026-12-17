@@ -50,6 +50,7 @@ services:
       interval: 5s
       retries: 20
   storage:
+    stop_grace_period: 45s
     image: chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     restart: unless-stopped
     environment: *storage
@@ -71,6 +72,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
   api:
+    init: true
+    stop_grace_period: 45s
     build: { context: ., dockerfile: deploy/Dockerfile, target: api }
     restart: unless-stopped
     depends_on: *ready
@@ -84,6 +87,8 @@ services:
       API_CLIENT_RATE_LIMIT: ${API_CLIENT_RATE_LIMIT:-120}
       SIGN_IN_RATE_LIMIT: ${SIGN_IN_RATE_LIMIT:-20}
   worker:
+    init: true
+    stop_grace_period: 45s
     build: { context: ., dockerfile: deploy/Dockerfile, target: worker }
     restart: unless-stopped
     depends_on: *ready
@@ -98,6 +103,8 @@ services:
     ports:
       - '127.0.0.1:${SHOP_PORT:-8080}:8080'
   database-backup:
+    init: true
+    stop_grace_period: 2m
     image: postgres:17-alpine
     restart: unless-stopped
     depends_on:
@@ -109,7 +116,12 @@ services:
     volumes:
       - ./deploy/shop-backup.sh:/job.sh:ro
       - ${SHOP_BACKUPS:-./backups}/database:/backup
-    entrypoint: ['sh', '-ec', 'while true; do sh /job.sh database; sleep 300; done']
+    entrypoint:
+      [
+        'sh',
+        '-ec',
+        'trap "exit 0" TERM INT; while true; do sh /job.sh database; sleep 300 & wait; done',
+      ]
     healthcheck: &fresh
       test:
         [
@@ -120,6 +132,8 @@ services:
       start_period: 90s
       retries: 2
   files-backup:
+    init: true
+    stop_grace_period: 2m
     image: rclone/rclone:1.73.2@sha256:8a17d9b5cd5ce71bbb42e49e92ee83575d7fb03f6233d949d328e9d029b9376d
     restart: unless-stopped
     depends_on:
@@ -137,7 +151,12 @@ services:
     volumes:
       - ./deploy/shop-backup.sh:/job.sh:ro
       - ${SHOP_BACKUPS:-./backups}/files:/backup
-    entrypoint: ['sh', '-ec', 'while true; do sh /job.sh files; sleep 300; done']
+    entrypoint:
+      [
+        'sh',
+        '-ec',
+        'trap "exit 0" TERM INT; while true; do sh /job.sh files; sleep 300 & wait; done',
+      ]
     healthcheck: *fresh
 volumes:
   postgres-data:

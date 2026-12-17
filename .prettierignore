@@ -3,3 +3,5 @@ dist
 coverage
 packages/contract/src/schema.d.ts
 database/prisma/migrations
+
+/backups/

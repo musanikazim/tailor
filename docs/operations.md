@@ -1,6 +1,8 @@
 # Running and operating the system
 
-## Run it on one computer with Docker
+Use the [shop installation guide](shop-install.md) for a clean shop.
+
+## Run the development demo with Docker
 
 Needs Git, Docker with Compose, and Node 26 (only for the first command).
 

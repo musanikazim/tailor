@@ -14,7 +14,7 @@ import { PdfRenderer } from '../src/pdf.js';
 
 const chromium = process.env.CHROMIUM_PATH;
 const renderer = new PdfRenderer();
-afterAll(() => renderer.onModuleDestroy());
+afterAll(() => renderer.onApplicationShutdown());
 
 const slip = (garments: number): TailorReceipt => ({
   orderId: '01900000-0000-7000-8000-000000000001',
@@ -59,6 +59,13 @@ function pages(pdf: Buffer): number[][] {
 }
 
 describe.skipIf(!chromium || !existsSync(chromium))('PdfRenderer', () => {
+  it('starts a fresh browser after the previous session disconnects', async () => {
+    await renderer.render('<p>First receipt</p>');
+    await renderer.onApplicationShutdown();
+    const pdf = await renderer.render('<p>Second receipt</p>');
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   it('prints an Urdu slip on A5 portrait', async () => {
     const pdf = await renderer.render(
       receiptDocument(renderTailorReceipt(slip(1), { labels: ur.receipt })),

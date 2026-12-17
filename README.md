@@ -22,7 +22,13 @@ commit `e85a7ac`.
 | `prototypes/offline-sync` | Release 2 learning prototype, not part of the product            |
 | `deploy`                  | Dockerfile, Nginx, PostgreSQL and storage setup                  |
 
-## Run it
+## Shop installation
+
+Use the [shop guide](docs/shop-install.md) for a clean installation with
+private credentials, persistent storage and backup jobs. The commands below
+are for a development instance with sample data.
+
+## Run the demo
 
 Needs Docker with Compose, and Node.js 26 for the one-time setup.
 

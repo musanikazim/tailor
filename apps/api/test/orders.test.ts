@@ -675,3 +675,33 @@ describe('printed settings and form pictures', () => {
     expect(JSON.stringify((await admin.get(path + 'customer')).body)).not.toContain(file.body.id);
   });
 });
+
+it('prints a shirt and pants on the same receipt (ORD-1)', async () => {
+  const forms = await admin.get('/api/v1/forms').query({ usable: true });
+  const pants = forms.body.items.find((form: { nameEn: string }) => form.nameEn === 'Pants');
+  const order = await submitted(
+    threeShirts({
+      lines: [
+        shirtLine({ quantity: 1 }),
+        {
+          formVersionId: pants.published.id,
+          quantity: 1,
+          chargePerPiece: '1200',
+          values: { pants_length: { value: '40', unit: 'inch' } },
+        },
+      ],
+    }),
+  );
+  const receipt = await admin
+    .get(`/api/v1/orders/${order.id}/receipts/customer`)
+    .query({ lang: 'en' });
+  expect(receipt.status).toBe(200);
+  expect(receipt.body).toMatchObject({
+    receiptNo: order.receiptNo,
+    garments: [
+      { name: 'Shirt', quantity: 1, amount: '1500.00' },
+      { name: 'Pants', quantity: 1, amount: '1200.00' },
+    ],
+    totals: { total: '2200.00', balance: '1200.00' },
+  });
+});

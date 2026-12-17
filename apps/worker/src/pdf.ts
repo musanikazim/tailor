@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { chromium, type Browser } from 'playwright-core';
 import { fontCss } from './fonts.js';
 
@@ -8,7 +8,7 @@ import { fontCss } from './fonts.js';
  * its own page, closed when done.
  */
 @Injectable()
-export class PdfRenderer implements OnModuleDestroy {
+export class PdfRenderer implements OnApplicationShutdown {
   private readonly logger = new Logger('Pdf');
   private browser: Promise<Browser> | undefined;
 
@@ -32,14 +32,24 @@ export class PdfRenderer implements OnModuleDestroy {
     if (!this.browser) {
       const executablePath = process.env.CHROMIUM_PATH || undefined;
       this.logger.log(`Starting Chromium${executablePath ? ` from ${executablePath}` : ''}`);
-      this.browser = chromium.launch({ executablePath, args: ['--no-sandbox'] });
-      // If the start fails, try again on the next job.
-      this.browser.catch(() => (this.browser = undefined));
+      // Nest handles process signals. Drain the queue before closing Chromium.
+      const pending = chromium.launch({
+        executablePath,
+        args: ['--no-sandbox'],
+        handleSIGTERM: false,
+        handleSIGINT: false,
+        handleSIGHUP: false,
+      });
+      this.browser = pending;
+      const clear = () => {
+        if (this.browser === pending) this.browser = undefined;
+      };
+      void pending.then((browser) => browser.once('disconnected', clear), clear);
     }
     return this.browser;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     if (this.browser) await (await this.browser).close();
   }
 }
