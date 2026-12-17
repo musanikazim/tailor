@@ -47,8 +47,9 @@ try {
   Move-Item (Join-Path $stage.FullName current) .\current
   Remove-Item $stage.FullName
   if(!$existing){
-    & sc.exe create $service binPath= ('\"'+$PSScriptRoot+'\current\service.exe\"') start= auto obj= 'NT AUTHORITY\LocalService' DisplayName= 'Fintizan Tailor'
-    Check-Exit 'Service registration'
+    $scm=[wmiclass]'Win32_Service'
+    $result=$scm.Create($service,'Fintizan Tailor',('"'+$PSScriptRoot+'\current\service.exe"'),16,1,'Automatic',$false,'NT AUTHORITY\LocalService',$null,$null,$null,$null)
+    if($result.ReturnValue -ne 0){throw "Service registration failed ($($result.ReturnValue))"}
     & sc.exe failure $service reset= 86400 actions= restart/15000/restart/60000
     Check-Exit 'Service recovery'
   }
