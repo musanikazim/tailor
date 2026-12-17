@@ -234,17 +234,44 @@ export class WorkService {
   }
 
   /** WRK-2: names typed before, most used first, so one tailor keeps one spelling. */
-  async stitchers(q?: string): Promise<{ items: string[] }> {
+  async stitchers(
+    principal: ShopPrincipal,
+    q?: string,
+    branchId?: string,
+  ): Promise<{ items: string[]; tailors: string[] }> {
+    if (
+      branchId &&
+      ((!principal.allBranches && !principal.branchIds.includes(branchId)) ||
+        !(await this.db.tx.branch.findFirst({ where: { id: branchId }, select: { id: true } })))
+    ) {
+      throw new AppError('PERMISSION_DENIED');
+    }
+    const tailors =
+      branchId && !q
+        ? await this.db.tx.user.findMany({
+            where: {
+              status: 'active',
+              OR: [{ allBranches: true }, { branches: { some: { branchId } } }],
+              roles: { some: { role: { starterKey: 'tailor' } } },
+            },
+            select: { displayName: true },
+            orderBy: { displayName: 'asc' },
+          })
+        : [];
     const rows = await this.db.tx.pieceEvent.groupBy({
       by: ['stitchedBy'],
       where: {
+        piece: { order: { AND: [branchFilter(principal), branchId ? { branchId } : {}] } },
         stitchedBy: q?.trim() ? { startsWith: q.trim(), mode: 'insensitive' } : { not: null },
       },
       _count: { stitchedBy: true },
       orderBy: { _count: { stitchedBy: 'desc' } },
       take: 20,
     });
-    return { items: rows.map((r) => r.stitchedBy).filter((n): n is string => !!n) };
+    return {
+      tailors: [...new Set(tailors.map((u) => u.displayName))],
+      items: rows.map((r) => r.stitchedBy).filter((n): n is string => !!n),
+    };
   }
 
   /** Active users with a work permission, and the shop's roles. */

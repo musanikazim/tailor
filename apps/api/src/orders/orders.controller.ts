@@ -373,8 +373,12 @@ export class WorkLookupController {
 
   @Get('stitchers')
   @RequirePermissions('work.update_status')
-  stitchers(@Query('q') q: string | undefined) {
-    return this.work.stitchers(q);
+  stitchers(
+    @CurrentUser() principal: ShopPrincipal,
+    @Query('q') q: string | undefined,
+    @Query('branchId') branchId: string | undefined,
+  ) {
+    return this.work.stitchers(principal, q, branchId);
   }
 
   @Get('assignees')

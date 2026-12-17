@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { MoveAction, PieceState, PieceStatus, StageRef } from '@tailor/contract';
@@ -191,6 +191,7 @@ export function PieceActions({
 
       {panel === 'advance' && (
         <StitcherForm
+          branchId={branchId}
           busy={move.isPending}
           onSave={(stitchedBy) => move.mutate({ action: 'advance', stitchedBy })}
           onClose={() => setPanel(null)}
@@ -231,32 +232,58 @@ function PanelBox({ children }: { children: ReactNode }) {
 
 /** WRK-2: the name starts as the signed-in user's and can be changed; earlier names are suggested. */
 function StitcherForm({
+  branchId,
   busy,
   onSave,
   onClose,
 }: {
   busy: boolean;
+  branchId?: string;
   onSave: (name: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const me = useMe();
   const [name, setName] = useState(me.data?.kind === 'shop' ? me.data.user.displayName : '');
-  const names = useQuery({
-    queryKey: ['stitchers', name],
-    queryFn: async () => unwrap(await api.GET('/stitchers', { params: { query: { q: name } } })),
+  const listId = useId();
+  const directory = useQuery({
+    queryKey: ['stitchers', branchId],
+    queryFn: async () =>
+      unwrap(await api.GET('/stitchers', { params: { query: branchId ? { branchId } : {} } })),
   });
+  const names = useQuery({
+    queryKey: ['stitchers', branchId, name],
+    enabled: !!name.trim(),
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/stitchers', {
+          params: { query: { ...(branchId ? { branchId } : {}), q: name } },
+        }),
+      ),
+  });
+  const tailors = directory.data?.tailors ?? [];
   return (
     <PanelBox>
+      {directory.error && <Alert kind="error">{errorText(directory.error)}</Alert>}
+      <SelectField
+        label={t('work.chooseTailor')}
+        value={tailors.includes(name) ? name : ''}
+        onChange={(e) => setName(e.target.value)}
+        options={[
+          { value: '', label: t('work.manualName') },
+          ...tailors.map((n) => ({ value: n, label: n })),
+        ]}
+      />
+      <p>{t('work.stitcherHint')}</p>
       <TextField
         label={t('work.stitchedBy')}
         value={name}
-        list="stitcher-names"
+        list={listId}
         onChange={(e) => setName(e.target.value)}
         autoFocus
       />
-      <datalist id="stitcher-names">
-        {names.data?.items.map((n) => (
+      <datalist id={listId}>
+        {(name.trim() ? names.data : directory.data)?.items.map((n) => (
           <option key={n} value={n} />
         ))}
       </datalist>

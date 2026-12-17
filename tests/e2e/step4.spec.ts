@@ -81,6 +81,18 @@ test('an altered order is delivered and closed', async ({ browser }) => {
   });
   const receiptNo: string = order.receiptNo;
 
+  // A counter operator can choose the actual tailor or enter an outside name.
+  await counter.page.goto(`/orders/${order.id}`);
+  await counter.page.getByRole('button', { name: 'Move to In stitching' }).click();
+  const nameField = counter.page.getByLabel('Stitched by');
+  await expect(nameField).toHaveValue('Kamran Counter');
+  const picker = counter.page.getByLabel('Choose tailor');
+  await picker.selectOption({ label: 'Tariq Tailor' });
+  await expect(nameField).toHaveValue('Tariq Tailor');
+  await nameField.fill('Akram');
+  await expect(picker).toHaveValue('');
+  await counter.page.reload();
+
   // The tailor finds it in the Unassigned queue, starts it under their own name, and stitches it.
   let card = await workCard(tailor.page, receiptNo);
   await tailor.page.getByRole('tab', { name: 'Unassigned' }).click();

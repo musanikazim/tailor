@@ -1590,7 +1590,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Stitcher names used before, for suggestions while typing (WRK-2) */
+    /** Branch tailors and previous stitcher names (WRK-2) */
     get: operations['listStitchers'];
     put?: never;
     post?: never;
@@ -5979,6 +5979,7 @@ export interface operations {
   listStitchers: {
     parameters: {
       query?: {
+        branchId?: components['schemas']['Uuid'];
         q?: string;
       };
       header?: never;
@@ -5987,13 +5988,14 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Up to 20 names, most used first */
+      /** @description Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Selecting a name does not assign work. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
           'application/json': {
+            tailors: string[];
             items: string[];
           };
         };

@@ -2616,21 +2616,27 @@ paths:
     get:
       tags: [Work]
       operationId: listStitchers
-      summary: Stitcher names used before, for suggestions while typing (WRK-2)
+      summary: Branch tailors and previous stitcher names (WRK-2)
       x-permissions: [work.update_status]
       parameters:
+        - name: branchId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
         - name: q
           in: query
           schema: { type: string, maxLength: 100 }
       responses:
         '200':
-          description: Up to 20 names, most used first
+          description: Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Selecting a name does not assign work.
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, tailors]
                 properties:
+                  tailors:
+                    type: array
+                    items: { type: string }
                   items:
                     type: array
                     items: { type: string }

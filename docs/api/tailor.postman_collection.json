@@ -927,7 +927,7 @@
                 }
               ]
             },
-            "description": "Lock the draft and issue its receipt number (ORD-6, NUM-2)\n\nIn one transaction: checks required fields and dates, creates the pieces,\nissues the number from the branch's series, saves the advance as the first\npayment and saves revision 1. If anything fails, nothing is saved and no\nnumber is used. A repeated request with the same Idempotency-Key gets the\nfirst answer. Refused with 409 `NO_NUMBER_FORMAT` when the branch has no\nnumber format, and 409 `ORDER_LOCKED` when the order is already submitted.\n",
+            "description": "Lock the draft and issue its receipt number (ORD-6, NUM-2)\n\nIn one transaction: checks required fields and dates, creates the pieces,\nissues the number from the branch's series, saves the advance as the first\npayment and saves revision 1. If anything fails, nothing is saved and no\nnumber is used. A repeated request with the same Idempotency-Key gets the\nfirst answer. The response includes the issued number, pieces and updated\ntotals including any advance only with `payments.view`. Otherwise the\nresponse is the amount-free work view. PDF generation runs after submission and\nis excluded from the two-second target for 50 concurrent users (PRF-2).\nRefused with 409 `NO_NUMBER_FORMAT` when the branch has no\nnumber format, and 409 `ORDER_LOCKED` when the order is already submitted.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1\n}"
@@ -1336,7 +1336,7 @@
           }
         },
         {
-          "name": "Stitcher names used before, for suggestions while typing (WRK-2)",
+          "name": "Branch tailors and previous stitcher names (WRK-2)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1346,6 +1346,11 @@
               "path": ["stitchers"],
               "query": [
                 {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
                   "key": "q",
                   "value": "",
                   "disabled": true
@@ -1353,7 +1358,7 @@
               ],
               "variable": []
             },
-            "description": "Stitcher names used before, for suggestions while typing (WRK-2)"
+            "description": "Branch tailors and previous stitcher names (WRK-2)"
           }
         },
         {
@@ -1428,7 +1433,7 @@
                 }
               ]
             },
-            "description": "Record a part payment (PAY-3 to PAY-5)\n\nA payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.\nA bank transfer needs a reference.\n",
+            "description": "Record a part payment (PAY-3 to PAY-5)\n\nRequires payments.record and payments.view (both payments:write and payments:read).\nA payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.\nA bank transfer needs a reference.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"amount\": \"1000.00\",\n  \"method\": \"cash\"\n}"
@@ -1461,7 +1466,7 @@
                 }
               ]
             },
-            "description": "Give money back (PAY-6)\n\nA refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.",
+            "description": "Give money back (PAY-6)\n\nRequires payments.view as well as payments.refund. A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"amount\": \"1000.00\",\n  \"method\": \"cash\",\n  \"reason\": \"text\"\n}"
@@ -1494,7 +1499,7 @@
                 }
               ]
             },
-            "description": "Correct a mistaken payment or refund with a reversing entry (PAY-7)\n\nAn entry can be reversed once. A reversal cannot itself be reversed.",
+            "description": "Correct a mistaken payment or refund with a reversing entry (PAY-7)\n\nRequires payments.view as well as payments.reverse. An entry can be reversed once. A reversal cannot itself be reversed.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"text\"\n}"
@@ -1520,7 +1525,7 @@
                   "key": "lang",
                   "value": "",
                   "disabled": true,
-                  "description": "Language of the receipt. Defaults to the shop's language."
+                  "description": "Overrides the shop default for this kind of receipt (SHP-6)."
                 }
               ],
               "variable": [
@@ -1530,7 +1535,7 @@
                 }
               ]
             },
-            "description": "The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)\n\nNeeds both `orders.view` and `payments.view`. Shows amounts and no\nmeasurements. Ask for `application/pdf` to get the stored PDF; while it is\nbeing prepared the answer is 409 `RECEIPT_NOT_READY` with `Retry-After`.\n"
+            "description": "The customer receipt, as JSON or an A5 PDF (RCP-1, RCP-3)\n\nNeeds both `orders.view` and `payments.view`. Shows amounts and no\nmeasurements. Each A5 page repeats the receipt number (RCP-4).\nAsk for `application/pdf` to get the stored PDF; while it is\nbeing prepared the answer is 409 `RECEIPT_NOT_READY` with `Retry-After`.\n"
           }
         },
         {
@@ -1547,7 +1552,7 @@
                   "key": "lang",
                   "value": "",
                   "disabled": true,
-                  "description": "Language of the receipt. Defaults to the shop's language."
+                  "description": "Overrides the shop default for this kind of receipt (SHP-6)."
                 }
               ],
               "variable": [
@@ -1557,7 +1562,7 @@
                 }
               ]
             },
-            "description": "The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)\n\nHas every measurement, choice and instruction, and no amount anywhere: the\nresponse type has no amount fields. PDF works as for the customer receipt.\n"
+            "description": "The tailor slip, as JSON or an A5 PDF (RCP-2, RCP-3)\n\nHas every measurement, choice and instruction, and no amount anywhere: the\nresponse type has no amount fields. Each A5 page repeats the receipt\nnumber (RCP-4). PDF availability works as for the customer receipt.\n"
           }
         },
         {
@@ -1818,7 +1823,7 @@
                 }
               ]
             },
-            "description": "Set the branch's receipt number format (NUM-1, NUM-4, NUM-5)\n\nRefused with 409 `PREFIX_IN_USE` when another branch of the shop uses the same\nprefix, compared without letter case. An empty prefix counts as a value.\nRefused with 409 `NUMBER_CLASH` when the format could issue a number already\nused. Once a number has been issued, a change opens a new series and the old\none is kept. A yearly restart needs a letter suffix or a year token ({YYYY} or {YY}).\n",
+            "description": "Set the branch's receipt number format (NUM-1, NUM-4, NUM-5)\n\nRefused with 409 `PREFIX_IN_USE` when another branch of the shop uses the same\nprefix, compared without letter case. An empty prefix counts as a value.\nRefused with 409 `NUMBER_CLASH` when the format could issue a number already\nused. Once a number has been issued, a change opens a new series and the old\none is kept. A year token ({YYYY} or {YY}) follows the shop's calendar year\neven when yearlyRestart is false. In that case numbering continues.\nA yearly restart requires a letter suffix or a year token. Changing only\nthe restart option preserves the counter and takes effect at rollover.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"prefix\": \"text\",\n  \"separator\": \"\",\n  \"length\": 1,\n  \"start\": 1,\n  \"suffix\": \"text\",\n  \"yearlyRestart\": false\n}"
@@ -2108,7 +2113,7 @@
                   "key": "lang",
                   "value": "",
                   "disabled": true,
-                  "description": "Language of the receipt. Defaults to the shop's language."
+                  "description": "Overrides the shop default for this kind of receipt (SHP-6)."
                 }
               ],
               "variable": [

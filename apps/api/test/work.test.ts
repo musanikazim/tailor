@@ -223,6 +223,37 @@ async function deliver(client: Client, orderId: string, pieces: string[], reason
 }
 
 describe('work list and queues (WRK-1, WRK-4)', () => {
+  it('lets Counter record a branch tailor without taking or assigning the work (WRK-2)', async () => {
+    await addUser('elsewhere', { roleIds: [tailorRole], branchIds: [] });
+    const lookup = await counter.get('/api/v1/stitchers').query({ branchId: branch });
+    expect(lookup.status).toBe(200);
+    expect(lookup.body.tailors).toEqual(['User tailor1', 'User tailor2']);
+    expect(
+      (
+        await counter
+          .get('/api/v1/stitchers')
+          .query({ branchId: '00000000-0000-4000-8000-000000000001' })
+      ).status,
+    ).toBe(403);
+    const [id] = pieceIds(await order());
+    const result = await moveOk(counter, id!, 'advance', { stitchedBy: lookup.body.tailors[1] });
+    expect(result).toMatchObject({
+      stitchedBy: 'User tailor2',
+      assigneeId: null,
+      status: 'in_stitching',
+    });
+    expect(
+      (
+        await counter.post('/api/v1/work-items/' + id + '/assign', {
+          version: result.version,
+          assigneeId: tailor2.userId,
+        })
+      ).status,
+    ).toBe(403);
+    const queue = await tailor2.get('/api/v1/work-items').query({ queue: 'unassigned' });
+    expect(queue.body.items.map((i: { id: string }) => i.id)).toContain(id);
+  });
+
   it('new pieces wait in the tailors’ Unassigned queue, and starting one takes it', async () => {
     const o = await order();
     const [first] = pieceIds(o);
