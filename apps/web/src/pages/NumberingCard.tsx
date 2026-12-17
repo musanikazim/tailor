@@ -14,14 +14,29 @@ const SEPARATORS = ['/', '-', '.', ' ', '_', ''] as const;
  * that could repeat a number already issued (decision I3).
  */
 export function NumberingCard({ branchId }: { branchId: string }) {
+  const { t } = useTranslation();
   const current = useQuery({
     queryKey: ['numbering', branchId],
     queryFn: async () =>
-      unwrap(await api.GET('/branches/{id}/numbering', { params: { path: { id: branchId } } })),
+      // Older servers send an empty 200 when a branch has no series.
+      unwrap(await api.GET('/branches/{id}/numbering', { params: { path: { id: branchId } } })) ??
+      null,
   });
   // Kept here: the form below starts afresh after each save.
   const [saved, setSaved] = useState(false);
-  if (current.data === undefined) return null;
+  if (current.isError || current.isPending)
+    return (
+      <Card title={t('numbering.title')}>
+        {current.isError ? (
+          <>
+            <Alert kind="error">{errorText(current.error)}</Alert>
+            <Button onClick={() => void current.refetch()}>{t('numbering.retry')}</Button>
+          </>
+        ) : (
+          <p role="status">{t('numbering.loading')}</p>
+        )}
+      </Card>
+    );
   return (
     <NumberingForm
       key={current.data?.version ?? 'new'}

@@ -7,7 +7,60 @@ RequestExecutionLevel admin
 InstallDir "$PROGRAMFILES64\Fintizan Tailor"
 SetCompress off
 ShowInstDetails show
-Page instfiles
+!include "MUI2.nsh"
+!define MUI_ICON "suit.ico"
+!define MUI_UNICON "suit.ico"
+Var Existing
+Var FinishText
+Var FirstPassword
+BrandingText "Fintizan   /   Tailor Shop"
+InstallColors 7A1F3D FBF6EE
+!define MUI_WELCOMEFINISHPAGE_BITMAP "tailoring.bmp"
+!define MUI_WELCOMEPAGE_TITLE "Welcome to Fintizan Tailor"
+!define MUI_WELCOMEPAGE_TEXT "Set up your shop on this PC.$\r$\n$\r$\nSetup installs the application, local database and backup service. Allow a few minutes for the first startup.$\r$\n$\r$\nIf you are updating, close active counter sessions first. Your shop records stay in place."
+!insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_PRE CheckUpgrade
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a new folder under Program Files or directly on a fixed NTFS drive, such as D:\Fintizan Tailor. Use letters, numbers, spaces, underscores or hyphens. This folder holds your application, shop records and backups."
+!insertmacro MUI_PAGE_DIRECTORY
+!define MUI_INSTFILESPAGE_TITLE "Preparing your shop"
+!define MUI_INSTFILESPAGE_SUBTITLE "Keep this window open while setup unpacks files and checks the local service."
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TITLE "Your shop server is ready"
+!define MUI_FINISHPAGE_TEXT "$FinishText"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION Launch
+!define MUI_FINISHPAGE_RUN_TEXT "Open Fintizan Tailor in my browser"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowFirst
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  SetRegView 64
+  ReadRegStr $Existing HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation"
+  StrCmp $Existing "" 0 useExisting
+  IfFileExists "$PROGRAMFILES64\Fintizan Tailor\install.log" 0 done
+  StrCpy $Existing "$PROGRAMFILES64\Fintizan Tailor"
+useExisting:
+  StrCpy $INSTDIR $Existing
+done:
+FunctionEnd
+Function CheckUpgrade
+  StrCmp $Existing "" +2
+  Abort
+FunctionEnd
+Function Launch
+  Exec '"$SYSDIR\explorer.exe" "$DESKTOP\Fintizan Tailor.lnk"'
+FunctionEnd
+Function ShowFirst
+  StrCmp $FirstPassword "" done
+  ${NSD_CreateText} 120u 110u 185u 15u "$FirstPassword"
+  Pop $0
+  SendMessage $0 0x00CF 1 0
+done:
+FunctionEnd
+
 Section
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "64-bit Windows is required."
@@ -15,7 +68,18 @@ Section
   ${EndIf}
   ${DisableX64FSRedirection}
   SetShellVarContext all
-  StrCpy $INSTDIR "$PROGRAMFILES64\Fintizan Tailor"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\location.ps1" "location.ps1"
+  DetailPrint "Checking the installation folder..."
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\location.ps1" -Path "$INSTDIR"'
+  Pop $0
+  StrCmp $0 0 valid
+  MessageBox MB_ICONSTOP "Cannot use this folder. Check the setup details and choose a new local folder." /SD IDOK
+  SetErrorLevel 1
+  Abort
+valid:
+
+  DetailPrint "Copying the application package..."
   SetOutPath "$INSTDIR"
   File /oname=package.zip "${PAYLOAD}"
   File "install.ps1"
@@ -32,15 +96,24 @@ Section
 success:
   Delete "$INSTDIR\package.zip"
   CreateDirectory "$SMPROGRAMS\Fintizan"
-  CreateShortcut "$DESKTOP\Fintizan Tailor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\current\launch.ps1"' "$INSTDIR\current\node.exe"
-  CopyFiles /SILENT "$DESKTOP\Fintizan Tailor.lnk" "$SMPROGRAMS\Fintizan"
-  CreateShortcut "$SMPROGRAMS\Fintizan\Manage shop server.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\current\manage.ps1"'
+  CreateShortcut "$DESKTOP\Fintizan Tailor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\current\launch.ps1"' "$INSTDIR\current\suit.ico"
+  CreateShortcut "$SMPROGRAMS\Fintizan\Fintizan Tailor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\current\launch.ps1"' "$INSTDIR\current\suit.ico"
+  CreateShortcut "$SMPROGRAMS\Fintizan\Manage shop server.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\current\manage.ps1"' "$INSTDIR\current\suit.ico"
+  SetRegView 64
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation" "$INSTDIR"
   SetRegView 64
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayName" "Fintizan Tailor"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayIcon" "$INSTDIR\current\suit.ico"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  IfSilent +2
-  Exec '"$SYSDIR\explorer.exe" "$DESKTOP\Fintizan Tailor.lnk"'
+  StrCpy $FinishText "Use your existing account to sign in. Your shop files are in $INSTDIR\Store."
+  IfSilent complete
+  IfFileExists "$INSTDIR\Store\first.txt" 0 complete
+  FileOpen $0 "$INSTDIR\Store\first.txt" r
+  FileRead $0 $FirstPassword
+  FileClose $0
+  StrCpy $FinishText "Choose Platform Admin. Leave shop code blank.$\r$\nUsername: platform$\r$\n$\r$\nCopy this temporary password privately and change it at first sign-in."
+complete:
 SectionEnd
 Section "Uninstall"
   ${DisableX64FSRedirection}

@@ -1,7 +1,9 @@
 $ErrorActionPreference='Stop'
-$root="$env:ProgramFiles\Fintizan Tailor"
+$root="C:\Fintizan QA"
+$env:FINTIZAN_TEST_ROOT=$root
 function Test-Install {
- $p=Start-Process (Resolve-Path .\dist\Fintizan-Tailor-Setup.exe) -ArgumentList '/S' -Wait -PassThru
+ $arguments=if(Test-Path "$root\install.log"){"/S"}else{"/S /D=$root"}
+ $p=Start-Process (Resolve-Path .\dist\Fintizan-Tailor-Setup.exe) -ArgumentList $arguments -Wait -PassThru
  if($p.ExitCode -ne 0){throw "Setup exit $($p.ExitCode)"}
  if((Invoke-WebRequest -UseBasicParsing 'http://localhost:17480/').StatusCode -ne 200){throw 'Web unavailable'}
 }

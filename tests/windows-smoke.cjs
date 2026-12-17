@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // Only for disposable, freshly installed Windows CI machines.
 const { join } = require('node:path');
-const root = join(process.env.ProgramFiles, 'Fintizan Tailor');
+const root = process.env.FINTIZAN_TEST_ROOT || join(process.env.ProgramFiles, 'Fintizan Tailor');
 const { chromium } = require(join(root, 'current', 'worker', 'node_modules', 'playwright-core'));
 const { readFileSync, writeFileSync, existsSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
@@ -79,6 +79,15 @@ async function login(username, shop) {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.locator('.tl-secret:visible').waitFor();
     state.temp = (await page.locator('.tl-secret:visible').innerText()).trim();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Copy password' }).click();
+    await page.getByText(/Password copied/).waitFor();
+    const matches = await page.evaluate(async (pw) => {
+      const ok = (await navigator.clipboard.readText()) === pw;
+      await navigator.clipboard.writeText('');
+      return ok;
+    }, state.temp);
+    assert.ok(matches, 'Copied password did not match');
     state.shop = 'PILOT';
     save();
     await page.close();
@@ -89,15 +98,21 @@ async function login(username, shop) {
     const branch =
       branches[0] || (await api('POST', '/branches', { name: 'Main', address: 'Main Road' }));
     if (!state.number) {
-      await api('PUT', '/branches/' + branch.id + '/numbering', {
-        version: null,
-        prefix: 'MB',
-        separator: '/',
-        length: 3,
-        start: 1,
-        suffix: '',
-        yearlyRestart: false,
-      });
+      await page.locator('.shell__nav').getByRole('link', { name: 'Branches' }).click();
+      await page
+        .getByRole('row')
+        .filter({ hasText: branch.name })
+        .getByRole('button', { name: 'Edit' })
+        .first()
+        .click();
+      const card = page.locator('section.tl-card').filter({ hasText: 'Receipt numbers' });
+      await card.getByLabel('Prefix').fill('MB');
+      await card.getByRole('button', { name: 'Save' }).click();
+      await card.getByText('Saved', { exact: true }).waitFor();
+      assert.equal(
+        (await api('GET', '/branches/' + branch.id + '/numbering')).nextReceiptNo,
+        'MB/001',
+      );
       state.number = true;
       save();
     }

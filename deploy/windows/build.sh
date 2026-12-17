@@ -38,7 +38,7 @@ done
 cp -r apps/web/dist "$out/web"
 cp deploy/postgres/init-roles.sql deploy/windows/{service.xml,*.mjs,*.ps1} "$out/"
 cp deploy/windows/first.mjs "$out/api/"
-cp deploy/windows/NOTICE.txt "$out/"
+cp deploy/windows/suit.ico deploy/windows/NOTICE.txt "$out/"
 echo "Staging $stage"
 (cd "$stage" && zip -q -r -1 package.zip current)
 makensis -V2 "-DPAYLOAD=$stage/package.zip" "-DOUTPUT=$root/dist/Fintizan-Tailor-Setup.exe" deploy/windows/setup.nsi

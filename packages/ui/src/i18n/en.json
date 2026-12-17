@@ -234,6 +234,9 @@
     "system": "Fintizan or system"
   },
   "platform": {
+    "copyPassword": "Copy password",
+    "copied": "Password copied. Clear clipboard history after use.",
+    "manual": "Select the password above and copy it manually.",
     "newShop": "New shop",
     "code": "Shop code",
     "codeHint": "Letters, numbers and dashes. Staff type it to sign in.",
@@ -600,6 +603,8 @@
     }
   },
   "numbering": {
+    "loading": "Loading receipt numbers…",
+    "retry": "Try again",
     "title": "Receipt numbers",
     "none": "This branch has no number format yet. Orders cannot be submitted until one is saved.",
     "issuedNote": "Numbers were already issued. Saving a change starts a new series; issued numbers stay as they are.",

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328" height="628" viewBox="0 0 328 628">
+<defs>
+ <linearGradient id="fabric" x2="1" y2="1"><stop stop-color="#a03d55"/><stop offset=".62" stop-color="#7b1e40"/><stop offset="1" stop-color="#581532"/></linearGradient>
+ <linearGradient id="silk"><stop stop-color="#d99264"/><stop offset=".42" stop-color="#ffdeb0"/><stop offset="1" stop-color="#e3a561"/></linearGradient>
+ <pattern id="stripe" width="11" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><path stroke="#fff1cf" opacity=".15" d="M1 0v32"/></pattern>
+ <g id="button"><circle r="7" fill="url(#silk)"/><circle r="4.5" fill="none" stroke="#ae6236"/></g>
+</defs>
+<path fill="#f8eddd" d="M0 0h328v628H0z"/>
+<path fill="#f1d9bb" d="M25 628V191a139 139 0 0 1 278 0v437"/>
+<path fill="none" stroke="#bd8350" stroke-width="2" d="M14 628V191a150 150 0 0 1 300 0v437"/>
+<path fill="none" stroke="#b17545" stroke-width="5" d="M140 127a24 24 0 1 1 32 23q-8 4-8 19v27l-143 60h286l-143-60"/>
+<path fill="#613044" d="M111 192q51-24 106 0l-50 105z"/>
+<path fill="#fff7e6" d="M98 227l17-35q48 31 98 0l20 43-68 210z"/>
+<path fill="#c18e53" d="M143 243l21-21 22 21-12 22 14 120-23 63-23-63 12-120z"/>
+<path fill="#fffcf5" stroke="#dfbc9b" d="M115 190l49 33-35 53-30-47zM213 190l-49 33 35 53 30-47z"/>
+<path id="coat" fill="url(#fabric)" d="M0 261l100-38 64 216 64-216 100 38v367H0z"/>
+<use href="#coat" fill="url(#stripe)"/>
+<path fill="#541331" opacity=".5" d="M0 628l44-268 7 268m277 0-44-268-7 268M164 430l-17 198h17"/>
+<path fill="#ae4156" d="M100 212l-49 65 42 12-34 22 105 144z"/>
+<path fill="#641431" d="M228 212l49 65-42 12 34 22-105 144z"/>
+<path fill="none" stroke="#e1aa85" stroke-dasharray="4 5" stroke-width="1.6" d="M96 229l-34 44 46 13-39 27 84 117m79-201 34 44-46 13 39 27-84 117"/>
+<path fill="#f9dab4" d="M208 375l26-25 6 10 13-13 15 20z"/>
+<path fill="#b04a60" d="M199 374l72-10v14l-72 10z"/>
+<use href="#button" x="165" y="478"/><use href="#button" x="165" y="552"/>
+<path fill="none" stroke="url(#silk)" stroke-width="23" d="M105 213Q26 225 38 426t-25 228"/>
+<path fill="none" stroke="#98542f" stroke-dasharray="2 10" stroke-width="8" d="M105 207Q20 219 32 426t-25 228"/>
+</svg>

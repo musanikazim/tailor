@@ -4,10 +4,10 @@ Set-Location $PSScriptRoot
 $log=Join-Path $PSScriptRoot 'install.log'
 $service='FintizanTailor'
 $store=Join-Path $PSScriptRoot 'Store'
-function Record-Step($text){ Add-Content -LiteralPath $log -Value "$(Get-Date -Format s) $text" }
+function Record-Step($text){ Write-Host $text; Add-Content -LiteralPath $log -Value "$(Get-Date -Format s) $text" }
 function Check-Exit($step){ if($LASTEXITCODE -ne 0){throw "$step failed ($LASTEXITCODE)"} }
 try {
-  Record-Step 'Starting'
+  Record-Step 'Checking Windows and required components'
   $existing=Get-Service $service -ErrorAction SilentlyContinue
   if($Remove){
     if($existing){
@@ -37,10 +37,13 @@ try {
   & icacls.exe $store /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M'
   Check-Exit 'Private directory'
   if(!(Test-Path address.txt)){[IO.File]::WriteAllText("$PSScriptRoot\address.txt",'http://localhost:17480')}
-  Record-Step 'Extracting application'
+  Record-Step 'Unpacking the application. This may take several minutes.'
   $stage=New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot ([Guid]::NewGuid().ToString()))
-  & "$env:windir\System32\tar.exe" -xf package.zip -C $stage.FullName
-  Check-Exit 'Extraction'
+  $tar=Start-Process "$env:windir\System32\tar.exe" -ArgumentList ('-xf package.zip -C "'+$stage.FullName+'"') -WorkingDirectory $PSScriptRoot -NoNewWindow -PassThru
+  $clock=[Diagnostics.Stopwatch]::StartNew()
+  while(!$tar.WaitForExit(5000)){Write-Host "Unpacking shop files ... $([int]$clock.Elapsed.TotalSeconds) seconds elapsed"}
+  if($tar.ExitCode -ne 0){throw "Extraction failed ($($tar.ExitCode))"}
+  Record-Step 'Preparing the shop service'
   if($existing){Stop-Service $service}
   if(Test-Path previous){Remove-Item -LiteralPath previous -Recurse -Force}
   if(Test-Path current){Rename-Item current previous}
@@ -55,18 +58,14 @@ try {
   }
   Record-Step 'Starting service'
   Remove-Item "$store\ready" -Force -ErrorAction SilentlyContinue
-  Start-Service $service
+  (Get-Service $service).Start()
   for($i=0;$i -lt 150 -and !(Test-Path "$store\ready");$i++){
     Start-Sleep 1
+    if($i%5 -eq 0){Write-Host "Starting database and checking shop availability ... $($i+1) seconds elapsed"}
     if((Get-Service $service).Status -eq 'Stopped'){throw 'Service stopped. Check Store logs'}
   }
   if(!(Test-Path "$store\ready")){throw 'Startup timed out'}
   Record-Step 'Ready'
-  if(!$Silent -and (Test-Path "$store\first.txt")){
-    Add-Type -AssemblyName System.Windows.Forms
-    $pass=Get-Content "$store\first.txt"
-    [System.Windows.Forms.MessageBox]::Show("Choose Platform Admin. Leave shop code empty.`nUsername: platform`nTemporary password: $pass`n`nSave privately and change on first login. Press Ctrl+C to copy this message.",'Fintizan first sign-in')|Out-Null
-  }
   exit 0
 } catch {
   Record-Step $_.Exception.Message

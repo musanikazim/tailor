@@ -199,10 +199,32 @@ export function PlatformShopsPage() {
         <p>
           <span className="tl-secret">{secret?.password}</span>
         </p>
+        {secret && <CopyPassword key={secret.username} password={secret.password} />}
         <form method="dialog">
           <Button type="submit">{t('common.done')}</Button>
         </form>
       </Dialog>
     </>
+  );
+}
+
+function CopyPassword({ password }: { password: string }) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<'copied' | 'manual'>();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+    }
+  }
+  return (
+    <div>
+      <Button type="button" variant="secondary" onClick={copy}>
+        {t('platform.copyPassword')}
+      </Button>
+      <p role="status">{status && t(`platform.${status}`)}</p>
+    </div>
   );
 }
