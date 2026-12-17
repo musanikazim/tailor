@@ -1,0 +1,145 @@
+# New local installations only. See docs/shop-install.md.
+name: fintizan-shop
+x-storage: &storage
+  STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?Missing storage key}
+  STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?Missing storage secret}
+  STORAGE_BUCKET: ${STORAGE_BUCKET:?Missing bucket}
+  STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+  STORAGE_URL: http://storage:8333
+x-runtime: &runtime
+  <<: *storage
+  NODE_ENV: production
+  DATABASE_URL: postgresql://tailor_app:${DB_APP_PASSWORD:?Missing database password}@postgres:5432/tailor
+  REDIS_URL: redis://redis:6379
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Missing encryption key}
+  WEBHOOK_ALLOW_PRIVATE: 'false'
+x-ready: &ready
+  migrate: { condition: service_completed_successfully }
+  redis: { condition: service_healthy }
+  storage: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing database password}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Missing database password}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD:?Missing database password}
+    entrypoint:
+      [
+        sh,
+        -ec,
+        'cp /init.sql /docker-entrypoint-initdb.d/10-init.sql && chmod 644 /docker-entrypoint-initdb.d/10-init.sql && exec docker-entrypoint.sh postgres',
+      ]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-roles.sql:/init.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'tailor']
+      interval: 5s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+  storage:
+    image: chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    restart: unless-stopped
+    environment: *storage
+    entrypoint:
+      ['/bin/sh', '-c', "tr -d '\\r' < /start.sh > /tmp/start.sh && exec /bin/sh /tmp/start.sh"]
+    volumes:
+      - ./deploy/storage/start.sh:/start.sh:ro
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD', 'nc', '-z', '127.0.0.1', '8333']
+      interval: 5s
+      retries: 30
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: migrate }
+    environment:
+      NODE_ENV: production
+      MIGRATION_DATABASE_URL: postgresql://tailor_owner:${DB_OWNER_PASSWORD}@postgres:5432/tailor
+      SEED_SAMPLE_DATA: 'false'
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: api }
+    restart: unless-stopped
+    depends_on: *ready
+    environment:
+      <<: *runtime
+      PLATFORM_DATABASE_URL: postgresql://tailor_platform:${DB_PLATFORM_PASSWORD}@postgres:5432/tailor
+      PUBLIC_URL: ${SHOP_URL:?Run node deploy/init-env.mjs --shop and use --env-file .env.shop}
+      OIDC_COOKIE_KEYS: ${OIDC_COOKIE_KEYS:?Missing cookie keys}
+      OIDC_JWKS: ${OIDC_JWKS:?Missing signing keys}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      API_CLIENT_RATE_LIMIT: ${API_CLIENT_RATE_LIMIT:-120}
+      SIGN_IN_RATE_LIMIT: ${SIGN_IN_RATE_LIMIT:-20}
+  worker:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: worker }
+    restart: unless-stopped
+    depends_on: *ready
+    environment: *runtime
+    shm_size: 256mb
+  web:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: web }
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+      worker: { condition: service_healthy }
+    ports:
+      - '127.0.0.1:${SHOP_PORT:-8080}:8080'
+  database-backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      PGHOST: postgres
+      PGUSER: tailor_owner
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+    volumes:
+      - ./deploy/shop-backup.sh:/job.sh:ro
+      - ${SHOP_BACKUPS:-./backups}/database:/backup
+    entrypoint: ['sh', '-ec', 'while true; do sh /job.sh database; sleep 300; done']
+    healthcheck: &fresh
+      test:
+        [
+          'CMD-SHELL',
+          'test -s /backup/last-success && test $$(($$(date +%s) - $$(cat /backup/last-success))) -lt 840',
+        ]
+      interval: 30s
+      start_period: 90s
+      retries: 2
+  files-backup:
+    image: rclone/rclone:1.73.2@sha256:8a17d9b5cd5ce71bbb42e49e92ee83575d7fb03f6233d949d328e9d029b9376d
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      STORAGE_BUCKET: ${STORAGE_BUCKET}
+      RCLONE_CONFIG_SHOP_TYPE: s3
+      RCLONE_CONFIG_SHOP_PROVIDER: Other
+      RCLONE_CONFIG_SHOP_ENDPOINT: http://storage:8333
+      RCLONE_CONFIG_SHOP_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY}
+      RCLONE_CONFIG_SHOP_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY}
+      RCLONE_CONFIG_SHOP_REGION: ${STORAGE_REGION:-us-east-1}
+      NO_PROXY: storage,localhost,127.0.0.1
+      no_proxy: storage,localhost,127.0.0.1
+    volumes:
+      - ./deploy/shop-backup.sh:/job.sh:ro
+      - ${SHOP_BACKUPS:-./backups}/files:/backup
+    entrypoint: ['sh', '-ec', 'while true; do sh /job.sh files; sleep 300; done']
+    healthcheck: *fresh
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

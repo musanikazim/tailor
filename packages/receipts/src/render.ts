@@ -9,6 +9,7 @@ export interface RenderOptions {
   /** A reprint is marked Copy (RCP-5). */
   copy?: boolean;
   /** Shop logo as a data URI or link, if the shop has one. */
+  images?: Record<string, string>;
   logoSrc?: string | null;
 }
 
@@ -75,15 +76,19 @@ export function renderTailorReceipt(receipt: TailorReceipt, options: RenderOptio
                 (item) =>
                   `<div${item.changed ? ' class="rc-changed"' : ''}><span>${esc(item.label)}${
                     item.changed ? ' *' : ''
-                  }</span><span>${ltr(item.value)}</span></div>`,
+                  }</span><span>${item.imageFileId && options.images?.[item.imageFileId] ? `<img class="rc-field-photo" src="${esc(options.images[item.imageFileId])}" alt="${esc(item.label)}">` : ltr(item.value)}</span></div>`,
               )
               .join('')}</div>
           </div>`,
         )
         .join('');
       const dates = [
-        g.trialDate ? `${esc(l.trial)}: ${ltr(formatDate(g.trialDate))}` : '',
-        g.deliveryDate ? `${esc(l.delivery)}: ${ltr(formatDate(g.deliveryDate))}` : '',
+        g.trialDate
+          ? `${esc(l.trial)}: ${ltr(formatDate(g.trialDate, receipt.shop.dateFormat))}`
+          : '',
+        g.deliveryDate
+          ? `${esc(l.delivery)}: ${ltr(formatDate(g.deliveryDate, receipt.shop.dateFormat))}`
+          : '',
       ]
         .filter(Boolean)
         .join(' &nbsp; ');
@@ -123,11 +128,11 @@ function frame(receipt: Header, title: string, body: string, options: RenderOpti
       </div>
     </div>`;
   const dates = `<div class="rc-dates">
-      <span><b>${esc(l.booked)}:</b> ${ltr(formatDate(receipt.bookedAt))}</span>
-      ${receipt.trialDate ? `<span><b>${esc(l.trial)}:</b> ${ltr(formatDate(receipt.trialDate))}</span>` : ''}
-      ${receipt.deliveryDate ? `<span><b>${esc(l.delivery)}:</b> ${ltr(formatDate(receipt.deliveryDate))}</span>` : ''}
+      <span><b>${esc(l.booked)}:</b> ${ltr(formatDate(receipt.bookedAt, shop.dateFormat))}</span>
+      ${receipt.trialDate ? `<span><b>${esc(l.trial)}:</b> ${ltr(formatDate(receipt.trialDate, shop.dateFormat))}</span>` : ''}
+      ${receipt.deliveryDate ? `<span><b>${esc(l.delivery)}:</b> ${ltr(formatDate(receipt.deliveryDate, shop.dateFormat))}</span>` : ''}
     </div>`;
-  const foot = `<div class="rc-foot">
+  const foot = `${shop.receiptFooter ? `<div class="rc-footer" dir="auto">${esc(shop.receiptFooter)}</div>` : ''}<div class="rc-foot">
       <div class="rc-small">${esc(l.scanNote)}</div>
       <div class="rc-qr">${qrSvg(receipt.qrUrl)}</div>
     </div>`;

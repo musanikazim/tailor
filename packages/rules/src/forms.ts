@@ -204,10 +204,12 @@ function checkValue(
             : undefined;
       return { value, warning };
     }
+    case 'image':
+      return typeof raw === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(raw)
+        ? { value: raw.toLowerCase() }
+        : { error: 'INVALID' };
     case 'text':
     case 'note':
-    case 'image':
-      // Image values are file IDs.
       return typeof raw === 'string' ? { value: raw.trim() } : { error: 'INVALID' };
     case 'yes_no':
       return typeof raw === 'boolean' ? { value: raw } : { error: 'INVALID' };

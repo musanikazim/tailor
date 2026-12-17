@@ -36,7 +36,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     // The contract already requires the header, so it is present here.
     const key = req.header('idempotency-key')!;
-    const requestHash = hashRequest(req);
+    // Never replay a response saved under a different set of permissions.
+    // Keep the same caller/key so a scope change cannot repeat a mutation.
+    const access = JSON.stringify([
+      [...principal.permissions].sort(),
+      [...(principal.client?.scopes ?? [])].sort(),
+      principal.allBranches,
+      [...principal.branchIds].sort(),
+    ]);
+    const requestHash = createHash('sha256').update(hashRequest(req)).update(access).digest('hex');
 
     return from(
       (async () => {

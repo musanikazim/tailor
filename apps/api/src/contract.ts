@@ -28,7 +28,7 @@ export function loadContract(publicUrl: string): Record<string, unknown> {
   const machine = client.flows.clientCredentials;
   machine.tokenUrl = new URL(machine.tokenUrl, publicUrl).toString();
 
-  for (const item of Object.values(contract.paths)) {
+  for (const [path, item] of Object.entries(contract.paths)) {
     for (const [method, operation] of Object.entries(item)) {
       if (!HTTP_METHODS.includes(method)) continue;
       // Any signed-in call can meet the API client rate limit.
@@ -36,7 +36,25 @@ export function loadContract(publicUrl: string): Record<string, unknown> {
         operation.responses ??= {};
         operation.responses['429'] ??= { $ref: '#/components/responses/Problem' };
       }
-      operation.description = [operation.description, accessLine(operation)]
+      const permissions = operation['x-permissions'] ?? [];
+      operation['x-scopes'] =
+        operation['x-staff-only'] ||
+        permissions.includes('platform') ||
+        operation.security?.length === 0
+          ? []
+          : scopesForPermissions(permissions);
+      const target = path
+        .replace(/\{id\}/g, '01900000-0000-7000-8000-000000000001')
+        .replace('{kind}', 'customer');
+      const request = method.toUpperCase() + ' /api/v1' + target + ' HTTP/1.1';
+      const lines = [request];
+      if (operation.security?.length !== 0) lines.push('Authorization: Bearer <access_token>');
+      if (operation.parameters?.some((p) => p.$ref?.endsWith('/IdempotencyKey')))
+        lines.push('Idempotency-Key: 01900000-0000-7000-8000-000000000002');
+      if (operation.requestBody)
+        lines.push('Content-Type: ' + Object.keys(operation.requestBody.content)[0]);
+      const example = '**Example request headers**\n\n    ' + lines.join('\n    ');
+      operation.description = [operation.description, accessLine(operation), example]
         .filter(Boolean)
         .join('\n\n');
     }
@@ -65,6 +83,9 @@ function accessLine(operation: ContractOperation): string | undefined {
 }
 
 interface ContractOperation {
+  'x-scopes'?: string[];
+  parameters?: { $ref?: string }[];
+  requestBody?: { content: Record<string, unknown> };
   description?: string;
   responses?: Record<string, unknown>;
   security?: unknown[];

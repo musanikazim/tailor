@@ -441,7 +441,7 @@ export class WorkService {
     const trialDate = dateValue(input.trialDate) ?? null;
     if (trialDate && trialDate > dueDate)
       errors.push({ field: 'dueDate', message: 'BEFORE_TRIAL' });
-    const changes = this.checkChanges(piece, input.changes ?? {}, errors);
+    const changes = await this.checkChanges(piece, input.changes ?? {}, errors);
     let charge = 0n;
     if (input.charge !== undefined) {
       charge = parseMoney(input.charge) ?? -1n;
@@ -856,7 +856,9 @@ export class WorkService {
     if (!check.ok) {
       if (check.problem === 'AMOUNT_TOO_HIGH') {
         throw new AppError('AMOUNT_TOO_HIGH', undefined, [{ field, message: 'AMOUNT_TOO_HIGH' }], {
-          limit: formatMoney(charge),
+          ...(actor.principal.permissions.has('payments.view')
+            ? { limit: formatMoney(charge) }
+            : {}),
         });
       }
       throw AppError.validation([
@@ -908,7 +910,11 @@ export class WorkService {
    * Changed values of an alteration. Keys must belong to the line's form, and
    * each value must be valid for its field. Unchanged values are dropped.
    */
-  private checkChanges(piece: WorkRow, changes: FormValues, errors: FieldError[]): FormValues {
+  private async checkChanges(
+    piece: WorkRow,
+    changes: FormValues,
+    errors: FieldError[],
+  ): Promise<FormValues> {
     const definition = piece.line.formVersion.definition as unknown as FormVersionDefinition;
     const keys = new Set(definition.groups.flatMap((g) => g.fields).map((f) => f.key));
     const current = currentValues(piece, piece.line);
@@ -916,6 +922,7 @@ export class WorkService {
       if (!keys.has(key)) errors.push({ field: `changes/${key}`, message: 'NOT_FOUND' });
     }
     const check = checkFormValues(definition, { ...current, ...changes });
+    await this.orders.checkImages(definition, check.values);
     for (const e of check.errors) {
       if (e.key in changes) errors.push({ field: `changes/${e.key}`, message: e.code });
     }

@@ -1,3 +1,4 @@
+import { LinkedImage } from './FormImage';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -44,7 +45,7 @@ export function ValuesList({
     <dl className="values-list">
       {definition.groups
         .flatMap((g) => g.fields)
-        .filter((f) => shownValues[f.key] !== undefined && f.type !== 'image')
+        .filter((f) => shownValues[f.key] !== undefined)
         .map((f) => {
           const v = shownValues[f.key]!;
           const option = (k: string) => {
@@ -69,7 +70,11 @@ export function ValuesList({
                 {isChanged && <span className="tl-muted"> · {t('work.changed')}</span>}
               </dt>
               <dd>
-                <Ltr>{shown}</Ltr>
+                {f.type === 'image' && typeof v === 'string' ? (
+                  <LinkedImage id={v} label={fieldLabel(f, language)} />
+                ) : (
+                  <Ltr>{shown}</Ltr>
+                )}
               </dd>
             </div>
           );

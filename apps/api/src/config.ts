@@ -90,7 +90,8 @@ export function readConfig(): AppConfig {
     },
     signInRateLimit: Number(process.env.SIGN_IN_RATE_LIMIT ?? 20),
     apiClientRateLimit: Number(process.env.API_CLIENT_RATE_LIMIT ?? 120),
-    webhookAllowPrivate: process.env.WEBHOOK_ALLOW_PRIVATE === 'true',
+    webhookAllowPrivate:
+      process.env.NODE_ENV !== 'production' && process.env.WEBHOOK_ALLOW_PRIVATE === 'true',
     encryptionKey,
     oidc: {
       cookieKeys: required('OIDC_COOKIE_KEYS').split(','),

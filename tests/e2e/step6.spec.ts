@@ -84,6 +84,8 @@ test('an outside test app creates an order', async ({ page, request }) => {
       secret = (await shown.innerText()).trim();
       await page.getByRole('button', { name: 'I have stored it' }).click();
     } else {
+      if (process.env.REQUIRE_WEBHOOK_TEST === 'true')
+        throw new Error('Webhook setup failed in the required delivery test');
       test.info().annotations.push({
         type: 'skipped part',
         description: 'Webhook not checked: set WEBHOOK_ALLOW_PRIVATE=true on this test machine.',

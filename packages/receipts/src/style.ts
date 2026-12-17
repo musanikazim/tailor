@@ -41,6 +41,8 @@ export const RECEIPT_CSS = `
 .rc-values .rc-changed { border-bottom: 0.4mm solid #3b2a26; }
 .rc-values .rc-changed span:first-child { font-weight: 700; }
 .rc-instructions { margin-top: 1.5mm; white-space: pre-wrap; }
+.rc-field-photo { width: 19mm; height: 19mm; object-fit: contain; }
+.rc-footer { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2mm; }
 .rc-foot { margin-top: 3mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; }
 .rc-qr { color: #3b2a26; text-align: center; }
 `;

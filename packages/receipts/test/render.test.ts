@@ -145,3 +145,31 @@ describe('formatting', () => {
     expect(formatDate('2026-12-15T10:00:00.000Z')).toBe('15-12-2026');
   });
 });
+
+it('uses the configured dates and escaped receipt footer on both copies (SHP-1)', () => {
+  const shop = {
+    ...header.shop,
+    receiptFooter: 'Thank you <tag>',
+    dateFormat: 'MM/DD/YYYY' as const,
+  };
+  for (const html of [
+    renderCustomerReceipt({ ...customer, shop }, { labels }),
+    renderTailorReceipt({ ...tailor, shop }, { labels }),
+  ]) {
+    expect(html).toContain('01/15/2027');
+    expect(html).toContain('Thank you &lt;tag&gt;');
+  }
+  expect(formatDate('2027-01-15', 'DD/MM/YYYY')).toBe('15/01/2027');
+  expect(formatDate('2027-01-15', 'YYYY-MM-DD')).toBe('2027-01-15');
+});
+it('renders image fields from the private source map without printing file IDs (FRM-3)', () => {
+  const slip = structuredClone(tailor);
+  slip.garments[0]!.groups[0]!.items.push({
+    label: 'Design',
+    changed: false,
+    value: '',
+    imageFileId: header.orderId,
+  });
+  const html = renderTailorReceipt(slip, { labels, images: { [header.orderId]: '/signed-image' } });
+  expect(html).toContain('src="/signed-image" alt="Design"');
+});

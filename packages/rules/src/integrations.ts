@@ -42,7 +42,7 @@ const SCOPE_PERMISSIONS: Record<ApiScope, PermissionKey[]> = {
   'measurements:read': [],
   'workflow:write': ['work.view_all', 'work.update_status'],
   'payments:read': ['payments.view'],
-  'payments:write': ['payments.view', 'payments.record'],
+  'payments:write': ['payments.record'],
   'forms:read': ['forms.view'],
   'forms:write': ['forms.view', 'forms.manage'],
   'reports:read': ['reports.view', 'dashboard.view'],

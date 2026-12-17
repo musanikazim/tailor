@@ -562,7 +562,8 @@ export interface paths {
      *     payment and saves revision 1. If anything fails, nothing is saved and no
      *     number is used. A repeated request with the same Idempotency-Key gets the
      *     first answer. The response includes the issued number, pieces and updated
-     *     totals including any advance. PDF generation runs after submission and
+     *     totals including any advance only with `payments.view`. Otherwise the
+     *     response is the amount-free work view. PDF generation runs after submission and
      *     is excluded from the two-second target for 50 concurrent users (PRF-2).
      *     Refused with 409 `NO_NUMBER_FORMAT` when the branch has no
      *     number format, and 409 `ORDER_LOCKED` when the order is already submitted.
@@ -746,7 +747,8 @@ export interface paths {
     put?: never;
     /**
      * Record a part payment (PAY-3 to PAY-5)
-     * @description A payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.
+     * @description Requires payments.record and payments.view (both payments:write and payments:read).
+     *     A payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.
      *     A bank transfer needs a reference.
      */
     post: operations['recordPayment'];
@@ -767,7 +769,7 @@ export interface paths {
     put?: never;
     /**
      * Give money back (PAY-6)
-     * @description A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.
+     * @description Requires payments.view as well as payments.refund. A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.
      */
     post: operations['recordRefund'];
     delete?: never;
@@ -787,7 +789,7 @@ export interface paths {
     put?: never;
     /**
      * Correct a mistaken payment or refund with a reversing entry (PAY-7)
-     * @description An entry can be reversed once. A reversal cannot itself be reversed.
+     * @description Requires payments.view as well as payments.reverse. An entry can be reversed once. A reversal cannot itself be reversed.
      */
     post: operations['reversePayment'];
     delete?: never;
@@ -2397,7 +2399,9 @@ export interface components {
     /** @enum {string} */
     PaymentMethod: 'cash' | 'bank_transfer' | 'card' | 'mobile_wallet' | 'other';
     /**
-     * @description Values by field key. A measurement is { "value": "40.25", "unit": "inch" }.
+     * @description Image fields use the UUID returned by POST /files with purpose fabric.
+     *     Only an image from this shop is accepted. Images are never copied.
+     *     Values by field key. A measurement is { "value": "40.25", "unit": "inch" }.
      *     Choices are option keys. Yes or no is true or false. Other fields are text.
      */
     FormValues: {
@@ -2649,6 +2653,9 @@ export interface components {
     /** @enum {string} */
     ReceiptKind: 'customer' | 'tailor';
     ReceiptShop: {
+      /** @enum {string} */
+      dateFormat?: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
+      receiptFooter?: string;
       name: string;
       logoFileId: components['schemas']['Uuid'] | null;
       branchName: string;
@@ -2702,6 +2709,8 @@ export interface components {
         groups: {
           title: string;
           items: {
+            /** @description Shop fabric image. Use the signed file link for display. The text value is empty. */
+            imageFileId?: components['schemas']['Uuid'];
             changed: boolean;
             label: string;
             value: string;
@@ -3051,7 +3060,7 @@ export interface components {
     Cursor: string;
     /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
     IdempotencyKey: string;
-    /** @description Language of the receipt. Defaults to the shop's language. */
+    /** @description Overrides the shop default for this kind of receipt (SHP-6). */
     ReceiptLanguage: components['schemas']['Language'];
     /** @description First day, in the shop's time zone. Defaults to the first of this month. */
     ReportFrom: components['schemas']['Date'];
@@ -4161,7 +4170,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OrderView'];
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
         };
       };
       400: components['responses']['ValidationFailed'];
@@ -4258,7 +4268,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OrderView'];
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
         };
       };
       400: components['responses']['ValidationFailed'];
@@ -4322,7 +4333,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['OrderView'];
+          'application/json':
+            components['schemas']['OrderView'] | components['schemas']['OrderWorkView'];
         };
       };
       400: components['responses']['ValidationFailed'];
@@ -4609,7 +4621,7 @@ export interface operations {
   getCustomerReceipt: {
     parameters: {
       query?: {
-        /** @description Language of the receipt. Defaults to the shop's language. */
+        /** @description Overrides the shop default for this kind of receipt (SHP-6). */
         lang?: components['parameters']['ReceiptLanguage'];
       };
       header?: never;
@@ -4639,7 +4651,7 @@ export interface operations {
   getTailorReceipt: {
     parameters: {
       query?: {
-        /** @description Language of the receipt. Defaults to the shop's language. */
+        /** @description Overrides the shop default for this kind of receipt (SHP-6). */
         lang?: components['parameters']['ReceiptLanguage'];
       };
       header?: never;
@@ -5215,7 +5227,7 @@ export interface operations {
         branchId?: components['parameters']['ReportBranch'];
         /** @description Garment type (a form). Orders with at least one such garment. */
         formId?: components['parameters']['ReportForm'];
-        /** @description Language of the receipt. Defaults to the shop's language. */
+        /** @description Overrides the shop default for this kind of receipt (SHP-6). */
         lang?: components['parameters']['ReceiptLanguage'];
       };
       header?: never;

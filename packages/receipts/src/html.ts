@@ -22,9 +22,12 @@ export function ltr(text: string | number | null | undefined): string {
 }
 
 /** "2027-01-15" -> "15-01-2027", the order people read dates in Pakistan. */
-export function formatDate(date: string | null): string {
+export function formatDate(date: string | null, format?: string): string {
   if (!date) return '';
   const [y, m, d] = date.slice(0, 10).split('-');
+  if (format === 'YYYY-MM-DD') return date.slice(0, 10);
+  if (format === 'MM/DD/YYYY') return `${m}/${d}/${y}`;
+  if (format === 'DD/MM/YYYY') return `${d}/${m}/${y}`;
   return `${d}-${m}-${y}`;
 }
 

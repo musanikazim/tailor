@@ -19,22 +19,51 @@ const LABELS = { en: en.receipt, ur: ur.receipt };
  * printed. Printing is recorded first: a reprint is marked Copy.
  */
 export function PrintPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { id, kind } = useParams() as { id: string; kind: ReceiptKind };
   const [params, setParams] = useSearchParams();
-  const language = (params.get('lang') ?? (i18n.language === 'ur' ? 'ur' : 'en')) as Language;
+  const requested = (params.get('lang') ?? undefined) as Language | undefined;
   const [copy, setCopy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const receipt = useQuery({
-    queryKey: ['receipts', id, kind, language],
+    queryKey: ['receipts', id, kind, requested],
     queryFn: async (): Promise<CustomerReceipt | TailorReceipt> => {
       // The receipt routes can also answer with a PDF; here the JSON is asked for.
-      const options = { params: { path: { id }, query: { lang: language } } };
+      const options = { params: { path: { id }, query: { lang: requested } } };
       return kind === 'customer'
         ? (unwrap(await api.GET('/orders/{id}/receipts/customer', options)) as CustomerReceipt)
         : (unwrap(await api.GET('/orders/{id}/receipts/tailor', options)) as TailorReceipt);
     },
+  });
+  const language = receipt.data?.language ?? 'en';
+  const imageIds =
+    kind === 'tailor' && receipt.data
+      ? [
+          ...new Set(
+            (receipt.data as TailorReceipt).garments.flatMap((g) =>
+              g.groups.flatMap((group) =>
+                group.items.flatMap((item) => (item.imageFileId ? [item.imageFileId] : [])),
+              ),
+            ),
+          ),
+        ]
+      : [];
+  const photos = useQuery({
+    queryKey: ['receipt-images', id, imageIds],
+    enabled: imageIds.length > 0,
+    refetchInterval: 240000,
+    queryFn: async () =>
+      Object.fromEntries(
+        await Promise.all(
+          imageIds.map(async (fileId) => {
+            const link = unwrap(
+              await api.GET('/files/{id}/link', { params: { path: { id: fileId } } }),
+            );
+            return [fileId, link.url];
+          }),
+        ),
+      ),
   });
   const logo = useQuery({
     queryKey: ['files', receipt.data?.shop.logoFileId, 'link'],
@@ -50,6 +79,12 @@ export function PrintPage() {
   async function print() {
     setError(null);
     try {
+      await Promise.all(
+        Array.from(document.querySelectorAll<HTMLImageElement>('.print-sheet img'), (img) =>
+          img.decode(),
+        ),
+      );
+      await document.fonts.ready;
       const result = unwrap(
         await api.POST('/orders/{id}/receipts/{kind}/prints', { params: { path: { id, kind } } }),
       );
@@ -83,8 +118,15 @@ export function PrintPage() {
   }
 
   if (receipt.error) return <Alert kind="error">{errorText(receipt.error)}</Alert>;
-  if (!receipt.data) return null;
-  const options = { labels: LABELS[language], copy, logoSrc: logo.data?.url ?? null };
+  if (photos.error || logo.error)
+    return <Alert kind="error">{errorText(photos.error ?? logo.error)}</Alert>;
+  if (!receipt.data || photos.isLoading || logo.isLoading) return null;
+  const options = {
+    images: photos.data,
+    labels: LABELS[language],
+    copy,
+    logoSrc: logo.data?.url ?? null,
+  };
   const html =
     kind === 'customer'
       ? renderCustomerReceipt(receipt.data as CustomerReceipt, options)

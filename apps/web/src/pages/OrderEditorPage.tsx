@@ -126,7 +126,7 @@ export function OrderEditorPage() {
             nameUr: v.nameUr,
             definition: v.definition as unknown as FormVersionDefinition,
             quantity: String(line.quantity),
-            charge: line.chargePerPiece,
+            charge: line.chargePerPiece ?? '',
             values: line.values as Record<string, unknown>,
             instructions: line.instructions ?? '',
             copy: line.copy,
@@ -138,7 +138,7 @@ export function OrderEditorPage() {
       setCustomer(order.customer);
       setTrialDate(order.trialDate ?? '');
       setDeliveryDate(order.deliveryDate ?? '');
-      setDiscount(order.discount === '0.00' ? '' : order.discount);
+      setDiscount(order.discount === '0.00' ? '' : (order.discount ?? ''));
       setAdvance(order.advance?.amount ?? '');
       setMethod(order.advance?.method ?? 'cash');
       setReference(order.advance?.reference ?? '');

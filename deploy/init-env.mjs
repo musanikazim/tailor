@@ -12,10 +12,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const target = join(root, '.env');
+const shop = process.argv.includes('--shop');
+const target = join(root, shop ? '.env.shop' : '.env');
 
 if (existsSync(target)) {
-  console.log('.env already exists. Nothing was changed.');
+  console.log(target, 'already exists. Nothing was changed.');
   process.exit(0);
 }
 
@@ -53,5 +54,10 @@ for (const [name, value] of Object.entries(values)) {
   text = text.replaceAll(`\${${name}}`, value);
 }
 
-writeFileSync(target, text, { mode: 0o600 });
-console.log('Created .env with new random secrets. Keep it private.');
+if (shop) {
+  text = text
+    .replace('NODE_ENV=development', 'NODE_ENV=production')
+    .replace('PUBLIC_URL=http://localhost:8080', 'SHOP_PORT=8080\nSHOP_URL=http://localhost:8080');
+}
+writeFileSync(target, text, { mode: 0o600, flag: 'wx' });
+console.log('Created', target, 'with new random secrets. Keep it private.');

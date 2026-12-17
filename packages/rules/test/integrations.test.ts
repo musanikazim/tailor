@@ -18,8 +18,9 @@ describe('API scopes (API-3)', () => {
     }
   });
 
-  it('gives amounts only with payments:read or payments:write', () => {
+  it('gives amounts only with payments:read', () => {
     expect(permissionsForScopes(['orders:read', 'orders:write']).has('payments.view')).toBe(false);
+    expect(permissionsForScopes(['payments:write']).has('payments.view')).toBe(false);
     expect(permissionsForScopes(['payments:read']).has('payments.view')).toBe(true);
   });
 

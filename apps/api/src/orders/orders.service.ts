@@ -150,7 +150,7 @@ export class OrdersService {
     actor: Actor,
     copiedLines: Map<string, Prisma.InputJsonValue> = new Map(),
     copiedFromId: string | null = null,
-  ): Promise<OrderView> {
+  ): Promise<OrderView | OrderWorkView> {
     const errors: FieldError[] = [];
     if (!this.canUseBranch(actor.principal, input.branchId)) {
       errors.push({ field: 'branchId', message: 'NOT_ALLOWED' });
@@ -189,11 +189,15 @@ export class OrdersService {
       newValue: copiedFromId ? { copiedFromId } : undefined,
       requestId: actor.requestId,
     });
-    return this.fullView(actor.principal, order.id);
+    return this.get(actor.principal, order.id);
   }
 
   /** Changes a draft. Sending `lines` replaces every line. */
-  async updateDraft(id: string, input: OrderUpdate, actor: Actor): Promise<OrderView> {
+  async updateDraft(
+    id: string,
+    input: OrderUpdate,
+    actor: Actor,
+  ): Promise<OrderView | OrderWorkView> {
     const existing = await this.find(actor.principal, id);
     if (existing.status !== 'draft') throw new AppError('ORDER_LOCKED');
     if (existing.version !== input.version) throw new AppError('VERSION_CONFLICT');
@@ -244,7 +248,7 @@ export class OrdersService {
     });
     const order = await this.reload(id);
     await this.saveTotal(order);
-    return this.fullView(actor.principal, id);
+    return this.get(actor.principal, id);
   }
 
   // ------------------------------------------------------------- submit
@@ -254,7 +258,7 @@ export class OrdersService {
    * Runs in the request's single transaction: if any step fails, nothing is
    * saved and no number is used.
    */
-  async submit(id: string, version: number, actor: Actor): Promise<OrderView> {
+  async submit(id: string, version: number, actor: Actor): Promise<OrderView | OrderWorkView> {
     // Lock the draft first, so two submits of the same order run one after the other.
     await this.db.tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
     const draft = await this.find(actor.principal, id);
@@ -265,7 +269,7 @@ export class OrdersService {
     const errors: FieldError[] = [];
     if (draft.lines.length === 0) errors.push({ field: 'lines', message: 'REQUIRED' });
     if (!draft.deliveryDate) errors.push({ field: 'deliveryDate', message: 'REQUIRED' });
-    draft.lines.forEach((line, i) => {
+    for (const [i, line] of draft.lines.entries()) {
       // Copied values must be checked by a person first (ORD-8).
       if (line.copySource !== null)
         errors.push({ field: `lines/${i}/copiedFromLineId`, message: 'NOT_CONFIRMED' });
@@ -274,9 +278,10 @@ export class OrdersService {
         ...(line.measurements as object),
         ...(line.choices as object),
       });
+      await this.checkImages(definition, check.values);
       for (const e of check.errors)
         errors.push({ field: `lines/${i}/values/${e.key}`, message: e.code });
-    });
+    }
     if (errors.length) throw AppError.validation(errors);
 
     // Pieces: quantity 3 gives 1 of 3, 2 of 3 and 3 of 3 (ORD-2), each given
@@ -375,7 +380,9 @@ export class OrdersService {
       receiptNo: view.receiptNo,
       revision: 1,
     });
-    return view;
+    return actor.principal.permissions.has('payments.view')
+      ? view
+      : toWorkView({ ...prepared, ...saved }, ctx);
   }
 
   // ------------------------------------------------------------- edit after submit
@@ -475,6 +482,7 @@ export class OrdersService {
       if (change.values !== undefined) {
         const definition = versionDefinition(line);
         const check = checkFormValues(definition, change.values);
+        await this.checkImages(definition, check.values);
         for (const e of check.errors)
           errors.push({ field: `${at}/values/${e.key}`, message: e.code });
         const split = splitValues(definition, check.values);
@@ -637,7 +645,11 @@ export class OrdersService {
     const open = order.payments.filter((p) => p.type !== 'reversal' && !reversed.has(p.id));
     if (open.length > 0) {
       throw new AppError('PAYMENTS_EXIST', undefined, undefined, {
-        payments: open.map((p) => ({ id: p.id, type: p.type, amount: p.amount.toFixed(2) })),
+        payments: open.map((p) => ({
+          id: p.id,
+          type: p.type,
+          ...(may.has('payments.view') ? { amount: p.amount.toFixed(2) } : {}),
+        })),
       });
     }
     await this.db.tx.order.update({
@@ -735,6 +747,21 @@ export class OrdersService {
     return principal.allBranches || principal.branchIds.includes(branchId);
   }
 
+  async checkImages(definition: FormVersionDefinition, values: Record<string, FieldValue>) {
+    const ids = new Set<string>();
+    for (const group of definition.groups) {
+      for (const field of group.fields) {
+        const value = values[field.key];
+        if (field.type === 'image' && typeof value === 'string') ids.add(value);
+      }
+    }
+    if (!ids.size) return;
+    const count = await this.db.tx.file.count({
+      where: { shopId: this.db.shopId, purpose: 'fabric', id: { in: [...ids] } },
+    });
+    if (count !== ids.size) throw new AppError('NOT_FOUND');
+  }
+
   private async checkCustomer(id: string, errors: FieldError[]): Promise<void> {
     const customer = await this.db.tx.customer.findUnique({
       where: { id },
@@ -763,17 +790,18 @@ export class OrdersService {
     );
 
     const prepared: PreparedLine[] = [];
-    input.forEach((line, i) => {
+    for (const [i, line] of input.entries()) {
       const at = `lines/${i}`;
       const definition = byId.get(line.formVersionId);
       if (!definition) {
         errors.push({ field: `${at}/formVersionId`, message: 'NOT_FOUND' });
-        return;
+        continue;
       }
       const charge = parseMoney(line.chargePerPiece);
       if (charge === null) errors.push({ field: `${at}/chargePerPiece`, message: 'INVALID' });
 
       const check = checkFormValues(definition, line.values ?? {});
+      await this.checkImages(definition, check.values);
       for (const e of check.errors) {
         if (requireAll || e.code !== 'REQUIRED')
           errors.push({ field: `${at}/values/${e.key}`, message: e.code });
@@ -803,7 +831,7 @@ export class OrdersService {
         deliveryDate,
         copySource: copySource ?? null,
       });
-    });
+    }
     return prepared;
   }
 

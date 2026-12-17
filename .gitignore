@@ -25,3 +25,6 @@ Thumbs.db
 
 # Generated Prisma client
 database/src/generated/
+
+# Private shop snapshots
+/backups/

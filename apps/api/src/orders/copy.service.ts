@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { OrderCopy, OrderLineInput, OrderView } from '@tailor/contract';
+import type { OrderCopy, OrderLineInput, OrderView, OrderWorkView } from '@tailor/contract';
 import type { Prisma } from '@tailor/database';
 import { alteredValues, copyValues, formatMoney, type FormVersionDefinition } from '@tailor/rules';
 import { AppError, type FieldError } from '../common/errors.js';
@@ -20,7 +20,7 @@ export class CopyService {
     private readonly orders: OrdersService,
   ) {}
 
-  async copy(sourceId: string, input: OrderCopy, actor: Actor): Promise<OrderView> {
+  async copy(sourceId: string, input: OrderCopy, actor: Actor): Promise<OrderView | OrderWorkView> {
     // Any order of the shop may be copied: customers and their measurements are
     // shared by all branches (CUS-7). Amounts are copied only from orders of the
     // user's own branches.

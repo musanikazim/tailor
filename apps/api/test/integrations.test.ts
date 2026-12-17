@@ -115,6 +115,12 @@ async function orderWith(apiKey: string) {
     newKey(),
   );
   expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
+  for (const response of [draft, submitted]) {
+    expect(response.body.view).toBe('work');
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /"(totals|balance|paid|advance|discount|chargePerPiece|amount)"/,
+    );
+  }
   return submitted.body;
 }
 

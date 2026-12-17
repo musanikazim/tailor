@@ -22,16 +22,22 @@ x-app-env: &app-env
 services:
   postgres:
     image: postgres:17-alpine
+    entrypoint:
+      [
+        sh,
+        -ec,
+        'cp /init.sql /docker-entrypoint-initdb.d/10-init.sql && chmod 644 /docker-entrypoint-initdb.d/10-init.sql && exec docker-entrypoint.sh postgres',
+      ]
     env_file: .env
     volumes:
       - postgres-data:/var/lib/postgresql/data
       # SQL rather than a shell script, so it works from a Windows checkout too.
-      - ./deploy/postgres/init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
+      - ./deploy/postgres/init-roles.sql:/init.sql:ro
     # Published on this computer only, for running the apps and tests outside Docker.
     ports:
       - '127.0.0.1:5432:5432'
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d tailor']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d tailor']
       interval: 5s
       retries: 20
 

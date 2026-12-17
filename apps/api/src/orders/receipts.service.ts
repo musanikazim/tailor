@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { CustomerReceipt, ReceiptKind, TailorReceipt } from '@tailor/contract';
 import {
@@ -8,6 +9,8 @@ import {
 } from '@tailor/receipts';
 import {
   fieldLabel,
+  readShopSettings,
+  type ShopSettingsJson,
   formatMeasurement,
   formatMoney,
   type FieldValue,
@@ -43,7 +46,7 @@ const PDF_WAIT_MS = 10_000;
 interface Shop {
   name: string;
   logoFileId: string | null;
-  defaultLanguage: Language;
+  settings: ShopSettingsJson;
   unit: MeasurementUnit;
   currency: string;
 }
@@ -71,7 +74,7 @@ export class ReceiptsService {
     if (!principal.permissions.has('orders.view')) throw new AppError('PERMISSION_DENIED');
     const order = await this.submitted(principal, id);
     const shop = await this.shop();
-    const language = lang ?? shop.defaultLanguage;
+    const language = lang ?? shop.settings.customerReceiptLanguage;
     return {
       ...(await this.header(order, shop, language)),
       customerName: order.customer.name,
@@ -94,7 +97,7 @@ export class ReceiptsService {
   async tailor(principal: ShopPrincipal, id: string, lang?: Language): Promise<TailorReceipt> {
     const order = await this.submitted(principal, id);
     const shop = await this.shop();
-    const language = lang ?? shop.defaultLanguage;
+    const language = lang ?? shop.settings.tailorReceiptLanguage;
     const labels = LABELS[language];
     return {
       ...(await this.header(order, shop, language)),
@@ -104,10 +107,12 @@ export class ReceiptsService {
             .groups.map((group) => ({
               title: (language === 'ur' && group.titleUr) || group.titleEn,
               items: group.fields
-                .filter((field) => field.type !== 'image' && values[field.key] !== undefined)
+                .filter((field) => values[field.key] !== undefined)
                 .map((field) => ({
                   label: fieldLabel(field, language),
-                  value: showValue(field, values[field.key]!, shop.unit, labels, language),
+                  ...(field.type === 'image'
+                    ? { imageFileId: String(values[field.key]), value: '' }
+                    : { value: showValue(field, values[field.key]!, shop.unit, labels, language) }),
                   changed: changed.has(field.key),
                 })),
             }))
@@ -202,12 +207,25 @@ export class ReceiptsService {
       kind === 'customer'
         ? await this.customer(principal, id, lang)
         : await this.tailor(principal, id, lang);
-    const key = `shops/${this.db.shopId}/receipts/${id}/r${receipt.revision}/${kind}-${receipt.language}.pdf`;
+    const fingerprint = createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
+    const key = `shops/${this.db.shopId}/receipts/${id}/r${receipt.revision}/${kind}-${receipt.language}-${fingerprint}.pdf`;
     if (await this.storage.exists(key)) return this.storage.read(key);
 
+    const images: Record<string, string> = {};
+    if (kind === 'tailor') {
+      for (const garment of (receipt as TailorReceipt).garments) {
+        for (const item of garment.groups.flatMap((group) => group.items)) {
+          if (!item.imageFileId || images[item.imageFileId]) continue;
+          const src = await this.imageData(item.imageFileId, 'fabric');
+          if (!src) throw new AppError('NOT_FOUND');
+          images[item.imageFileId] = src;
+        }
+      }
+    }
     const options = {
+      images,
       labels: LABELS[receipt.language],
-      logoSrc: await this.logoData(receipt.shop.logoFileId),
+      logoSrc: await this.imageData(receipt.shop.logoFileId, 'logo'),
     };
     const fragment =
       kind === 'customer'
@@ -241,6 +259,8 @@ export class ReceiptsService {
       language,
       shop: {
         name: shop.name,
+        dateFormat: shop.settings.dateFormat,
+        receiptFooter: shop.settings.receiptFooter,
         logoFileId: shop.logoFileId,
         branchName: branch.name,
         address: branch.address,
@@ -252,17 +272,21 @@ export class ReceiptsService {
   }
 
   private async shop(): Promise<Shop> {
-    return this.db.tx.shop.findUniqueOrThrow({
+    const row = await this.db.tx.shop.findUniqueOrThrow({
       where: { id: this.db.shopId },
-      select: { name: true, logoFileId: true, defaultLanguage: true, unit: true, currency: true },
+      select: { name: true, logoFileId: true, settings: true, unit: true, currency: true },
     });
+    return { ...row, settings: readShopSettings(row.settings) };
   }
 
   /** The logo inside the PDF page, so the worker needs no access to storage links. */
-  private async logoData(fileId: string | null): Promise<string | null> {
+  private async imageData(
+    fileId: string | null,
+    purpose: 'fabric' | 'logo',
+  ): Promise<string | null> {
     if (!fileId) return null;
     const file = await this.db.tx.file.findUnique({ where: { id: fileId } });
-    if (!file) return null;
+    if (!file || file.purpose !== purpose) return null;
     const bytes = await this.storage.read(file.storageKey);
     return `data:${file.contentType};base64,${bytes.toString('base64')}`;
   }

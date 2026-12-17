@@ -49,6 +49,11 @@ export class AuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
     const principal = await this.authenticate(req);
     req.principal = principal;
+    if (principal.kind === 'shop' && !principal.client) {
+      const user = principal.userId;
+      await this.checkWindow('staff:' + user, 600);
+      if (req.query.q !== undefined) await this.checkWindow('search:' + user, 120);
+    }
 
     const staffOnly =
       this.reflector.getAllAndOverride<boolean>(STAFF_ONLY_KEY, targets) ||
@@ -188,7 +193,7 @@ export class AuthGuard implements CanActivate {
       throw new AppError('SIGN_IN_REQUIRED');
     }
     if (shop.status !== 'active') throw new AppError('SHOP_BLOCKED');
-    await this.rateLimit(client.id);
+    await this.checkWindow('client:' + client.id, this.config.apiClientRateLimit);
 
     // A token may carry fewer scopes than the client holds; never more.
     const scopes = tokenScopes?.length
@@ -214,11 +219,11 @@ export class AuthGuard implements CanActivate {
   }
 
   /** A simple fixed window per client and minute, shared by all API copies through Redis. */
-  private async rateLimit(clientId: string): Promise<void> {
-    const key = `rate:client:${clientId}:${Math.floor(Date.now() / 60_000)}`;
+  private async checkWindow(subject: string, limit: number): Promise<void> {
+    const key = `rate:${subject}:${Math.floor(Date.now() / 60_000)}`;
     const count = await this.oidc.store.incr(key);
     if (count === 1) await this.oidc.store.expire(key, 120);
-    if (count > this.config.apiClientRateLimit) throw new AppError('RATE_LIMITED');
+    if (count > limit) throw new AppError('RATE_LIMITED');
   }
 }
 

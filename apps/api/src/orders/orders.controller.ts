@@ -188,6 +188,7 @@ export class OrdersController {
     @CurrentUser() principal: ShopPrincipal,
     @RequestId() requestId: string,
   ) {
+    if (!principal.permissions.has('payments.view')) throw new AppError('PERMISSION_DENIED');
     return this.payments.record(id, body, { principal, requestId });
   }
 
@@ -200,6 +201,7 @@ export class OrdersController {
     @CurrentUser() principal: ShopPrincipal,
     @RequestId() requestId: string,
   ) {
+    if (!principal.permissions.has('payments.view')) throw new AppError('PERMISSION_DENIED');
     return this.payments.refund(id, body, { principal, requestId });
   }
 
@@ -259,6 +261,7 @@ export class PaymentsController {
     @CurrentUser() principal: ShopPrincipal,
     @RequestId() requestId: string,
   ) {
+    if (!principal.permissions.has('payments.view')) throw new AppError('PERMISSION_DENIED');
     return this.payments.reverse(id, body.reason, { principal, requestId });
   }
 }

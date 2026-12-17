@@ -140,3 +140,17 @@ describe('openapi.yaml matches the code', () => {
     expect(mismatches).toEqual([]);
   });
 });
+
+it('documents access scopes and example headers for every operation (API-6)', () => {
+  for (const [key, op] of contractOperations()) {
+    expect(op, key).toHaveProperty('x-scopes');
+    expect(op, key).toHaveProperty(
+      'description',
+      expect.stringContaining('Example request headers'),
+    );
+  }
+  expect(contractOperations().get('post /api/v1/orders')).toHaveProperty(
+    'x-scopes',
+    expect.arrayContaining(['orders:write']),
+  );
+});

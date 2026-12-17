@@ -33,7 +33,7 @@ leaks, press **New secret** (the old one stops at once) or **Revoke**.
 | `measurements:read` | See measurement values (without it they come back empty) |
 | `workflow:write`    | Read the work list and move pieces through the stages    |
 | `payments:read`     | See amounts, payments and balances                       |
-| `payments:write`    | Record payments                                          |
+| `payments:write`    | Record payments together with `payments:read`            |
 | `forms:read`        | Read garment forms                                       |
 | `forms:write`       | Change garment forms                                     |
 | `reports:read`      | Read the dashboard and reports                           |

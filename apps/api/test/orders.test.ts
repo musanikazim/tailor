@@ -594,3 +594,84 @@ describe('receipts (RCP-1, RCP-2, RCP-5, acceptance test 2)', () => {
     );
   });
 });
+
+describe('printed settings and form pictures', () => {
+  it('uses separate languages and the latest shop settings on an existing order (SHP-1, SHP-6)', async () => {
+    const order = await submitted();
+    const settings = await admin.get('/api/v1/settings/shop');
+    const saved = await admin.patch('/api/v1/settings/shop', {
+      version: settings.body.version,
+      customerReceiptLanguage: 'en',
+      tailorReceiptLanguage: 'ur',
+      dateFormat: 'MM/DD/YYYY',
+      receiptFooter: 'Thank you',
+    });
+    expect(saved.status).toBe(200);
+    const path = `/api/v1/orders/${order.id}/receipts/`;
+    for (const [kind, language] of [
+      ['customer', 'en'],
+      ['tailor', 'ur'],
+    ]) {
+      const r = await admin.get(path + kind);
+      expect(r.body).toMatchObject({
+        language,
+        shop: { dateFormat: 'MM/DD/YYYY', receiptFooter: 'Thank you' },
+      });
+    }
+    expect((await admin.get(path + 'tailor?lang=en')).body.language).toBe('en');
+  });
+  it('saves a required image for the tailor only and refuses unrelated IDs (FRM-3, SEC-1)', async () => {
+    const field = await admin.post(
+      '/api/v1/fields',
+      { key: 'design_photo', type: 'image', labelEn: 'Design', labelUr: 'ڈیزائن' },
+      newKey(),
+    );
+    expect(field.status, JSON.stringify(field.body)).toBe(201);
+    const form = await admin.post(
+      '/api/v1/forms',
+      {
+        nameEn: 'Photo form',
+        layout: {
+          groups: [
+            { titleEn: 'Style', titleUr: null, fields: [{ key: 'design_photo', required: true }] },
+          ],
+        },
+      },
+      newKey(),
+    );
+    expect(form.status, JSON.stringify(form.body)).toBe(201);
+    const version = await admin.post(
+      `/api/v1/forms/${form.body.id}/versions`,
+      { version: form.body.version },
+      newKey(),
+    );
+    expect(version.status).toBe(201);
+    const body = (id: string) =>
+      threeShirts({
+        lines: [shirtLine({ formVersionId: version.body.id, values: { design_photo: id } })],
+      });
+    expect((await admin.post('/api/v1/orders', body(customerId), newKey())).status).toBe(404);
+    expect((await admin.post('/api/v1/orders', body('bad'), newKey())).status).toBe(400);
+    const file = await ctx.http
+      .post('/api/v1/files')
+      .set('Authorization', `Bearer ${shop.superAdmin.token}`)
+      .set('Idempotency-Key', newKey())
+      .field('purpose', 'fabric')
+      .attach(
+        'file',
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64',
+        ),
+        'sample.png',
+      );
+    expect(file.status, JSON.stringify(file.body)).toBe(201);
+    const order = await submitted(body(file.body.id));
+    const path = `/api/v1/orders/${order.id}/receipts/`;
+    expect((await admin.get(path + 'tailor')).body.garments[0].groups[0].items[0]).toMatchObject({
+      imageFileId: file.body.id,
+      value: '',
+    });
+    expect(JSON.stringify((await admin.get(path + 'customer')).body)).not.toContain(file.body.id);
+  });
+});

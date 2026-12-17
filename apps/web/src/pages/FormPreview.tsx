@@ -1,3 +1,4 @@
+import { FormImage } from './FormImage';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -67,10 +68,17 @@ export function FormFields({
           />
         );
       }
+      case 'image':
+        return (
+          <FormImage
+            label={title}
+            id={typeof value === 'string' ? value : undefined}
+            onChange={(id) => set(field.key, id)}
+            error={problem(field.key)}
+          />
+        );
       case 'number':
       case 'text':
-      case 'image':
-        // Image fields take a photo in the order screen; here the file ID is typed for testing.
         return (
           <TextField
             label={title}
@@ -78,7 +86,6 @@ export function FormFields({
             onChange={(e) => set(field.key, e.target.value)}
             error={problem(field.key)}
             inputMode={field.type === 'number' ? 'decimal' : undefined}
-            hint={field.type === 'image' ? t('forms.imageLater') : undefined}
           />
         );
       case 'note':

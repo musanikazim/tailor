@@ -1,16 +1,19 @@
 openapi: 3.1.0
 info:
   title: Tailor Shop Management API
-  version: 1.0.0-step6
+  version: 1.0.0-rc.1
   description: |
     Public API of the Fintizan Tailor Shop Management System, Release 1.
 
     The web app uses this same API. There are no private endpoints.
 
     Conventions
+    - The served contract includes scope metadata and HTTP request examples.
     - Money and measurements are sent as text, such as "1500.00".
     - Dates are `YYYY-MM-DD`. Times are ISO 8601 in UTC.
     - Lists use `?limit=50&cursor=`, with at most 200 items a page.
+    - Signed-in staff can make up to 600 calls a minute, including at most 120 searches.
+    - Order writes return the work view without payments.view. Recording a payment requires both payments:read and payments:write.
     - Updates send the last `version`. A mismatch returns 409 `VERSION_CONFLICT`.
     - Creating a record needs an `Idempotency-Key` header. A repeated request gets the first result.
     - Errors use RFC 9457 problem details with a stable `code` and the `requestId`.
@@ -968,7 +971,10 @@ paths:
           description: The draft
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrderView' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrderView'
+                  - $ref: '#/components/schemas/OrderWorkView'
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1048,7 +1054,8 @@ paths:
         payment and saves revision 1. If anything fails, nothing is saved and no
         number is used. A repeated request with the same Idempotency-Key gets the
         first answer. The response includes the issued number, pieces and updated
-        totals including any advance. PDF generation runs after submission and
+        totals including any advance only with `payments.view`. Otherwise the
+        response is the amount-free work view. PDF generation runs after submission and
         is excluded from the two-second target for 50 concurrent users (PRF-2).
         Refused with 409 `NO_NUMBER_FORMAT` when the branch has no
         number format, and 409 `ORDER_LOCKED` when the order is already submitted.
@@ -1071,7 +1078,10 @@ paths:
           description: The submitted order
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrderView' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrderView'
+                  - $ref: '#/components/schemas/OrderWorkView'
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1129,7 +1139,10 @@ paths:
           description: The new draft
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrderView' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/OrderView'
+                  - $ref: '#/components/schemas/OrderWorkView'
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -1299,6 +1312,7 @@ paths:
       operationId: recordPayment
       summary: Record a part payment (PAY-3 to PAY-5)
       description: |
+        Requires payments.record and payments.view (both payments:write and payments:read).
         A payment above the outstanding amount is refused with 422 `AMOUNT_TOO_HIGH`.
         A bank transfer needs a reference.
       x-permissions: [payments.record]
@@ -1327,7 +1341,7 @@ paths:
       tags: [Payments]
       operationId: recordRefund
       summary: Give money back (PAY-6)
-      description: A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.
+      description: Requires payments.view as well as payments.refund. A refund above the amount received is refused with 422 `AMOUNT_TOO_HIGH`.
       x-permissions: [payments.refund]
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1354,7 +1368,7 @@ paths:
       tags: [Payments]
       operationId: reversePayment
       summary: Correct a mistaken payment or refund with a reversing entry (PAY-7)
-      description: An entry can be reversed once. A reversal cannot itself be reversed.
+      description: Requires payments.view as well as payments.reverse. An entry can be reversed once. A reversal cannot itself be reversed.
       x-permissions: [payments.reverse]
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -2720,7 +2734,7 @@ components:
             measurements:read: See measurements and choices (empty without it)
             workflow:write: Update work status
             payments:read: See amounts and payments (left out without it)
-            payments:write: Record payments
+            payments:write: Record payments together with payments:read
             forms:read: View measurement forms
             forms:write: Manage measurement forms
             reports:read: Run reports and the dashboard
@@ -2762,7 +2776,7 @@ components:
     ReceiptLanguage:
       name: lang
       in: query
-      description: Language of the receipt. Defaults to the shop's language.
+      description: Overrides the shop default for this kind of receipt (SHP-6).
       schema: { $ref: '#/components/schemas/Language' }
     ReportFrom:
       name: from
@@ -4200,6 +4214,8 @@ components:
     FormValues:
       type: object
       description: |
+        Image fields use the UUID returned by POST /files with purpose fabric.
+        Only an image from this shop is accepted. Images are never copied.
         Values by field key. A measurement is { "value": "40.25", "unit": "inch" }.
         Choices are option keys. Yes or no is true or false. Other fields are text.
       additionalProperties:
@@ -4691,6 +4707,10 @@ components:
       type: object
       required: [name, logoFileId, branchName, address, phones, bankDetails]
       properties:
+        dateFormat:
+          type: string
+          enum: [DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD]
+        receiptFooter: { type: string, maxLength: 500 }
         name: { type: string }
         logoFileId:
           oneOf:
@@ -4813,6 +4833,10 @@ components:
                             type: object
                             required: [label, value, changed]
                             properties:
+                              imageFileId:
+                                description: Shop fabric image. Use the signed file link for display. The text value is empty.
+                                allOf:
+                                  - $ref: '#/components/schemas/Uuid'
                               changed: { type: boolean }
                               label: { type: string }
                               value: { type: string }

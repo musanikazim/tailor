@@ -246,7 +246,11 @@ describe('copying an order (ORD-8 to ORD-10, acceptance test 9)', () => {
       newKey(),
     );
     expect(copy.status, JSON.stringify(copy.body)).toBe(201);
-    expect(copy.body.lines[0].chargePerPiece).toBe('0.00');
+    expect(copy.body.view).toBe('work');
+    expect(copy.body.lines[0]).not.toHaveProperty('chargePerPiece');
+    expect(copy.body).not.toHaveProperty('totals');
+    const saved = await admin.get(`/api/v1/orders/${copy.body.id}`);
+    expect(saved.body.lines[0].chargePerPiece).toBe('0.00');
     expect(copy.body.lines[0].values.shirt_chest.value).toBe('41.5');
   });
 

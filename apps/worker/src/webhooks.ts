@@ -44,7 +44,8 @@ export class WebhookSender {
   private readonly logger = new Logger('Webhooks');
   private readonly key: Buffer;
   /** Only for testing on one machine: lets webhooks reach local addresses. */
-  private readonly allowPrivate = process.env.WEBHOOK_ALLOW_PRIVATE === 'true';
+  private readonly allowPrivate =
+    process.env.NODE_ENV !== 'production' && process.env.WEBHOOK_ALLOW_PRIVATE === 'true';
 
   constructor(private readonly db: WorkerDatabase) {
     const key = Buffer.from(process.env.ENCRYPTION_KEY ?? '', 'base64');
