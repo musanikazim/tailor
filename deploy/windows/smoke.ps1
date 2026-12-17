@@ -1,6 +1,16 @@
 $ErrorActionPreference='Stop'
 $root="C:\Fintizan QA"
 if($env:INSTALL_LOCATION -eq 'default'){$root="$env:ProgramFiles\Fintizan Tailor"}
+if($env:INSTALL_LOCATION -eq 'second-drive'){
+ # Create a new disposable VHD on the hosted runner. Never select a physical disk.
+ if(Test-Path 'R:\'){throw 'Test drive letter occupied'}
+ $file=Join-Path $env:RUNNER_TEMP ("shop-"+[guid]::NewGuid()+".vhdx")
+ $script=Join-Path $env:RUNNER_TEMP 'new-test-volume.txt'
+ @("create vdisk file=""$file"" maximum=6144 type=expandable","select vdisk file=""$file""",'attach vdisk','create partition primary','format fs=ntfs quick label=ShopQA','assign letter=R','exit')|Set-Content $script -Encoding ascii
+ diskpart.exe /s $script
+ if($LASTEXITCODE -ne 0 -or !(Test-Path 'R:\')){throw 'Second NTFS test volume unavailable'}
+ $root='R:\Fintizan\Products\Tailor Shop'
+}
 $env:FINTIZAN_TEST_ROOT=$root
 function Test-Install {
  $arguments=if($env:INSTALL_LOCATION -eq "default" -or (Test-Path "$root\install.log")){"/S"}else{"/S /D=$root"}

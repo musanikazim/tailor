@@ -20,7 +20,8 @@ InstallColors 7A1F3D FBF6EE
 !define MUI_WELCOMEPAGE_TEXT "Set up your shop on this PC.$\r$\n$\r$\nSetup installs the application, local database and backup service. Allow a few minutes for the first startup.$\r$\n$\r$\nIf you are updating, close active counter sessions first. Your shop records stay in place."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckUpgrade
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a new folder under Program Files or directly on a fixed NTFS drive, such as D:\Fintizan Tailor. Use letters, numbers, spaces, underscores or hyphens. This folder holds your application, shop records and backups."
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE ValidateLocation
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a new folder on a fixed NTFS drive, for example E:\Fintizan\Tailor. Keep the full path within 50 characters. Choose your previous folder to reopen existing records. A different folder starts a separate database."
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_INSTFILESPAGE_TITLE "Preparing your shop"
 !define MUI_INSTFILESPAGE_SUBTITLE "Keep this window open while setup unpacks files and checks the local service."
@@ -41,10 +42,24 @@ Function .onInit
   SetRegView 64
   ReadRegStr $Existing HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation"
   StrCmp $Existing "" 0 useExisting
-  IfFileExists "$PROGRAMFILES64\Fintizan Tailor\install.log" 0 done
+  ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\FintizanTailor" "ImagePath"
+  StrCmp $0 "" done
   StrCpy $Existing "$PROGRAMFILES64\Fintizan Tailor"
 useExisting:
   StrCpy $INSTDIR $Existing
+done:
+FunctionEnd
+Function ValidateLocation
+  ${DisableX64FSRedirection}
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\location.ps1" "location.ps1"
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\location.ps1" -Path "$INSTDIR" -CheckOnly'
+  Pop $0
+  Pop $1
+  ${EnableX64FSRedirection}
+  StrCmp $0 0 done
+  MessageBox MB_ICONEXCLAMATION "Please choose another installation folder.$\r$\n$\r$\n$1"
+  Abort
 done:
 FunctionEnd
 Function CheckUpgrade
@@ -75,10 +90,12 @@ Section
   InitPluginsDir
   File "/oname=$PLUGINSDIR\location.ps1" "location.ps1"
   DetailPrint "Checking the installation folder..."
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\location.ps1" -Path "$INSTDIR"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\location.ps1" -Path "$INSTDIR"'
   Pop $0
+  Pop $1
   StrCmp $0 0 valid
-  MessageBox MB_ICONSTOP "Cannot use this folder. Check the setup details and choose a new local folder." /SD IDOK
+  DetailPrint "$1"
+  MessageBox MB_ICONSTOP "Cannot use this folder.$\r$\n$1" /SD IDOK
   SetErrorLevel 1
   Abort
 valid:

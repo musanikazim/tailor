@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        location: [default, custom]
+        location: [default, custom, second-drive]
     env:
       INSTALL_LOCATION: ${{ matrix.location }}
     runs-on: windows-2025
