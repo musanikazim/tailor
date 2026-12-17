@@ -469,6 +469,9 @@
     "pdfNotReady": "The PDF is still being made. Try again in a moment."
   },
   "orders": {
+    "branchRequired": "No branch is assigned. Ask your shop administrator to assign one in Users, then refresh branches here.",
+    "refreshBranches": "Refresh branches",
+    "noBranchWarning": "Without a branch, this user cannot create or copy orders.",
     "addGarment": "Add a garment",
     "advance": "Advance",
     "booked": "Booked",

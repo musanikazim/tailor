@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useOutletContext, useParams } from 'react-router';
 import type { CopySource, Customer, OrderDraft, OrderView, PaymentMethod } from '@tailor/contract';
 import {
   checkFormValues,
@@ -24,7 +24,8 @@ import {
   TextField,
 } from '@tailor/ui';
 import { ApiError, api, errorText, newIdempotencyKey, unwrap } from '../api/client';
-import { can, currentBranchId, useMe } from '../app/me';
+import { can, useMe } from '../app/me';
+import { BranchRequired } from './BranchRequired';
 import i18n from '../i18n';
 import { CustomerForm } from './CustomerForm';
 import { FormFields } from './FormPreview';
@@ -200,10 +201,10 @@ export function OrderEditorPage() {
     return { ...totals, afterAdvance: totals.total - paidNow };
   }, [lines, discount, advance]);
 
-  function body(): OrderDraft {
-    const branchId = currentBranchId(me.data!)!;
+  const branchId = useOutletContext<string | null>();
+  const missingBranch = !orderId && !branchId;
+  function body(): Omit<OrderDraft, 'branchId'> {
     return {
-      branchId,
       customerId: customer!.id,
       trialDate: trialDate || null,
       deliveryDate: deliveryDate || null,
@@ -226,21 +227,22 @@ export function OrderEditorPage() {
   async function saveDraft(): Promise<{ id: string; version: number }> {
     const data = body();
     if (!orderId) {
+      if (!branchId) throw new Error(t('orders.branchRequired'));
       const created = unwrap(
         await api.POST('/orders', {
           params: { header: { 'Idempotency-Key': keys.current.create } },
-          body: data,
+          body: { ...data, branchId },
         }),
       );
       setOrderId(created.id);
       setVersion(created.version);
       return created;
     }
-    const { branchId: _branch, ...changes } = data;
+
     const saved = unwrap(
       await api.PATCH('/orders/{id}', {
         params: { path: { id: orderId } },
-        body: { ...changes, version: version! },
+        body: { ...data, version: version! },
       }),
     );
     setVersion(saved.version);
@@ -294,6 +296,7 @@ export function OrderEditorPage() {
     <>
       <h1 className="page-title">{draftId ? t('orders.editDraft') : t('menu.newOrder')}</h1>
 
+      {missingBranch && <BranchRequired />}
       <CustomerPicker customer={customer} onPick={(c) => (touch(), setCustomer(c))} />
 
       <div className="order-layout">
@@ -505,14 +508,14 @@ export function OrderEditorPage() {
           <div className="tl-row order-actions">
             <Button
               variant="secondary"
-              disabled={busy || !customer}
+              disabled={busy || missingBranch || !customer}
               onClick={() => void run(false)}
             >
               {t('orders.saveDraft')}
             </Button>
             {can(me.data, 'orders.submit') && (
               <Button
-                disabled={busy || !customer || lines.length === 0}
+                disabled={busy || missingBranch || !customer || lines.length === 0}
                 onClick={() => void run(true)}
               >
                 {t('orders.submit')}

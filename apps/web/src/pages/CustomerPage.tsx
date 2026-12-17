@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
 import type { Customer, HistoryOrder, Language } from '@tailor/contract';
 import { Alert, Badge, Button, Card, Ltr, SelectField, TextField } from '@tailor/ui';
 import { api, errorText, newIdempotencyKey, unwrap } from '../api/client';
-import { can, currentBranchId, useMe } from '../app/me';
+import { can, useMe } from '../app/me';
+import { BranchRequired } from './BranchRequired';
 import { CustomerForm } from './CustomerForm';
 import { ValuesList } from './ValuesList';
 
@@ -241,7 +242,7 @@ function HistoryLine({
   canCopy: boolean;
 }) {
   const { t } = useTranslation();
-  const me = useMe();
+  const branchId = useOutletContext<string | null>();
   const navigate = useNavigate();
   const [target, setTarget] = useState(line.form.formId);
   const [key] = useState(newIdempotencyKey);
@@ -252,12 +253,12 @@ function HistoryLine({
     enabled: canCopy,
   });
   const copy = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (targetBranch: string) =>
       unwrap(
         await api.POST('/orders/{id}/copy', {
           params: { path: { id: order.id }, header: { 'Idempotency-Key': `${key}-${target}` } },
           body: {
-            branchId: currentBranchId(me.data!)!,
+            branchId: targetBranch,
             lines: [
               {
                 lineId: line.id,
@@ -293,7 +294,8 @@ function HistoryLine({
           ))}
         </ul>
       )}
-      {canCopy && (
+      {canCopy && !branchId && <BranchRequired />}
+      {canCopy && branchId && (
         <div className="tl-row">
           <SelectField
             label={t('orders.copy.as')}
@@ -304,7 +306,11 @@ function HistoryLine({
               label: language === 'ur' && f.nameUr ? f.nameUr : f.nameEn,
             }))}
           />
-          <Button variant="secondary" onClick={() => copy.mutate()} disabled={copy.isPending}>
+          <Button
+            variant="secondary"
+            onClick={() => copy.mutate(branchId)}
+            disabled={copy.isPending}
+          >
             {t('orders.copy.button')}
           </Button>
         </div>

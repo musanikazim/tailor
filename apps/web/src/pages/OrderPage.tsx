@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import type { OrderView, OrderWorkView, Payment, PaymentMethod } from '@tailor/contract';
 import { formatAmount, formatDate } from '@tailor/receipts';
 import type { Language } from '@tailor/rules';
 import { Alert, Badge, Button, Card, Checkbox, Ltr, SelectField, TextField } from '@tailor/ui';
 import { ApiError, api, errorText, newIdempotencyKey, unwrap } from '../api/client';
-import { can, currentBranchId, useMe } from '../app/me';
+import { can, useMe } from '../app/me';
+import { BranchRequired } from './BranchRequired';
 import { PAYMENT_METHODS } from './OrderEditorPage';
 import { MessageList } from './messages/MessageList';
 import { ValuesList } from './ValuesList';
@@ -323,22 +324,23 @@ function FabricPhoto({
 /** Starts a new draft from this order, every garment copied (ORD-8, acceptance test 9). */
 function CopyButton({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
-  const me = useMe();
+  const branchId = useOutletContext<string | null>();
   const navigate = useNavigate();
   const [key] = useState(newIdempotencyKey);
   const copy = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (targetBranch: string) =>
       unwrap(
         await api.POST('/orders/{id}/copy', {
           params: { path: { id: orderId }, header: { 'Idempotency-Key': key } },
-          body: { branchId: currentBranchId(me.data!)! },
+          body: { branchId: targetBranch },
         }),
       ),
     onSuccess: (draft) => void navigate(`/orders/${draft.id}/edit`),
   });
+  if (!branchId) return <BranchRequired />;
   return (
     <>
-      <Button variant="secondary" onClick={() => copy.mutate()} disabled={copy.isPending}>
+      <Button variant="secondary" onClick={() => copy.mutate(branchId)} disabled={copy.isPending}>
         {t('orders.copy.button')}
       </Button>
       {copy.error && <Alert kind="error">{errorText(copy.error)}</Alert>}

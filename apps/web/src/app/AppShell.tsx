@@ -33,7 +33,9 @@ export function AppShell() {
   }, [me?.language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!me) return null;
-  const selectedBranch = branchId ?? currentBranchId(me);
+  const selectedBranch = me.branches.some((b) => b.id === branchId)
+    ? branchId
+    : currentBranchId(me);
   const menu = menuFor(me);
   // Only the closest item is marked, so New order and Orders are never both lit.
   const activePath = menu
@@ -132,7 +134,7 @@ export function AppShell() {
       </nav>
 
       <main className="shell__main">
-        <Outlet />
+        <Outlet context={selectedBranch} />
       </main>
     </div>
   );

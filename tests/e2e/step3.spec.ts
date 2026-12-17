@@ -18,6 +18,16 @@ test('three shirts are ordered and printed on A5', async ({ page }) => {
     if (auth && r.url().includes('/api/v1/')) token = auth;
   });
 
+  // Exercise a counter session whose branch assignment arrives mid-order.
+  const profile = '**/api/v1/me';
+  await page.route(profile, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), branches: [], allBranches: false },
+    });
+  });
   await signIn(page, 'DEMO1', 'counter1', samplePassword('DEMO1', 'counter1'));
   await waitForShell(page);
   await page.locator('.shell__nav').getByRole('link', { name: 'New order' }).click();
@@ -46,6 +56,12 @@ test('three shirts are ordered and printed on A5', async ({ page }) => {
   await page.getByLabel('Discount').fill('500');
   await page.getByLabel('Advance').fill('1000');
   await expect(page.locator('.totals')).toContainText('4000.00');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  await page.unroute(profile);
+  await page.getByRole('button', { name: 'Refresh branches' }).click();
+  await expect(page.locator('.shell__branch select')).toBeVisible();
+  await expect(page.getByLabel('Quantity')).toHaveValue('3');
   await page.getByRole('button', { name: 'Submit' }).click();
 
   // Submitted: a receipt number, 3,000 outstanding and three pieces.

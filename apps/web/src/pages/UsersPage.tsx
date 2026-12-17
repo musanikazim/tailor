@@ -185,6 +185,9 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
           checked={allBranches}
           onChange={(e) => setAllBranches(e.target.checked)}
         />
+        {!allBranches && branchIds.length === 0 && (
+          <Alert kind="info">{t('orders.noBranchWarning')}</Alert>
+        )}
         {!allBranches && (
           <div className="tl-grid" style={{ marginBlock: '0.5rem 1rem' }}>
             {branches.data?.items.map((branch) => (
