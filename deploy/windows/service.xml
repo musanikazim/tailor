@@ -1,0 +1,16 @@
+<service>
+  <id>FintizanTailor</id>
+  <name>Fintizan Tailor</name>
+  <description>Local Fintizan shop, data and scheduled backups</description>
+  <executable>%BASE%\node.exe</executable>
+  <arguments>server.mjs</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <stopexecutable>%BASE%\node.exe</stopexecutable>
+  <stoparguments>server.mjs stop</stoparguments>
+  <stoptimeout>60 sec</stoptimeout>
+  <logpath>%BASE%\..\Store</logpath>
+  <log mode="roll-by-size"><sizeThreshold>4096</sizeThreshold><keepFiles>4</keepFiles></log>
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="restart" delay="1 min"/>
+  <onfailure action="none"/>
+</service>

@@ -96,11 +96,11 @@ async function main(): Promise<void> {
   const config = readConfig();
   const app = await createApp(config);
   app.enableShutdownHooks();
-  await app.listen(config.port);
+  if(process.env.INTERNAL_BIND) await app.listen(config.port,process.env.INTERNAL_BIND); else await app.listen(config.port);
   new Logger('Api').log(`Listening on port ${config.port}`);
 }
 
 // Start only when run directly, not when imported by the tests.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   await main();
 }

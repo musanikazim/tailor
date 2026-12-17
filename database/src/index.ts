@@ -23,3 +23,4 @@ export function createPrismaClient(connectionString: string, maxConnections = 10
   return new PrismaClient({ adapter });
 }
 export { decryptSecret, encryptSecret, isPublicAddress, keyedHash } from './server-helpers.js';
+export { DiskStorage } from './disk-storage.js';

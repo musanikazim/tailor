@@ -1,0 +1,9 @@
+Fintizan Tailor, Windows x64 preview
+Node.js 26.15.0 https://github.com/nodejs/node/blob/v26.15.0/LICENSE
+PostgreSQL 17.12 https://github.com/theseus-rs/postgresql-binaries/releases/tag/17.12.0
+WinSW 2.12.0 https://github.com/winsw/winsw/blob/v2.12.0/LICENSE.txt
+Redis 7.2.16 Windows port and MSYS2 runtime
+https://github.com/redis-windows/redis-windows/releases/tag/7.2.16
+https://github.com/redis/redis/tree/7.2.16
+https://packages.msys2.org/package/msys2-runtime
+See bundled packages and their notices. This preview is for evaluation.
