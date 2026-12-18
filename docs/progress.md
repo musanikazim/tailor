@@ -1175,3 +1175,42 @@ before live deployment.
 - All five [Windows installation checks](https://github.com/musanikazim/tailor/actions/runs/50131738794)
   passed with a year suffix and continuous numbering, including the
   browser submission, service restart, reinstallation and restore.
+
+## Shared work, phone layouts and Windows package 267a3f9
+
+- WRK-1 through WRK-8. Each submitted piece is available to eligible branch
+  tailors. Accept work starts stitching and records the worker. An explicit
+  assignment reserves a piece. Counter staff share orders in their branches.
+  Counters can handle a fitting or send it to a qualified branch colleague.
+  Approval or an alteration returns the piece to the original tailor. They
+  can accept, forward to another tailor or release it to the branch team.
+  Without a fitting or extra stage, one action records completion and readiness.
+- Counter and delivery staff can collect the balance and deliver. A single
+  ready garment requires no checkbox. Multiple ready pieces keep individual
+  selection. Open work, order and handover screens refresh automatically.
+- RCP-1. Customer receipt bank details keep line breaks. A5 PDF text extraction
+  confirmed four separate bank lines in both language modes.
+- PRF-4. Updated phone navigation, work cards, forms, touch targets and delivery
+  rows. The same application changes apply to rebuilt Docker and cloud services.
+- 417 automated checks passed, including 180 API tests and 8 separate offline
+  prototype tests. Both gateway tests passed. All 19 Chromium scenarios passed,
+  including phone measurement entry, trial return through handover and 15
+  screens at 390, 768 and 1280 pixels in English and Urdu. Build, lint, type
+  checks, tracked-file formatting and regenerated contract checks passed.
+- [Windows verification](https://github.com/musanikazim/tailor/actions/runs/50358084465)
+  passed for default, custom, second drive, drive root and ReFS installations.
+  Checks include the company and product in the EXE, publisher in Installed
+  Apps, the first sign-in shortcut, service restart, reinstall and restore.
+  Start → Fintizan first sign-in opens the per-installation credentials with
+  administrator approval. The distributable contains no shared password.
+- [Windows evaluation package](https://github.com/musanikazim/tailor/releases/tag/windows-267a3f9)
+  includes the installer, first sign-in instructions, both 59-page business
+  guides and checksums. Back up before upgrading and retain the existing path.
+  Windows security prompts may still display Unknown publisher. Signing,
+  physical phones over a live Tailscale connection, camera and printer checks,
+  real messaging providers and shop acceptance remain outside this verification.
+- [Main checks](https://github.com/musanikazim/tailor/actions/runs/50358730039)
+  passed including Docker migration and production dependency checks.
+  [Publication](https://github.com/musanikazim/tailor/actions/runs/50359464181)
+  verified the installer revision and tag, extracted the assembled archive and
+  checked every file. The published ZIP and checksum file digests agree.
