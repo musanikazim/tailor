@@ -1,21 +1,21 @@
 # Fintizan shop operations guide
 
-[Download the printable PDF](../Fintizan-Shop-Guide.pdf) · [Installation and recovery](../shop-install.md) · [اردو رہنما (PDF)](../Fintizan-Shop-Guide-Urdu.pdf)
+[Download the printable PDF](../Fintizan-Shop-Guide.pdf) · [اردو رہنما](../Fintizan-Shop-Guide-Urdu.pdf)
 
 Follow Noor Tailors from setup to a paid order, alteration, repeat sale and end-of-day reconciliation. The screenshots show fictional training records. Use your own codes, dates and receipt numbers.
 
 - [First sign-in and shop setup](#chapter-4)
 - [People, queues and forms](#chapter-13)
 - [Counter sale and receipts](#chapter-19)
-- [Stitching and delivery](#chapter-26)
-- [Alterations and repeat business](#chapter-33)
-- [Corrections and exceptions](#chapter-40)
-- [Management and closing the day](#chapter-46)
-- [Messages and connected systems](#chapter-50)
+- [Stitching and delivery](#chapter-30)
+- [Alterations and repeat business](#chapter-37)
+- [Corrections and exceptions](#chapter-44)
+- [Management and closing the day](#chapter-50)
+- [Messages and connected systems](#chapter-54)
 
 ## Start here
 
-Hosted users need the portal address, shop code and credentials. Go to [Sign in to a shop](#shop-login). For a new local Docker installation, follow the [shop guide](../shop-install.md). On Windows use Docker Desktop with WSL 2. Bootstrap once only.
+Use your own shop code and login. The first administrator can read the private one-time login through Start → Fintizan → Manage shop server → 7.
 
 <a id="chapter-4"></a>
 
@@ -25,13 +25,13 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 
 **Platform administrator**
 
-1. For a new local installation, complete the installation page first. Open http://localhost:8080 on the counter computer. For hosted access, use the address Fintizan supplies.
-2. Tick I am a Fintizan Platform Admin. Leave Shop code empty. Enter platform and the one-time password from the setup terminal.
-3. Choose Sign in. Set a permanent password when asked. Keep this account private.
+1. Open Fintizan Tailor. Choose the platform option only if setting up a new shop.
+2. Leave Shop code blank. Enter platform and the temporary password from your private first sign-in file.
+3. Sign in and change the password. Keep this account separate from shop accounts.
 
 ![Start with the correct sign-in](screens/01-platform.png)
 
-> Already have a shop code? Start at “Sign in to a shop” instead.
+> If you already have a shop code, use the shop sign-in page instead.
 
 ### 02 · Create a client account
 
@@ -247,7 +247,31 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 
 > One line of three identical shirts creates three individually tracked pieces. This example follows one piece.
 
-### 19 · Agree dates and payment
+### 19 · Check the measurement diagram
+
+**Counter staff and tailor**
+
+1. Choose a garment on New order. Check the diagram beside its measurements.
+2. Enter sizes in the displayed unit. Confirm each number with the customer.
+3. Switch the drawing if a custom form needs another shape. The form itself stays unchanged.
+
+![Check the measurement diagram](screens/19-diagram.png)
+
+> The drawing illustrates proportions. Always cut from the confirmed measurements.
+
+### 20 · Preview a fabric on a photo
+
+**Counter staff and tailor**
+
+1. Ask for consent. Open Photo preview and choose a front-facing Customer photo.
+2. Choose Fabric sample to try a pattern. On an order with fabric attached, use the preview beside that piece.
+3. Adjust position, width and height. Choose Remove photos or Close preview when finished.
+
+![Preview a fabric on a photo](screens/20-photo.png)
+
+> Local preview photos are temporary. The pattern illustrates colour and cannot predict drape or fit.
+
+### 21 · Agree dates and payment
 
 **Counter staff**
 
@@ -255,11 +279,23 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Enter Discount 100 and Advance 400. Select Cash. For bank transfer enter the required reference.
 3. Check the amount with Ali. Save draft to pause without issuing a number. When details and cash agree, select Submit once.
 
-![Agree dates and payment](screens/19-totals.png)
+![Agree dates and payment](screens/21-totals.png)
 
 > PKR 1,500 less 100 gives 1,400. After the 400 advance, Ali owes 1,000.
 
-### 20 · Confirm the submitted order
+### 22 · Return cash change
+
+**Counter staff and tailor**
+
+1. For a separate cash example, the total is 1,400 and the customer hands over 2,000.
+2. Enter 2000 as cash. Check that Applied to invoice is 1,400 and Change to return is 600.
+3. Confirm the transaction once and return 600. Check the outstanding balance before handing over the garment.
+
+![Return cash change](screens/22-change.png)
+
+> Only the applied amount is recorded. Bank and card payments must stay within the balance.
+
+### 23 · Confirm the submitted order
 
 **Counter staff**
 
@@ -267,11 +303,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Record NT/001 on the garment bag. Give the customer their receipt and send the tailor slip with the fabric.
 3. If the screen stops responding after submission, search Orders before trying again. A submitted order needs an authorized revision to change details.
 
-![Confirm the submitted order](screens/20-submitted.png)
+![Confirm the submitted order](screens/23-submitted.png)
 
 > Use your actual receipt number throughout. NT/001 is the number from this example.
 
-### 21 · Issue the customer receipt
+### 24 · Issue the customer receipt
 
 **Counter staff**
 
@@ -279,11 +315,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Verify the total, paid and outstanding amounts. The customer copy omits the detailed measurement sheet.
 3. Choose Print for the customer or Share PDF using the approved destination. Use Back to return to the order.
 
-![Issue the customer receipt](screens/21-customerprint.png)
+![Issue the customer receipt](screens/24-customerprint.png)
 
 > Treat a second print as a reprint. Never create a second order to replace a lost receipt.
 
-### 22 · Send the tailor slip
+### 25 · Send the tailor slip
 
 **Counter staff**
 
@@ -291,15 +327,27 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Check the receipt number, garment, measurements, instructions and due date. Verify the copy has no prices or payment figures.
 3. Print or share the slip with the assigned tailor only. Match the number to the fabric before release.
 
-![Send the tailor slip](screens/22-slipur.png)
+![Send the tailor slip](screens/25-slipur.png)
 
 > The QR code leads to an order requiring access. The printed measurements are still private.
 
-<a id="chapter-26"></a>
+### 26 · Offer or reserve a garment
+
+**Counter staff and tailor**
+
+1. Leave a garment unassigned for the branch team. A tailor opens My work and selects Unassigned.
+2. Choose Accept work to reserve it. Open Mine to start stitching. Check the stitcher name before pressing Start.
+3. For a specific tailor, Counter opens the submitted order and chooses Assign tailor, selects a name and saves.
+
+![Offer or reserve a garment](screens/26-queue.png)
+
+> Stitched by records a name. Changing an existing assignment requires permission.
+
+<a id="chapter-30"></a>
 
 ## Stitching and delivery
 
-### 23 · Start a piece
+### 27 · Start a piece
 
 **Tailor**
 
@@ -307,11 +355,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Check the garment, piece number, due date and measurements. Choose Move to In stitching for the piece you are taking.
 3. Verify Stitched by shows the actual stitcher. Choose Start and open Mine.
 
-![Start a piece](screens/23-workstart.png)
+![Start a piece](screens/27-workstart.png)
 
 > If someone else has already taken the piece, refresh and confirm the current assignment before sewing.
 
-### 24 · Finish stitching
+### 28 · Finish stitching
 
 **Tailor**
 
@@ -319,11 +367,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. After stitching, inspect the work and select Move to Stitched on that piece.
 3. Check that it has left your active queue. Return the matching garment and slip to the next person.
 
-![Finish stitching](screens/24-workmine.png)
+![Finish stitching](screens/28-workmine.png)
 
 > For a multi-piece order update each piece separately. Completing one shirt does not complete the other shirts.
 
-### 25 · Check fit and mark ready
+### 29 · Check fit and mark ready
 
 **Counter or finishing staff**
 
@@ -331,11 +379,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. For a poor fit choose Alteration and record the changes. For an accepted fit or the no-trial example, inspect the finish and select Finalize.
 3. After pressing, packing and confirming the pickup location, choose Ready for delivery. Check Delivery for the ready piece.
 
-![Check fit and mark ready](screens/25-final.png)
+![Check fit and mark ready](screens/29-final.png)
 
 > Ready means available for pickup. Record the handover only when the customer takes the garment.
 
-### 26 · Find an order at pickup
+### 30 · Find an order at pickup
 
 **Counter staff**
 
@@ -343,11 +391,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. If camera reading is unavailable, type the complete number including the separator and choose Find.
 3. Confirm the customer and piece before payment. Without a slip, search Orders by name or phone and verify identity.
 
-![Find an order at pickup](screens/26-scan.png)
+![Find an order at pickup](screens/30-scan.png)
 
 > A localhost installation works on its own computer. For a separate phone, use the shop’s configured HTTPS portal.
 
-### 27 · Prepare the handover
+### 31 · Prepare the handover
 
 **Delivery staff**
 
@@ -355,11 +403,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Choose Hand over on the correct row. Match each bag to the piece list, including its position in the quantity.
 3. Tick only the pieces leaving the shop. For a partial pickup, leave the remaining pieces unticked.
 
-![Prepare the handover](screens/27-delivery.png)
+![Prepare the handover](screens/31-delivery.png)
 
 > A piece missing from Delivery may still need stitching, fitting, finishing or the ready action.
 
-### 28 · Collect the outstanding balance
+### 32 · Collect the outstanding balance
 
 **Authorized cashier**
 
@@ -367,11 +415,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. In Take a payment enter 1000 and choose Cash. Check the method and amount, then choose Record payment once.
 3. Wait for the balance to refresh. If unsure whether it saved, review the payment history before entering anything again.
 
-![Collect the outstanding balance](screens/28-payment.png)
+![Collect the outstanding balance](screens/32-payment.png)
 
 > For a customer requesting credit, refer to an authorized manager. Never record a fictitious cash payment.
 
-### 29 · Release the garment
+### 33 · Release the garment
 
 **Delivery staff**
 
@@ -379,15 +427,15 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Choose Hand over ticked pieces as you release the shirt. Reopen NT/001 in Orders.
 3. Confirm Closed and review the handover in History. For a partial delivery, check the remaining pieces and their dates.
 
-![Release the garment](screens/29-tick.png)
+![Release the garment](screens/33-tick.png)
 
 > The first sale now has two payments, 400 and 1,000. Together they cover the discounted price of PKR 1,400.
 
-<a id="chapter-33"></a>
+<a id="chapter-37"></a>
 
 ## Alterations and repeat business
 
-### 30 · Reopen a returned shirt
+### 34 · Reopen a returned shirt
 
 **Owner or authorized staff**
 
@@ -395,11 +443,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Agree a new delivery date. Include a new trial only if required. Enter the agreed alteration charge of PKR 300.
 3. Change Chest to 43. Leave unchanged values alone. Review the request and choose Send back to the tailor.
 
-![Reopen a returned shirt](screens/30-alter.png)
+![Reopen a returned shirt](screens/34-alter.png)
 
 > A returned garment is an alteration. Keep the first sale and its measurements on record.
 
-### 31 · Check the new balance
+### 35 · Check the new balance
 
 **Owner or cashier**
 
@@ -407,11 +455,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. The first sale was PKR 1,400. The alteration adds 300, so the new total is 1,700. The first two payments remain recorded.
 3. Check that 1,400 is paid and 300 remains. Give the tailor the updated instructions.
 
-![Check the new balance](screens/31-ledger.png)
+![Check the new balance](screens/35-ledger.png)
 
 > If the figures differ, inspect the alteration and payment rows before accepting more money.
 
-### 32 · Restitch the changed measurement
+### 36 · Restitch the changed measurement
 
 **Tailor**
 
@@ -419,11 +467,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Look for the highlighted change. The chest was 42 inches and must now be 43. Confirm before cutting or stitching.
 3. Choose Move to In stitching, verify the stitcher and select Start. Once complete, move the piece to Stitched from Mine.
 
-![Restitch the changed measurement](screens/32-again.png)
+![Restitch the changed measurement](screens/36-again.png)
 
 > Use the changed measurement for this alteration. Retain the original for comparison.
 
-### 33 · Complete the second pickup
+### 37 · Complete the second pickup
 
 **Counter and delivery staff**
 
@@ -431,11 +479,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. In Delivery choose Hand over. Collect only the remaining PKR 300 and record the payment with the correct method.
 3. Confirm zero outstanding, select the shirt and choose Hand over ticked pieces. Check that the order closes again.
 
-![Complete the second pickup](screens/33-payment2.png)
+![Complete the second pickup](screens/37-payment2.png)
 
 > The original advance and first pickup payment are still valid. Do not collect PKR 1,700 again.
 
-### 34 · Verify the full history
+### 38 · Verify the full history
 
 **Owner**
 
@@ -443,11 +491,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Locate the alteration request, the second stitching cycle and the second handover. Compare dates and staff names.
 3. Check Payments for three entries of 400, 1,000 and 300. Confirm total paid 1,700 and balance 0.
 
-![Verify the full history](screens/34-timeline.png)
+![Verify the full history](screens/38-timeline.png)
 
 > Two genuine handovers belong to one order when an already delivered garment comes back for alteration.
 
-### 35 · Start a repeat order
+### 39 · Start a repeat order
 
 **Counter staff**
 
@@ -455,11 +503,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Read the earlier changes with Ali. Confirm which shirt fits best. Choose the desired form under Copy as.
 3. Select Copy to new order. Review the new draft before giving a delivery commitment.
 
-![Start a repeat order](screens/35-history.png)
+![Start a repeat order](screens/39-history.png)
 
 > The previous order stays closed. Use this path when the customer wants a new garment.
 
-### 36 · Confirm copied values
+### 40 · Confirm copied values
 
 **Counter staff**
 
@@ -467,15 +515,15 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Complete empty fields and select Values checked. Enter a fresh delivery date and verify quantity, price, discount and advance independently.
 3. Submit after confirmation. The example repeat is NT/002, one shirt at PKR 1,500 with no advance.
 
-![Confirm copied values](screens/36-copy.png)
+![Confirm copied values](screens/40-copy.png)
 
 > This repeat order is separate from NT/001. The cancellation example below uses NT/002 only.
 
-<a id="chapter-40"></a>
+<a id="chapter-44"></a>
 
 ## Corrections and exceptions
 
-### 37 · Revise a submitted order
+### 41 · Revise a submitted order
 
 **Authorized manager**
 
@@ -483,11 +531,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Enter a clear Reason. Review the changes and select Save changes. Check the revision and the updated tailor slip.
 3. Tell the person holding the old slip to replace it. For delivered garments use Alteration when correcting fit.
 
-![Revise a submitted order](screens/37-reason.png)
+![Revise a submitted order](screens/41-reason.png)
 
 > If another person changed the order, reload and review their change before reapplying yours.
 
-### 38 · Pause work safely
+### 42 · Pause work safely
 
 **Supervisor**
 
@@ -495,11 +543,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Tell the person responsible for resolving the hold. Review the promised date with the customer if necessary.
 3. Use Resume when work can continue. If the last stage was marked incorrectly, an authorized user can use Undo last step where offered and give a reason.
 
-![Pause work safely](screens/38-hold.png)
+![Pause work safely](screens/42-hold.png)
 
 > A hold is temporary. It preserves the piece for later work.
 
-### 39 · Cancel remaining work
+### 43 · Cancel remaining work
 
 **Authorized manager**
 
@@ -507,11 +555,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Enter a reason. Tick Fabric returned to the customer only after return. For started work enter the amount the shop keeps for each affected piece.
 3. Review the financial effect before confirming Cancel order. Already handed-over pieces stay delivered.
 
-![Cancel remaining work](screens/39-cancel.png)
+![Cancel remaining work](screens/43-cancel.png)
 
 > In this exercise Ali withdrew before cutting and paid no advance on NT/002. There is no money to return.
 
-### 40 · Check a cancellation
+### 44 · Check a cancellation
 
 **Manager or cashier**
 
@@ -519,11 +567,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Review the new totals and any refund due. Return money through the payment section when appropriate.
 3. For an order entered entirely by mistake, use Delete order only with permission and after reversing its payments. Keep the reason on record.
 
-![Check a cancellation](screens/40-cancelled.png)
+![Check a cancellation](screens/44-cancelled.png)
 
 > Deleting an erroneous entry hides it. Its issued number is never reused.
 
-### 41 · Find an earlier transaction
+### 45 · Find an earlier transaction
 
 **Counter staff**
 
@@ -531,11 +579,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Select the receipt number to inspect the order, payments and piece history. Confirm its status before making changes.
 3. For a saved draft, reopen the draft to continue the same sale. For a submitted order, open the existing record to reprint.
 
-![Find an earlier transaction](screens/41-orders.png)
+![Find an earlier transaction](screens/45-orders.png)
 
 > The two orders for Ali show different outcomes. NT/001 closed after delivery. NT/002 was cancelled before stitching.
 
-### 42 · Refund or correct a payment
+### 46 · Refund or correct a payment
 
 **Authorized cashier**
 
@@ -543,51 +591,51 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Choose Refund once. Verify the payment record and balance. A refund can change the amount still owed.
 3. For an incorrect entry instead, select Reverse beside the exact payment and provide the reason. Verify the reversing entry before recording the correct one.
 
-![Refund or correct a payment](screens/42-refund.png)
+![Refund or correct a payment](screens/46-refund.png)
 
 > The screen illustrates available actions. No refund or reversal was made against the completed training sale.
 
-<a id="chapter-46"></a>
+<a id="chapter-50"></a>
 
 ## Management and closing the day
 
-### 43 · Review daily operations
+### 47 · Review daily operations
 
 **Owner**
 
-1. Open Dashboard. Select Today for closing or choose a date range. Check branch and garment filters before comparing totals.
-2. Review pending orders, stitching, trials, ready items and overdue pieces. Assign follow-up to a named employee.
-3. Compare order value, advances, payments received and outstanding balances. Open a figure to see supporting records.
+1. Sign in as Owner. Check net collections for today and this month. Select either figure to open the payment rows.
+2. Choose a branch and garment. The two cards keep their calendar periods when you filter other dates.
+3. Review work due now and outstanding balances. Net collections include refunds and reversals.
 
-![Review daily operations](screens/43-dashboard.png)
+![Review daily operations](screens/47-dashboard.png)
 
-> This snapshot precedes cancellation of NT/002. It shows 1,700 received and 1,500 still outstanding on the repeat order.
+> A shop admin can open Reports and dashboard access to enable viewing. This is logged and owners are notified.
 
-### 44 · Reconcile cash and export
+### 48 · Reconcile cash and export
 
 **Owner or cashier**
 
-1. Open Payments received from Dashboard or Payment collections in Reports. Match dates and branch to your shift.
-2. Compare each row to receipts and cash or bank records. The three cash payments on NT/001 total PKR 1,700. Count the advance only once.
-3. Check Outstanding payments for balances still due. Use Print, Save as Excel or Save as PDF if authorized. Store exports securely.
+1. Choose Reports and select Payment collections. The highlighted tab shows your current report.
+2. Check branch, garment and dates. Match payments, refunds and reversals against the till. Count advances once.
+3. Use Print or, if authorized, Save as Excel or Save as PDF. Store exports securely.
 
-![Reconcile cash and export](screens/44-report.png)
+![Reconcile cash and export](screens/48-report.png)
 
-> Payment collections measure money received. Order value includes sales that may still be unpaid.
+> The screenshot shows multiple training orders. Your figures will differ.
 
-### 45 · Investigate a discrepancy
+### 49 · Investigate a discrepancy
 
 **Owner or auditor**
 
-1. Start with the order’s History and Payments. Note the receipt number, time and staff member.
-2. Open Audit log. Compare When, Who, Action, Reason and Change with the transaction. Review sensitive changes with the responsible manager.
-3. Correct mistakes through the appropriate revision, refund or reversal action. Record any unresolved discrepancy before closing.
+1. Open Audit log. Find the event by time, staff member and receipt.
+2. Read the action and the labeled values. A payment shows the amount and balance when permitted.
+3. Check the order history before recording a correction. Enter the reason and verify the new entry.
 
-![Investigate a discrepancy](screens/45-audit.png)
+![Investigate a discrepancy](screens/49-audit.png)
 
-> Use a named login for each employee so actions can be traced to the right person.
+> The log is read-only. Private identifiers and technical details are omitted.
 
-### 46 · Switch between Urdu and English
+### 50 · Switch between Urdu and English
 
 **All staff**
 
@@ -595,15 +643,15 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Confirm that the selected branch and customer are still correct. Use English in the top bar to switch back.
 3. Choose the document language separately on the receipt page. Changing the screen language does not translate customer-entered names or notes.
 
-![Switch between Urdu and English](screens/46-urdu.png)
+![Switch between Urdu and English](screens/50-urdu.png)
 
 > The example shows the same owner dashboard in Urdu. Staff can keep their preferred language for later visits.
 
-<a id="chapter-50"></a>
+<a id="chapter-54"></a>
 
 ## Messages and connected systems
 
-### 47 · Choose message channels
+### 51 · Choose message channels
 
 **Shop administrator**
 
@@ -611,11 +659,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Verify consent on the customer record. Select the channel and trial reminder time, then save.
 3. Check delivery in Messages. Investigate failures there. Never resubmit a sale to retry a message.
 
-![Choose message channels](screens/47-messages0.png)
+![Choose message channels](screens/51-messages0.png)
 
 > This release uses a test provider for SMS and WhatsApp. A test result does not establish that a real phone received a message.
 
-### 48 · Check message wording
+### 52 · Check message wording
 
 **Shop administrator**
 
@@ -623,11 +671,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Use the supported placeholders exactly as displayed. Check both languages and save.
 3. In Send test choose the message type, enter an approved test destination and select Send test. Review the result before enabling channels.
 
-![Check message wording](screens/48-wording.png)
+![Check message wording](screens/52-wording.png)
 
 > Keep unnecessary customer details out of reminders. Respect opt-outs.
 
-### 49 · Grant external access
+### 53 · Grant external access
 
 **Integration administrator**
 
@@ -635,11 +683,11 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Enter a descriptive name. Limit addresses and set an expiry where appropriate. Select only the access needed by that system.
 3. Choose Create. Transfer the one-time secret securely to the authorized integrator. Verify access with test records and revoke it when retired.
 
-![Grant external access](screens/49-client.png)
+![Grant external access](screens/53-client.png)
 
 > Normal counter work requires no API credentials. Never put a secret in a screenshot or staff handout.
 
-### 50 · Monitor webhook delivery
+### 54 · Monitor webhook delivery
 
 **Integration administrator**
 
@@ -647,7 +695,7 @@ Hosted users need the portal address, shop code and credentials. Go to [Sign in 
 2. Select Create. Give the signing secret privately to the integrator and have them verify signatures before accepting events.
 3. Trigger a test event and review Recent webhook deliveries for status and attempts. Investigate failures with the receiver.
 
-![Monitor webhook delivery](screens/50-hook.png)
+![Monitor webhook delivery](screens/54-hook.png)
 
 > Finish the shift by resolving open exceptions, confirming the day’s totals and signing out of shared devices.
 

@@ -1,0 +1,25 @@
+FINTIZAN TAILOR | FIRST SIGN-IN
+
+New Windows shop server
+1. Open Start > Fintizan > Manage shop server. Approve the Windows administrator request.
+2. Enter 7 to read the private sign-in details created on this computer.
+   The protected file is Store\first.txt in your installation folder.
+3. Open Fintizan Tailor or http://127.0.0.1:17480 on that computer.
+4. Select the platform administrator option. Leave Shop code empty.
+   Username: platform
+   Password: use the unique temporary password shown in step 2.
+5. Sign in, change the password and store it privately. Create the shop and
+   give its administrator the shop code, username and temporary password privately.
+
+Existing shop
+Use your existing shop code and personal login. Do not use the platform option.
+An upgrade keeps existing accounts and data. Before upgrading, back up using
+Start > Fintizan > Manage shop server > 2. Keep a separate copy of that backup.
+Use the same installation folder. You do not need to uninstall.
+
+پہلی بار داخلہ
+ونڈوز میں Start > Fintizan > Manage shop server کھولیں اور 7 منتخب کریں۔
+پلیٹ فارم کا اختیار منتخب کریں۔ دکان کا کوڈ خالی چھوڑیں۔
+صارف نام platform اور اسی کمپیوٹر کا عارضی پاس ورڈ استعمال کریں۔
+پہلی بار پاس ورڈ بدلیں۔ عملے کو الگ کھاتے دیں۔
+موجودہ دکان کے لیے اپنا کوڈ اور ذاتی کھاتہ استعمال کریں۔
