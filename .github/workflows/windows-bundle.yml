@@ -12,15 +12,21 @@ jobs:
         with:
           ref: 8a30f2028846b2a7ce39b8e4ccdc26c3fd4f94f5
           persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50358084465
+          name: Windows-setup
+          path: installer
       - name: Verify tested revision and assemble the client package
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          trap 'echo "::error::Package failed at line $LINENO"' ERR
           run=50358084465
           test "$(gh api repos/$GH_REPO/actions/runs/$run --jq '.head_sha + ":" + .conclusion')" = '267a3f9b827419968159045a5daa73bd1f95c1a4:success'
-          gh run download "$run" --name Windows-setup --dir installer
           mkdir bundle
           cp installer/Fintizan-Tailor-Setup.exe bundle/
           cp docs/{Fintizan-Shop-Guide.pdf,Fintizan-Shop-Guide-Urdu.pdf,First-sign-in.txt} bundle/
@@ -29,11 +35,20 @@ jobs:
           unzip -q "$zipfile" -d verify
           (cd verify && sha256sum --check SHA256SUMS.txt)
           sha256sum "$zipfile" > "$zipfile.sha256"
+      - name: Publish the verified ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          zipfile=Fintizan-Tailor-Windows-267a3f9.zip
+          test "$(gh api repos/$GH_REPO/git/ref/tags/windows-267a3f9 --jq .object.sha)" = "$(git rev-parse HEAD)"
+          trap 'sed -E "s@https?://[^ ]+@[url]@g" publish.log | tail -5 | cut -c1-300 | sed "s/^/::error::/"' ERR
           gh release create windows-267a3f9 "$zipfile" "$zipfile.sha256" \
-            --target "$(git rev-parse HEAD)" --prerelease \
+            --verify-tag --prerelease \
             --title 'Fintizan Tailor for Windows · Release 1 candidate 267a3f9' \
             --notes 'Download the Windows ZIP under Assets. Extract it and read First-sign-in.txt. Includes Windows Setup, English and Urdu shop guides and checksums. Back up shop data before upgrading.
 
           Shared garment queues, fitting handoffs, phone layouts, single-piece delivery, multiline bank details and the Fintizan first sign-in shortcut are included. Use the updated server images for Docker and cloud deployments.
 
-          The unsigned installer passed five automated Windows Server installation checks. Interactive desktop and physical camera checks remain open. Messaging uses test providers.'
+          The unsigned installer passed five automated Windows Server installation checks. Interactive desktop and physical camera checks remain open. Messaging uses test providers.' 2>publish.log
