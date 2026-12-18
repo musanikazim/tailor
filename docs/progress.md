@@ -2,10 +2,14 @@
 
 ## Release 1 handoff · 18 December 2026
 
-**Hold for final packaging.** The latest application commit is `8120fc8`
-on `release-1/windows`. The previous checkpoint on `main` was `4d78c97`.
-Use the working branch until the release is merged. Do not distribute an older
-setup file with this version's instructions.
+**Windows release candidate ready for download.** Application commit
+`8120fc8` and guide commit `89969f8` are included in the main branch
+release. The code is shared between Windows, Docker and hosted deployments.
+Use the [Windows build artifact](https://github.com/musanikazim/tailor/actions/runs/50200880701/artifacts/17182948916)
+for the workflow-built installer. The separate local distribution ZIP
+`Fintizan-Tailor-Windows-8120fc8.zip` includes the unsigned installer,
+[English](Fintizan-Shop-Guide.pdf) and [Urdu](Fintizan-Shop-Guide-Urdu.pdf)
+guides, [first sign-in](First-sign-in.txt) and SHA-256 checksums.
 
 ### Implemented and pushed
 
@@ -40,30 +44,21 @@ setup file with this version's instructions.
   controls, audit display, collection links and 15 pages at three widths in
   English and Urdu. Earlier failed browser checks were corrected and rerun.
 - [Windows build and installation checks](https://github.com/musanikazim/tailor/actions/runs/50200880701)
-  built successfully. At this checkpoint the five Windows Server jobs were
-  pending. The local unsigned setup payload passed archive integrity and
-  file comparisons for the API, web and worker. It is a separate build.
-- In the current workspace the logs are in `/tmp/qa-suite`, `/tmp/lastsuite`,
-  `/tmp/lasttype`, `/tmp/lastlint`, `/tmp/lastbuild` and `/tmp/qapack`.
-  These are temporary. Reproduce with `pnpm build`, `pnpm lint`,
-  `pnpm typecheck`, `pnpm test`, `node --test tests/windows-gateway.test.mjs`
-  and `pnpm test:e2e` against a running seeded test stack. Use test data only.
+  passed on all five Windows Server configurations (default, custom,
+  second drive, drive root and ReFS). The local unsigned installer uses
+  the same source revision but is a separate build. The payload archive
+  passed integrity checks and comparisons against 80 API, 48 web and 9
+  worker files. The distribution ZIP and checksums passed verification.
+- Both application guides contain 58 pages and 54 illustrated steps.
+  Layout checks found no page overlaps. The PDFs exclude installation
+  infrastructure instructions. The temporary password is unique per
+  installation. Open Start → Fintizan → Manage shop server → 7 to view
+  it privately. Back up with option 2 before upgrading an existing shop.
+- Reproduce with `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
+  `node --test tests/windows-gateway.test.mjs` and `pnpm test:e2e`
+  against a seeded test stack. Build Windows through the Windows workflow.
 
-### Remaining work in order
-
-1. Confirm all Windows jobs and inspect any failures. Rebuild with
-   `deploy/windows/build.sh` or the Windows workflow if code changes.
-2. Finish application-only English and Urdu PDFs with screenshots. The older
-   PDFs include infrastructure material. Replace it with first sign-in,
-   branch setup, garment and photo preview, cash change, assignment, reports
-   and audit instructions. The temporary render sources are `/tmp/render.cjs`,
-   `/tmp/urdu.cjs`, `/tmp/pages`, `/tmp/pages-ur`, `/tmp/book` and `/tmp/ur`.
-3. Bundle the verified EXE, both guides, checksums and first-sign-in text.
-   A fresh Windows installation creates its own random password under
-   `Store/first.txt`. Open Start → Fintizan → Manage shop server → 7.
-   Never bundle a universal password. Back up with option 2 before upgrades.
-4. Verify the archive, update this status and merge to main after checks pass.
-   Record the exact download location and identify any unverified checks.
+### Outstanding before unconditional client rollout
 
 Interactive Windows desktop installation and real-device camera checks are
 unverified. Code signing is outstanding. Live messaging accounts have not been
