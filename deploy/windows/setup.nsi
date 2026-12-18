@@ -3,6 +3,14 @@ Unicode True
 !include "LogicLib.nsh"
 Name "Fintizan Tailor"
 OutFile "${OUTPUT}"
+VIProductVersion "1.0.0.0"
+VIAddVersionKey /LANG=1033 "CompanyName" "Fintizan"
+VIAddVersionKey /LANG=1033 "ProductName" "Fintizan Tailor"
+VIAddVersionKey /LANG=1033 "FileDescription" "Fintizan Tailor Setup"
+VIAddVersionKey /LANG=1033 "OriginalFilename" "Fintizan-Tailor-Setup.exe"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright Fintizan"
+VIAddVersionKey /LANG=1033 "ProductVersion" "1.0.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.0.0.0"
 RequestExecutionLevel admin
 InstallDir "$PROGRAMFILES64\Fintizan Tailor"
 ; The folder picker may select a volume. ExpandDrive always adds a private
@@ -134,6 +142,7 @@ success:
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayName" "Fintizan Tailor"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "Publisher" "Fintizan"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayVersion" "1.0.0"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayIcon" "$INSTDIR\current\suit.ico"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   StrCpy $FinishText "Use your existing account to sign in. Your shop files are in $INSTDIR\Store."

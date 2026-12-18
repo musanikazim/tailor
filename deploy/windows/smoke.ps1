@@ -34,6 +34,10 @@ function Wait-Server {
 }
 try{
  Test-Install
+ $info=(Get-Item .\dist\Fintizan-Tailor-Setup.exe).VersionInfo
+ if($info.CompanyName -ne 'Fintizan' -or $info.ProductName -ne 'Fintizan Tailor'){throw 'Incorrect setup company or product'}
+ $registration=Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor'
+ if($registration.Publisher -ne 'Fintizan' -or $registration.DisplayVersion -ne '1.0.0'){throw 'Incorrect installed publisher or version'}
  $shell=New-Object -ComObject WScript.Shell
  $loginLink=Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Fintizan\Fintizan first sign-in.lnk'
  if(!(Test-Path $loginLink) -or $shell.CreateShortcut($loginLink).Arguments -notlike '*manage.ps1" -FirstSignIn'){throw 'Missing first sign-in shortcut'}
