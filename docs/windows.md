@@ -6,7 +6,8 @@ Use a dedicated 64-bit Windows PC with Microsoft Edge installed, an encrypted
 system drive and an administrator account. Allow several GB of free space
 for installation, upgrades and backups, plus room for growing shop data.
 Use Windows 11 on a supported patch level. This is an unsigned evaluation
-build. Verify its source and SHA-256 with the supplier before running it.
+build. File properties and Installed Apps identify Fintizan. The Windows
+security prompt can still display Unknown publisher. Verify its source and SHA-256 with the supplier before running it.
 Follow your organization's application approval policy. Use invented orders
 until your installation and recovery procedure have been checked.
 
@@ -23,8 +24,9 @@ until your installation and recovery procedure have been checked.
    download and verify it from Microsoft.
 2. Watch the extraction and service status messages. After the checks,
    click Finish. On a new installation the service creates a unique login
-   in the protected `Store\first.txt` file. Open **Start → Fintizan →
-   Manage shop server** as administrator and choose **7** to read it.
+   in the protected `Store\first.txt` file. Press the Windows key and search
+   for **Fintizan first sign-in**. Open it and approve the administrator
+   request to read the username and temporary password.
    Keep the file private. After changing the password, restart the service
    between shifts to clear the file.
 3. Open the **Fintizan Tailor** desktop shortcut. The default address is
