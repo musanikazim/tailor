@@ -319,7 +319,7 @@ export class WorkController {
   }
 
   @Post(':id/assign')
-  @RequirePermissions('work.assign')
+  @RequirePermissions('work.assign', 'work.update_status')
   @HttpCode(200)
   assign(
     @Param('id') id: string,

@@ -57,9 +57,13 @@ export function ReportPage() {
   return (
     <>
       <h1 className="page-title">{t('reports.title')}</h1>
-      <nav className="work-tabs no-print" aria-label={t('reports.title')}>
+      <nav className="report-tabs no-print" aria-label={t('reports.title')}>
         {names.map((n) => (
-          <NavLink key={n} to={`/reports/${n}${toSearch(query)}`}>
+          <NavLink
+            className={name === n ? 'selected' : ''}
+            key={n}
+            to={`/reports/${n}${toSearch(query)}`}
+          >
             {t(`reports.names.${n}`)}
           </NavLink>
         ))}

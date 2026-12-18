@@ -1,3 +1,5 @@
+import { GarmentPreview } from './GarmentPreview';
+import { CashChange, cashChange } from './CashChange';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -198,8 +200,9 @@ export function OrderEditorPage() {
       entries: [],
     });
     const paidNow = parseMoney(advance || '0') ?? 0n;
-    return { ...totals, afterAdvance: totals.total - paidNow };
-  }, [lines, discount, advance]);
+    const change = cashChange(method === 'cash', advance, formatMoney(totals.total));
+    return { ...totals, change, afterAdvance: change ? 0n : totals.total - paidNow };
+  }, [lines, discount, advance, method]);
 
   const branchId = useOutletContext<string | null>();
   const missingBranch = !orderId && !branchId;
@@ -209,7 +212,14 @@ export function OrderEditorPage() {
       trialDate: trialDate || null,
       deliveryDate: deliveryDate || null,
       discount: discount || '0',
-      advance: advance ? { amount: advance, method, reference: reference || null } : null,
+      advance:
+        advance && preview.change?.applied !== '0.00'
+          ? {
+              amount: preview.change?.applied ?? advance,
+              method,
+              reference: method === 'cash' ? null : reference || null,
+            }
+          : null,
       notes: notes || null,
       lines: lines.map((l) => ({
         formVersionId: l.versionId,
@@ -342,19 +352,28 @@ export function OrderEditorPage() {
                   onChecked={() => updateLine(line.key, { copyPending: false })}
                 />
               )}
-              <div
-                onKeyDown={enterMovesOn}
-                className={line.copyPending ? 'copied-values' : undefined}
-              >
-                <FormFields
-                  definition={line.definition}
+              <div className="garment-layout">
+                <div
+                  onKeyDown={enterMovesOn}
+                  className={line.copyPending ? 'copied-values' : undefined}
+                >
+                  <FormFields
+                    definition={line.definition}
+                    language={language}
+                    unit={unit}
+                    values={line.values}
+                    onChange={(key, value) =>
+                      updateLine(line.key, { values: { ...line.values, [key]: value } })
+                    }
+                    check={checks[line.key]}
+                  />
+                </div>
+                <GarmentPreview
+                  name={line.nameEn}
                   language={language}
-                  unit={unit}
+                  definition={line.definition}
                   values={line.values}
-                  onChange={(key, value) =>
-                    updateLine(line.key, { values: { ...line.values, [key]: value } })
-                  }
-                  check={checks[line.key]}
+                  unit={unit}
                 />
               </div>
               <TextAreaField
@@ -444,6 +463,7 @@ export function OrderEditorPage() {
                 <div className="tl-grid">
                   <TextField
                     label={t('orders.advance')}
+                    hint={method === 'cash' ? t('payments.cashHint') : undefined}
                     value={advance}
                     onChange={(e) => (touch(), setAdvance(e.target.value))}
                     inputMode="decimal"
@@ -470,6 +490,7 @@ export function OrderEditorPage() {
                 )}
               </>
             )}
+            <CashChange value={preview.change} />
             <p className="totals__balance">
               {t('orders.outstanding')}: <Ltr>{formatMoney(preview.afterAdvance)}</Ltr>
             </p>

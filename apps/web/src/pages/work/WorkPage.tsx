@@ -25,6 +25,8 @@ export function WorkPage() {
   const queryClient = useQueryClient();
   const items = useQuery({
     queryKey: ['work-items', queue, q],
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
     queryFn: async () =>
       unwrap(
         await api.GET('/work-items', {
@@ -63,7 +65,12 @@ export function WorkPage() {
       {items.data?.items.length === 0 && <p className="tl-muted">{t('work.empty')}</p>}
       <div className="work-cards">
         {items.data?.items.map((item) => (
-          <WorkCard key={item.id} item={item} onChanged={refresh} />
+          <WorkCard
+            inQueue={queue === 'unassigned'}
+            key={item.id}
+            item={item}
+            onChanged={refresh}
+          />
         ))}
       </div>
     </>
@@ -71,10 +78,12 @@ export function WorkPage() {
 }
 
 export function WorkCard({
+  inQueue,
   item,
   onChanged,
 }: {
   item: WorkItem;
+  inQueue?: boolean;
   onChanged: () => Promise<unknown>;
 }) {
   const { t, i18n } = useTranslation();
@@ -141,6 +150,7 @@ export function WorkCard({
         </p>
       )}
       <PieceActions
+        inQueue={!!inQueue}
         piece={item}
         versionId={item.line.form.versionId}
         branchId={item.order.branch.id}

@@ -37,9 +37,24 @@ export function ValuesList({
   language: Language;
   changed?: string[];
 }) {
-  const { t } = useTranslation();
   const definition = useFormVersion(versionId).data;
   if (!definition) return null;
+  return (
+    <FormValues definition={definition} values={values} language={language} changed={changed} />
+  );
+}
+export function FormValues({
+  definition,
+  values,
+  language,
+  changed = [],
+}: {
+  definition: FormVersionDefinition;
+  values: Record<string, unknown>;
+  language: Language;
+  changed?: string[];
+}) {
+  const { t } = useTranslation();
   const shownValues = values as Record<string, FieldValue>;
   return (
     <dl className="values-list">

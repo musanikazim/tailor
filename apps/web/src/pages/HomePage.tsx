@@ -1,3 +1,4 @@
+import { ReportAccess } from './reports/ReportAccess';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { api, unwrap } from '../api/client';
@@ -23,6 +24,7 @@ export function HomePage() {
           ? t('dashboard.title')
           : t('home.welcome', { name: me.user.displayName })}
       </h1>
+      <ReportAccess />
       {me.kind === 'shop' && (
         <Card title={t('home.workingIn')}>
           <p>{branch ? branch.name : t('home.noBranch')}</p>

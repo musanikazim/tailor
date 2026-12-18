@@ -48,7 +48,7 @@ test('a new form is published and filled in, in English and Urdu', async ({ page
   await preview.getByLabel('Kurti chest *').fill('40¼');
   await preview.getByRole('button', { name: 'Check as on Submit' }).click();
   await expect(preview.getByText('Everything is filled in correctly')).toBeVisible();
-  await expect(preview.locator('pre')).toContainText('"40.25"');
+  await expect(preview.locator('.values-list')).toContainText('40¼');
 
   // The same form in Urdu shows the Urdu label.
   await preview.getByLabel('Preview language').selectOption('ur');

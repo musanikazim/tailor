@@ -2,10 +2,10 @@ import { useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { MoveAction, PieceState, PieceStatus, StageRef } from '@tailor/contract';
-import { planMove, type Language, type WorkflowSetup } from '@tailor/rules';
+import { stageOf, planMove, type Language, type WorkflowSetup } from '@tailor/rules';
 import { Alert, Badge, Button, Checkbox, SelectField, TextField, type BadgeTone } from '@tailor/ui';
 import { api, errorText, unwrap } from '../../api/client';
-import { useMe } from '../../app/me';
+import { can, useMe } from '../../app/me';
 import { useFormVersion } from '../ValuesList';
 import { FormFields } from '../FormPreview';
 
@@ -86,6 +86,7 @@ export function PieceActions({
   versionId,
   branchId,
   showMoney,
+  inQueue,
   onChanged,
 }: {
   piece: PieceState;
@@ -94,10 +95,12 @@ export function PieceActions({
   branchId?: string;
   /** The user sees amounts: offer the alteration charge and the kept charge. */
   showMoney: boolean;
+  inQueue?: boolean;
   onChanged: () => Promise<unknown>;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const me = useMe();
   const workflow = useWorkflowSetup();
   const [panel, setPanel] = useState<Panel>(null);
   const allowed = new Set<MoveAction>(piece.allowed);
@@ -184,6 +187,20 @@ export function PieceActions({
             {t('work.cancelPiece')}
           </Button>
         )}
+        {setup &&
+          !piece.assigneeId &&
+          stageOf(ruleState(piece), setup) === 'stitching' &&
+          !allowed.has('assign') &&
+          can(me.data, 'work.update_status') && (
+            <>
+              {inQueue && me.data && (
+                <InitialAssignment piece={piece} self={me.data.user.id} onChanged={onChanged} />
+              )}
+              {branchId && can(me.data, 'orders.view') && can(me.data, 'orders.submit') && (
+                <InitialAssignment piece={piece} branchId={branchId} onChanged={onChanged} />
+              )}
+            </>
+          )}
         {allowed.has('assign') && (
           <AssignSelect piece={piece} branchId={branchId} onChanged={onChanged} />
         )}
@@ -191,6 +208,7 @@ export function PieceActions({
 
       {panel === 'advance' && (
         <StitcherForm
+          assigned={piece.assigneeName}
           branchId={branchId}
           busy={move.isPending}
           onSave={(stitchedBy) => move.mutate({ action: 'advance', stitchedBy })}
@@ -232,6 +250,7 @@ function PanelBox({ children }: { children: ReactNode }) {
 
 /** WRK-2: the name starts as the signed-in user's and can be changed; earlier names are suggested. */
 function StitcherForm({
+  assigned,
   branchId,
   busy,
   onSave,
@@ -239,12 +258,15 @@ function StitcherForm({
 }: {
   busy: boolean;
   branchId?: string;
+  assigned: string | null;
   onSave: (name: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const me = useMe();
-  const [name, setName] = useState(me.data?.kind === 'shop' ? me.data.user.displayName : '');
+  const [name, setName] = useState(
+    assigned ?? (me.data?.kind === 'shop' ? me.data.user.displayName : ''),
+  );
   const listId = useId();
   const directory = useQuery({
     queryKey: ['stitchers', branchId],
@@ -329,6 +351,75 @@ export function ReasonForm({
         </Button>
       </div>
     </PanelBox>
+  );
+}
+
+function InitialAssignment({
+  piece,
+  branchId,
+  self,
+  onChanged,
+}: {
+  piece: PieceState;
+  branchId?: string;
+  self?: string;
+  onChanged: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const people = useQuery({
+    queryKey: ['stitchers', branchId],
+    enabled: open && !!branchId,
+    queryFn: async () =>
+      unwrap(await api.GET('/stitchers', { params: { query: branchId ? { branchId } : {} } })),
+  });
+  const assign = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/work-items/{id}/assign', {
+          params: { path: { id: piece.id } },
+          body: { version: piece.version, assigneeId: self ?? target },
+        }),
+      ),
+    onSuccess: onChanged,
+  });
+  return (
+    <>
+      {!open && (
+        <Button
+          variant="secondary"
+          disabled={assign.isPending}
+          onClick={() => (self ? assign.mutate() : setOpen(true))}
+        >
+          {t(self ? 'work.accept' : 'work.route')}
+        </Button>
+      )}
+      {open && (
+        <PanelBox>
+          <SelectField
+            label={t('work.route')}
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            options={[
+              { value: '', label: t('work.unassigned') },
+              ...(people.data?.candidates ?? []).map((u) => ({ value: u.id, label: u.name })),
+            ]}
+          />
+          {people.data?.candidates.length === 0 && <p>{t('work.noTailors')}</p>}
+          {people.error && <Alert kind="error">{errorText(people.error)}</Alert>}
+          <div className="tl-row">
+            <Button disabled={!target || assign.isPending} onClick={() => assign.mutate()}>
+              {t('common.save')}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </PanelBox>
+      )}
+      {assign.error && <Alert kind="error">{errorText(assign.error)}</Alert>}
+    </>
   );
 }
 

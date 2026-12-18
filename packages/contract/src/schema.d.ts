@@ -1508,6 +1508,10 @@ export interface paths {
      * Give the piece's current stage to someone else (WRK-4)
      * @description `assigneeId: null` puts the piece back in the stage's Unassigned queue. The
      *     new person sees it at once and the old one no longer does.
+     *     With work.update_status alone, a member of the stitching queue can
+     *     claim an unassigned piece for themselves. Staff with orders.submit
+     *     and orders.view plus work.update_status may instead route unassigned
+     *     stitching to an active branch tailor. Reassignment requires work.assign.
      */
     post: operations['assignPiece'];
     delete?: never;
@@ -2846,6 +2850,12 @@ export interface components {
       };
     };
     Dashboard: {
+      /** @description Net payments after refunds and reversals for the shop calendar day and month to date. Branch and garment filters apply independently of the selected dates. Null without payments.view. */
+      collections: null | {
+        today: components['schemas']['Date'];
+        dayNet: string;
+        monthNet: string;
+      };
       from: components['schemas']['Date'];
       to: components['schemas']['Date'];
       counts: {
@@ -5995,6 +6005,8 @@ export interface operations {
         };
         content: {
           'application/json': {
+            /** @description Branch tailors for initial assignment by counter staff. */
+            candidates: components['schemas']['NamedRef'][];
             tailors: string[];
             items: string[];
           };

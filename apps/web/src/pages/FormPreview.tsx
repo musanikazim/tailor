@@ -1,3 +1,4 @@
+import { FormValues } from './ValuesList';
 import { FormImage } from './FormImage';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import {
   checkFormValues,
   fieldLabel,
   formatMeasurement,
-  type FieldValue,
   type FormCheck,
   type FormVersionDefinition,
   type Language,
@@ -221,9 +221,7 @@ export function FormPreview({
       {ready && (
         <Alert kind="success">
           {t('forms.previewOk')}
-          <pre className="tl-ltr" dir="ltr">
-            {JSON.stringify(check.values as Record<string, FieldValue>, null, 1)}
-          </pre>
+          <FormValues definition={definition} values={check.values} language={language} />
         </Alert>
       )}
       <Button variant="secondary" onClick={() => setCheck(checkFormValues(definition, values))}>

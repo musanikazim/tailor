@@ -112,14 +112,25 @@ export class ReportsService {
       trialsToday: pieces!.trialsToday!,
     };
     if (!principal.permissions.has('payments.view')) {
-      return { from: f.from, to: f.to, counts, amounts: null };
+      return { from: f.from, to: f.to, counts, amounts: null, collections: null };
     }
+    const today = f.today.toISOString().slice(0, 10);
+    const monthStart = today.slice(0, 8) + '01';
+    const [net] = await this.db.tx.$queryRaw<{ day: string; month: string }[]>`
+      SELECT coalesce(sum(${netAmount}) FILTER (WHERE ${localDate(Prisma.sql`p.at`, f.tz)} = ${f.today}),0)::text AS "day",
+             coalesce(sum(${netAmount}),0)::text AS "month"
+      FROM payments p
+      LEFT JOIN payments r ON r.id = p.reverses_id
+      JOIN orders o ON o.id = p.order_id
+      WHERE ${paymentScope(f)}
+        AND ${localDate(Prisma.sql`p.at`, f.tz)} BETWEEN ${monthStart}::date AND ${f.today}`;
     const payments = await this.build('payments', f);
     const outstanding = await this.build('outstanding', f);
     return {
       from: f.from,
       to: f.to,
       counts,
+      collections: { today, dayNet: toMoneyText(net!.day), monthNet: toMoneyText(net!.month) },
       amounts: {
         totalOrderValue: moneySum(statusReport.rows, 'value'),
         advancePayments: moneySum(

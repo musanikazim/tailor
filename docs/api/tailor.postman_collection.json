@@ -1241,7 +1241,7 @@
                 }
               ]
             },
-            "description": "Give the piece's current stage to someone else (WRK-4)\n\n`assigneeId: null` puts the piece back in the stage's Unassigned queue. The\nnew person sees it at once and the old one no longer does.\n",
+            "description": "Give the piece's current stage to someone else (WRK-4)\n\n`assigneeId: null` puts the piece back in the stage's Unassigned queue. The\nnew person sees it at once and the old one no longer does.\nWith work.update_status alone, a member of the stitching queue can\nclaim an unassigned piece for themselves. Staff with orders.submit\nand orders.view plus work.update_status may instead route unassigned\nstitching to an active branch tailor. Reassignment requires work.assign.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1,\n  \"assigneeId\": \"{{id}}\"\n}"

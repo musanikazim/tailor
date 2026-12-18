@@ -12,6 +12,8 @@ const SCREENS = [
   '/work',
   '/delivery',
   '/dashboard',
+  '/reports/activity',
+  '/reports/payments',
   '/messages',
   '/scan',
   '/settings/shop',
@@ -21,7 +23,7 @@ const SCREENS = [
 ];
 
 for (const language of ['en', 'ur']) {
-  test(`13 screens fit phone, tablet and desktop widths in ${language}`, async ({ page }) => {
+  test(`15 screens fit phone, tablet and desktop widths in ${language}`, async ({ page }) => {
     await signIn(page, 'DEMO1', 'owner', samplePassword('DEMO1', 'owner'));
     await waitForShell(page);
     const direction = language === 'ur' ? 'rtl' : 'ltr';
@@ -36,6 +38,11 @@ for (const language of ['en', 'ur']) {
         await expect(page.locator('html')).toHaveAttribute('dir', direction);
         for (const width of [390, 768, 1280]) {
           await page.setViewportSize({ width, height: 844 });
+          if (path.startsWith('/reports/')) {
+            await expect(page.locator('.report-tabs a')).toHaveCount(7);
+            await expect(page.locator('.report-tabs a.selected')).toHaveCount(1);
+            await expect(page.locator('.report-tabs')).toHaveCSS('display', 'grid');
+          }
           await expect
             .poll(() => page.locator('html').evaluate((html) => html.scrollWidth), {
               message: `${path} overflows at ${width}px in ${language}`,

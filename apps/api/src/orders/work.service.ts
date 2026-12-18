@@ -233,12 +233,39 @@ export class WorkService {
     };
   }
 
+  private async branchTailors(branchId: string, id?: string) {
+    const users = await this.db.tx.user.findMany({
+      where: {
+        id,
+        status: 'active',
+        OR: [{ allBranches: true }, { branches: { some: { branchId } } }],
+        roles: { some: { role: { starterKey: 'tailor' } } },
+      },
+      select: {
+        id: true,
+        displayName: true,
+        permissions: { select: { permissionKey: true } },
+        roles: {
+          select: { role: { select: { permissions: { select: { permissionKey: true } } } } },
+        },
+      },
+      orderBy: [{ displayName: 'asc' }, { id: 'asc' }],
+    });
+    return users.filter((u) => {
+      const keys = combinePermissions(
+        u.roles.map((r) => r.role.permissions.map((p) => p.permissionKey)),
+        u.permissions.map((p) => p.permissionKey),
+      );
+      return keys.includes('work.view_assigned') && keys.includes('work.update_status');
+    });
+  }
+
   /** WRK-2: names typed before, most used first, so one tailor keeps one spelling. */
   async stitchers(
     principal: ShopPrincipal,
     q?: string,
     branchId?: string,
-  ): Promise<{ items: string[]; tailors: string[] }> {
+  ): Promise<{ items: string[]; tailors: string[]; candidates: NamedRef[] }> {
     if (
       branchId &&
       ((!principal.allBranches && !principal.branchIds.includes(branchId)) ||
@@ -246,18 +273,7 @@ export class WorkService {
     ) {
       throw new AppError('PERMISSION_DENIED');
     }
-    const tailors =
-      branchId && !q
-        ? await this.db.tx.user.findMany({
-            where: {
-              status: 'active',
-              OR: [{ allBranches: true }, { branches: { some: { branchId } } }],
-              roles: { some: { role: { starterKey: 'tailor' } } },
-            },
-            select: { displayName: true },
-            orderBy: { displayName: 'asc' },
-          })
-        : [];
+    const tailors = branchId && !q ? await this.branchTailors(branchId) : [];
     const rows = await this.db.tx.pieceEvent.groupBy({
       by: ['stitchedBy'],
       where: {
@@ -269,6 +285,10 @@ export class WorkService {
       take: 20,
     });
     return {
+      candidates:
+        principal.permissions.has('orders.submit') && principal.permissions.has('orders.view')
+          ? tailors.map((u) => ({ id: u.id, name: u.displayName }))
+          : [],
       tailors: [...new Set(tailors.map((u) => u.displayName))],
       items: rows.map((r) => r.stitchedBy).filter((n): n is string => !!n),
     };
@@ -387,7 +407,38 @@ export class WorkService {
 
   /** WRK-4: give the piece's current stage to someone else, or back to the queue. */
   async assign(id: string, input: PieceAssign, actor: Actor): Promise<WorkItem> {
-    const { piece, ctx } = await this.lockPiece(actor.principal, id, input.version);
+    const { principal } = actor;
+    const full = principal.permissions.has('work.assign');
+    const route =
+      principal.permissions.has('orders.submit') && principal.permissions.has('orders.view');
+    if (
+      !full &&
+      (principal.client ||
+        !principal.permissions.has('work.update_status') ||
+        !input.assigneeId ||
+        (!route && input.assigneeId !== principal.userId))
+    )
+      throw new AppError('PERMISSION_DENIED');
+    const { piece, ctx } = await this.lockPiece(principal, id, input.version);
+    const stage = stageRow(queuePosition(piece), ctx);
+    if (!full) {
+      if (piece.assigneeId || piece.status === 'on_hold' || stage?.key !== 'stitching')
+        throw new AppError('PERMISSION_DENIED');
+      const self =
+        input.assigneeId === principal.userId &&
+        stage.defaultRoleId &&
+        principal.roleIds.includes(stage.defaultRoleId) &&
+        principal.permissions.has('work.view_assigned');
+      if (
+        !self &&
+        !(
+          route &&
+          input.assigneeId &&
+          (await this.branchTailors(piece.order.branchId, input.assigneeId)).length
+        )
+      )
+        throw new AppError('PERMISSION_DENIED');
+    }
     if (stageOf(queuePosition(piece), ctx.setup) === null) throw new AppError('STATUS_NOT_ALLOWED');
     if (input.assigneeId)
       await this.checkAssignee(input.assigneeId, piece.order.branchId, 'assigneeId');

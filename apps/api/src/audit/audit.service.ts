@@ -43,9 +43,27 @@ export class AuditService {
     });
   }
 
-  async list(query: PageQuery): Promise<Page<AuditEntry>> {
+  async list(query: PageQuery, branchIds: readonly string[] | null): Promise<Page<AuditEntry>> {
     const page = pageArgs(query, 'desc');
     const rows = await this.db.tx.auditLog.findMany(page);
+    // Attach the receipt for older entries as well as new payments.
+    const ids = (record: string) =>
+      rows.flatMap((row) => (row.record === record && row.recordId ? [row.recordId] : []));
+    const branch = branchIds ? { branchId: { in: [...branchIds] } } : {};
+    const orders = await this.db.tx.order.findMany({
+      where: { id: { in: ids('order') }, ...branch },
+      select: { id: true, receiptNo: true },
+    });
+    const pieces = await this.db.tx.piece.findMany({
+      where: { id: { in: ids('piece') }, order: branch },
+      select: { id: true, order: { select: { receiptNo: true } } },
+    });
+    const receipts = new Map(orders.map((o) => [o.id, o.receiptNo]));
+    for (const piece of pieces) receipts.set(piece.id, piece.order.receiptNo);
+    const visible = (row: (typeof rows)[number]) =>
+      !['order', 'piece', 'payment'].includes(row.record) ||
+      !branchIds ||
+      receipts.has(row.recordId ?? '');
 
     // Show names next to user IDs.
     const userIds = [...new Set(rows.map((r) => r.userId).filter((id): id is string => !!id))];
@@ -63,8 +81,15 @@ export class AuditService {
       action: row.action,
       record: row.record,
       recordId: row.recordId,
-      oldValue: row.oldValue ?? null,
-      newValue: row.newValue ?? null,
+      oldValue: visible(row) ? (row.oldValue ?? null) : null,
+      newValue: !visible(row)
+        ? null
+        : receipts.get(row.recordId ?? '') &&
+            row.newValue &&
+            typeof row.newValue === 'object' &&
+            !Array.isArray(row.newValue)
+          ? { ...row.newValue, receiptNo: receipts.get(row.recordId ?? '') }
+          : (row.newValue ?? null),
       reason: row.reason,
     }));
   }

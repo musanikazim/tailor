@@ -11,7 +11,7 @@ export class AuditController {
   @Get()
   @RequirePermissions('audit.view')
   async list(@Query() query: PageQuery, @CurrentUser() principal: ShopPrincipal) {
-    const page = await this.audit.list(query);
+    const page = await this.audit.list(query, principal.allBranches ? null : principal.branchIds);
     if (!principal.permissions.has('payments.view')) {
       for (const entry of page.items) {
         if (['order', 'payment', 'piece'].includes(entry.record)) {

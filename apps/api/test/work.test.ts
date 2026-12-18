@@ -254,6 +254,31 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
     expect(queue.body.items.map((i: { id: string }) => i.id)).toContain(id);
   });
 
+  it('routes only unclaimed branch work and serializes competing tailor claims', async () => {
+    const clerk = await addUser('dispatcher', {
+      branchIds: [branch],
+      permissions: ['orders.view', 'orders.submit', 'work.update_status'],
+    });
+    const [a, b] = pieceIds(await order());
+    const assign = async (client: Client, id: string, assigneeId: string, version: number) =>
+      client.post('/api/v1/work-items/' + id + '/assign', { version, assigneeId });
+    const v = (await item(admin, a!)).version;
+    expect((await assign(clerk, a!, clerk.userId, v)).status).toBe(403);
+    const routed = await assign(clerk, a!, tailor2.userId, v);
+    expect(routed.status).toBe(200);
+    expect(routed.body.assigneeId).toBe(tailor2.userId);
+    expect((await assign(clerk, a!, tailor1.userId, routed.body.version)).status).toBe(403);
+    expect((await tailor1.get('/api/v1/work-items/' + a)).status).toBe(404);
+    const version = (await item(admin, b!)).version;
+    const claims = await Promise.all(
+      [tailor1, tailor2].map((t) => assign(t, b!, t.userId, version)),
+    );
+    expect(claims.map((r) => r.status).sort()).toEqual([200, 404]);
+    expect((await item(admin, b!)).assigneeId).toBe(
+      claims.find((r) => r.status === 200)!.body.assigneeId,
+    );
+  });
+
   it('new pieces wait in the tailors’ Unassigned queue, and starting one takes it', async () => {
     const o = await order();
     const [first] = pieceIds(o);

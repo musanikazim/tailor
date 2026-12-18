@@ -48,13 +48,38 @@ test('three shirts are ordered and printed on A5', async ({ page }) => {
   // Enter moves to the next measurement.
   await expect(page.getByLabel('Shoulder')).toBeFocused();
   await page.getByLabel('Chest').fill('42');
+  const diagram = page.locator('.garment-preview');
+  await expect(diagram).toContainText('29½');
+  await expect(diagram).toContainText('42');
+  await diagram.getByRole('combobox').selectOption('pants');
+  await expect(diagram.locator('svg')).toHaveAttribute('data-shape', 'pants');
+  await diagram.getByRole('combobox').selectOption('shirt');
+  await diagram.getByRole('button', { name: 'Photo preview' }).click();
+  const preview = page.getByRole('dialog', { name: 'Photo preview' });
+  const picture = { name: 'sample.png', mimeType: 'image/png', buffer: await page.screenshot() };
+  const uploads: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/api/v1/files')) uploads.push(r.url());
+  });
+  await preview.getByLabel('Customer photo').setInputFiles(picture);
+  await preview.getByLabel('Fabric sample').setInputFiles(picture);
+  await expect(preview.locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(preview.locator('image')).toHaveAttribute('href', /^blob:/);
+  await preview.getByRole('button', { name: 'Remove photos' }).click();
+  await expect(preview.locator('img,image')).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Close preview' }).click();
+  expect(uploads).toEqual([]);
   await page.getByLabel('Instructions').fill('Double stitch on shoulders');
   await page.getByLabel('Trial date').fill('2027-01-10');
   await page.getByLabel('Delivery date *').fill('2027-01-15');
 
   // Discount 500 and advance 1,000: the preview shows 4,000 total.
   await page.getByLabel('Discount').fill('500');
+  await page.getByLabel('Advance').fill('5000.25');
+  await expect(page.locator('.cash-change')).toContainText('Change to return 1000.25');
+  await expect(page.locator('.cash-change')).toContainText('Applied to invoice 4000.00');
   await page.getByLabel('Advance').fill('1000');
+  await expect(page.locator('.cash-change')).toHaveCount(0);
   await expect(page.locator('.totals')).toContainText('4000.00');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();

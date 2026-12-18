@@ -104,6 +104,12 @@ test('a ready message arrives and the figures match', async ({ browser }) => {
   await owner.page.locator('.shell__nav').getByRole('link', { name: 'Dashboard' }).click();
   const figure = async (key: string) =>
     (await owner.page.locator(`[data-figure="${key}"] .figure-value`).textContent())!.trim();
+  for (const key of ['dayNet', 'monthNet']) {
+    const net = await figure(key);
+    await owner.page.locator('[data-figure="' + key + '"]').click();
+    await expect(owner.page.locator('.report-total')).toContainText(net);
+    await owner.page.goBack();
+  }
   const ordersReceived = await figure('totalOrders');
   const paymentsReceived = await figure('totalPaymentsReceived');
   const outstanding = await figure('outstanding');
@@ -129,4 +135,13 @@ test('a ready message arrives and the figures match', async ({ browser }) => {
   // Switch SMS off again so other tests start from a quiet shop.
   await it.page.getByLabel('SMS').uncheck();
   await it.page.getByRole('button', { name: 'Save' }).click();
+});
+
+test('audit shows readable events and no raw identifiers', async ({ browser }) => {
+  const owner = await as(browser, 'owner');
+  await owner.page.goto('/audit');
+  const log = owner.page.locator('.audit-list');
+  await expect(log.locator('li').first()).toBeVisible();
+  await expect(log).not.toContainText(/payment\.received|[0-9a-f]{8}-[0-9a-f]{4}-|paymentId/);
+  await expect(log.locator('pre')).toHaveCount(0);
 });

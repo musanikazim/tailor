@@ -48,6 +48,8 @@ beforeAll(async () => {
       'payments.view',
       'payments.record',
       'payments.refund',
+      'payments.reverse',
+      'audit.view',
       'dashboard.view',
       'reports.view',
       'reports.export',
@@ -214,6 +216,16 @@ describe('dashboard figures match their reports', () => {
     expect(dash.counts.totalOrders).toBe(status.totals.orders);
     expect(dash.amounts.totalOrderValue).toBe(status.totals.value);
     expect(dash.amounts.totalPaymentsReceived).toBe(payments.totals.amount);
+    expect(dash.collections).toEqual({
+      today: dash.to,
+      dayNet: '3500.00',
+      monthNet: payments.totals.amount,
+    });
+    const past = await admin
+      .get('/api/v1/dashboard')
+      .query({ from: '2020-01-01', to: '2020-01-01' });
+    expect(past.body.amounts.totalPaymentsReceived).toBe('0.00');
+    expect(past.body.collections).toEqual(dash.collections);
     expect(dash.amounts.outstanding).toBe(outstanding.totals.balance);
     // Order a: 3000, paid 1000 + 2000. Order c (other branch): 1500, paid 500.
     expect(dash.amounts.totalPaymentsReceived).toBe('3500.00');
@@ -253,6 +265,7 @@ describe('dashboard figures match their reports', () => {
 
   it('the branch filter narrows every figure', async () => {
     const dash = (await admin.get('/api/v1/dashboard').query({ branchId: otherBranch })).body;
+    expect(dash.collections).toMatchObject({ dayNet: '500.00', monthNet: '500.00' });
     expect(dash.counts.totalOrders).toBe(1);
     expect(dash.amounts.outstanding).toBe('1000.00');
   });
@@ -262,6 +275,7 @@ describe('amounts and branches in reports', () => {
   it('a user without payments.view gets no amount columns and no amounts', async () => {
     const dash = (await viewer.get('/api/v1/dashboard')).body;
     expect(dash.amounts).toBeNull();
+    expect(dash.collections).toBeNull();
     expect(dash.counts.totalOrders).toBe(2);
     const status = await report(viewer, 'order-status');
     expect(status.columns.map((c: { key: string }) => c.key)).toEqual(['status', 'orders']);
@@ -393,4 +407,34 @@ describe('message settings (MSG-1 to MSG-5)', () => {
     expect(changes).toContainEqual(expect.objectContaining({ to: 'ready' }));
     expect(changes).toContainEqual(expect.objectContaining({ to: 'cancelled' }));
   });
+});
+
+it('nets refunds and reversals exactly once in daily and monthly collections', async () => {
+  const o = await order(branch, 1, '100.25');
+  const refund = await admin.post(
+    `/api/v1/orders/${o.id}/refunds`,
+    { amount: '25.05', method: 'cash', reason: 'Returned fabric' },
+    newKey(),
+  );
+  expect(refund.status).toBe(201);
+  const audit = await admin.get('/api/v1/audit');
+  expect(audit.body.items).toContainEqual(
+    expect.objectContaining({
+      action: 'payment.refunded',
+      newValue: expect.objectContaining({
+        receiptNo: o.receiptNo,
+        amount: '25.05',
+        balance: '1424.80',
+      }),
+    }),
+  );
+  const totals = async () => (await admin.get('/api/v1/dashboard')).body.collections;
+  expect(await totals()).toMatchObject({ dayNet: '3575.20', monthNet: '3575.20' });
+  const reversal = await admin.post(
+    `/api/v1/payments/${refund.body.id}/reverse`,
+    { reason: 'Incorrect refund' },
+    newKey(),
+  );
+  expect(reversal.status).toBe(201);
+  expect(await totals()).toMatchObject({ dayNet: '3600.25', monthNet: '3600.25' });
 });

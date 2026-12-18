@@ -1,3 +1,5 @@
+import { PhotoButton } from './GarmentPreview';
+import { CashChange, cashChange } from './CashChange';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -215,7 +217,7 @@ function GarmentCard({
               ))}
             </ul>
           )}
-          <FabricPhoto piece={p} onChanged={refresh} />
+          <FabricPhoto name={line.form.nameEn} values={line.values} piece={p} onChanged={refresh} />
           <PieceActions
             piece={p}
             versionId={line.form.versionId}
@@ -235,9 +237,13 @@ function GarmentCard({
  * camera opens directly.
  */
 function FabricPhoto({
+  name,
+  values,
   piece,
   onChanged,
 }: {
+  name: string;
+  values: Record<string, unknown>;
   piece: OrderView['lines'][number]['pieces'][number];
   onChanged: () => void;
 }) {
@@ -284,6 +290,7 @@ function FabricPhoto({
   if (!piece.fabricFileId && !piece.fabricNote && !editable) return null;
   return (
     <div className="fabric">
+      {link.data && <PhotoButton name={name} values={values} fabric={link.data.url} />}
       {link.data && (
         <img className="fabric__photo" src={link.data.url} alt={t('orders.fabric.photo')} />
       )}
@@ -646,6 +653,8 @@ export function MoneyForm({
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
   const [key, setKey] = useState(newIdempotencyKey);
+  const cash = kind === 'payment' && method === 'cash';
+  const change = cashChange(cash, amount, limit);
   const save = useMutation({
     mutationFn: async () => {
       const header = { 'Idempotency-Key': key };
@@ -653,7 +662,11 @@ export function MoneyForm({
         ? unwrap(
             await api.POST('/orders/{id}/payments', {
               params: { path: { id: orderId }, header },
-              body: { amount, method, reference: reference || null },
+              body: {
+                amount: change?.applied ?? amount,
+                method,
+                reference: cash ? null : reference || null,
+              },
             }),
           )
         : unwrap(
@@ -690,7 +703,7 @@ export function MoneyForm({
       <div className="tl-grid">
         <TextField
           label={t('payments.amount')}
-          hint={`${t('payments.limit')}: ${formatAmount(limit)}`}
+          hint={`${cash ? t('payments.cashHint') + ' ' : ''}${t('payments.limit')}: ${formatAmount(limit)}`}
           value={amount}
           onChange={(e) => (setAmount(e.target.value), setKey(newIdempotencyKey()))}
           inputMode="decimal"
@@ -699,7 +712,10 @@ export function MoneyForm({
         <SelectField
           label={t('payments.method')}
           value={method}
-          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+          onChange={(e) => {
+            setMethod(e.target.value as PaymentMethod);
+            setKey(newIdempotencyKey());
+          }}
           options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`payments.methods.${m}`) }))}
         />
         {method !== 'cash' && (
@@ -717,6 +733,7 @@ export function MoneyForm({
           />
         )}
       </div>
+      <CashChange value={change} />
       <Button
         variant={kind === 'refund' ? 'danger' : 'primary'}
         disabled={!amount || save.isPending || (kind === 'refund' && reason.trim().length < 3)}

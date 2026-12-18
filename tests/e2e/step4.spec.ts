@@ -43,11 +43,7 @@ async function workCard(page: Page, receiptNo: string) {
   return page.locator('.tl-card', { hasText: receiptNo });
 }
 
-test('an altered order is delivered and closed', async ({ browser }) => {
-  const counter = await as(browser, 'counter1');
-  const tailor = await as(browser, 'tailor1');
-  const owner = await as(browser, 'owner');
-
+async function paidShirt(counter: Awaited<ReturnType<typeof as>>) {
   // The counter takes a paid-up order for one shirt through the API (step 3 covers the screen).
   const branch = (await api(counter.page, counter.token(), 'GET', '/me')).branches.find(
     (b: { name: string }) => b.name === 'Main Branch',
@@ -79,6 +75,60 @@ test('an altered order is delivered and closed', async ({ browser }) => {
   const order = await api(counter.page, counter.token(), 'POST', `/orders/${draft.id}/submit`, {
     version: draft.version,
   });
+  return order;
+}
+
+test('Counter records a tailor and the owner changes an open work queue', async ({ browser }) => {
+  const counter = await as(browser, 'counter1');
+  const owner = await as(browser, 'owner');
+  const tailor = await as(browser, 'tailor1');
+  const order = await paidShirt(counter);
+  const url = '/orders/' + order.id;
+  await counter.page.goto(url);
+  await counter.page.getByRole('button', { name: 'Move to In stitching' }).click();
+  await expect(counter.page.getByLabel('Given to')).toHaveCount(0);
+  await counter.page.getByLabel('Choose tailor').selectOption({ label: 'Tariq Tailor' });
+  await counter.page.getByRole('button', { name: 'Start' }).click();
+  await expect(counter.page.getByRole('button', { name: 'Move to Stitched' })).toBeVisible();
+  const card = await workCard(tailor.page, order.receiptNo);
+  await tailor.page.getByRole('tab', { name: 'Unassigned' }).click();
+  await expect(card).toContainText('Stitched by: Tariq Tailor');
+  await tailor.page.getByRole('tab', { name: 'Mine' }).click();
+  await expect(card).toHaveCount(0);
+  await owner.page.goto(url);
+  const given = owner.page.getByLabel('Given to');
+  await given.selectOption({ label: 'Tariq Tailor' });
+  await expect(card).toContainText('Given to: Tariq Tailor', { timeout: 10000 });
+  await expect(card).not.toContainText('1,500');
+  await given.selectOption({ value: '' });
+  await expect(card).toHaveCount(0, { timeout: 10000 });
+  await tailor.page.getByRole('tab', { name: 'Unassigned' }).click();
+  await card.getByRole('button', { name: 'Accept work' }).click();
+  await expect(card).toHaveCount(0);
+  await tailor.page.getByRole('tab', { name: 'Mine' }).click();
+  await expect(card).toContainText('Given to: Tariq Tailor');
+});
+
+test('Counter sends a new piece directly to a tailor without starting it', async ({ browser }) => {
+  const counter = await as(browser, 'counter1');
+  const tailor = await as(browser, 'tailor1');
+  const order = await paidShirt(counter);
+  await counter.page.goto('/orders/' + order.id);
+  await counter.page.getByRole('button', { name: 'Assign tailor' }).click();
+  await counter.page.getByLabel('Assign tailor').selectOption({ label: 'Tariq Tailor' });
+  await counter.page.locator('.piece-panel').getByRole('button', { name: 'Save' }).click();
+  await expect(counter.page.getByRole('button', { name: 'Assign tailor' })).toHaveCount(0);
+  const card = await workCard(tailor.page, order.receiptNo);
+  await expect(card).toContainText('Given to: Tariq Tailor');
+  await expect(card.getByRole('button', { name: 'Move to In stitching' })).toBeVisible();
+});
+
+test('an altered order is delivered and closed', async ({ browser }) => {
+  const counter = await as(browser, 'counter1');
+  const tailor = await as(browser, 'tailor1');
+  const owner = await as(browser, 'owner');
+
+  const order = await paidShirt(counter);
   const receiptNo: string = order.receiptNo;
 
   // A counter operator can choose the actual tailor or enter an outside name.
@@ -153,7 +203,9 @@ test('an altered order is delivered and closed', async ({ browser }) => {
   await expect(desk).toContainText('The full balance must be paid');
   await desk.getByLabel(/Shirt · 1 of 1/).check();
   await expect(desk.getByRole('button', { name: 'Hand over ticked pieces' })).toBeDisabled();
-  await desk.getByLabel('Amount').fill('300');
+  await desk.getByLabel('Amount').fill('500');
+  await expect(desk.locator('.cash-change')).toContainText('Change to return 200.00');
+  await expect(desk.locator('.cash-change')).toContainText('Applied to invoice 300.00');
   await desk.getByRole('button', { name: 'Record payment' }).click();
   await expect(desk).toContainText('0.00');
   await desk.getByLabel(/Shirt · 1 of 1/).check();
