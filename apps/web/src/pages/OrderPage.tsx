@@ -29,6 +29,7 @@ export function OrderPage() {
   const me = useMe();
   const order = useQuery({
     queryKey: ['orders', id],
+    refetchInterval: 5000,
     queryFn: async () => unwrap(await api.GET('/orders/{id}', { params: { path: { id: id! } } })),
   });
   const language: Language = i18n.language === 'ur' ? 'ur' : 'en';
@@ -187,7 +188,11 @@ function GarmentCard({
             {p.stage && p.status !== 'in_stage' && (
               <span className="tl-muted">{stageName(p.stage, t, language)}</span>
             )}
-            {p.assigneeName && <span className="tl-muted">· {p.assigneeName}</span>}
+            {p.assigneeName && (
+              <span className="tl-muted">
+                · {t('work.assignee')}: {p.assigneeName}
+              </span>
+            )}
             {p.stitchedBy && (
               <span className="tl-muted">
                 · {t('work.stitchedBy')}: {p.stitchedBy}
@@ -220,6 +225,7 @@ function GarmentCard({
           <FabricPhoto name={line.form.nameEn} values={line.values} piece={p} onChanged={refresh} />
           <PieceActions
             piece={p}
+            values={line.values}
             versionId={line.form.versionId}
             branchId={branchId}
             showMoney={can(me.data, 'payments.view')}
@@ -366,6 +372,7 @@ function HistoryCard({ orderId }: { orderId: string }) {
   });
   const events = useQuery({
     queryKey: ['orders', orderId, 'events'],
+    refetchInterval: 5000,
     queryFn: async () =>
       unwrap(await api.GET('/orders/{id}/events', { params: { path: { id: orderId } } })),
   });

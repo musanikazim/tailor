@@ -66,6 +66,18 @@ describe('customer receipt (RCP-1)', () => {
     expect(html).toContain('[outstanding]');
   });
 
+  it.each(['en', 'ur'] as const)('preserves bank lines and escapes text in %s', (language) => {
+    const html = renderCustomerReceipt(
+      {
+        ...customer,
+        language,
+        shop: { ...customer.shop, bankDetails: 'Bank & Co\r\n001\n\nدکان\r<name>' },
+      },
+      { labels },
+    );
+    expect(html).toContain('Bank &amp; Co<br>001<br><br>دکان<br>&lt;name&gt;');
+  });
+
   it('escapes shop text', () => {
     expect(html).toContain('Demo &lt;Tailors&gt;');
     expect(html).not.toContain('<Tailors>');

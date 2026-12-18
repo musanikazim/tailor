@@ -20,6 +20,7 @@ export function HandoverCard({ orderId }: { orderId: string }) {
   const queryClient = useQueryClient();
   const handover = useQuery({
     queryKey: ['orders', orderId, 'handover'],
+    refetchInterval: 5000,
     queryFn: async () =>
       unwrap(await api.GET('/orders/{id}/handover', { params: { path: { id: orderId } } })),
   });
@@ -29,6 +30,9 @@ export function HandoverCard({ orderId }: { orderId: string }) {
     await queryClient.invalidateQueries({ queryKey: ['orders', orderId] });
     await queryClient.invalidateQueries({ queryKey: ['work-items'] });
   };
+  const ready = handover.data?.pieces.filter((p) => p.status === 'ready_for_delivery') ?? [];
+  const selected =
+    ready.length === 1 ? [ready[0]!.id] : ticked.filter((id) => ready.some((p) => p.id === id));
   const deliver = useMutation({
     mutationFn: async () =>
       unwrap(
@@ -36,7 +40,7 @@ export function HandoverCard({ orderId }: { orderId: string }) {
           params: { path: { id: orderId } },
           body: {
             version: handover.data!.version,
-            pieceIds: ticked,
+            pieceIds: selected,
             ...(reason.trim() ? { reason: reason.trim() } : {}),
           },
         }),
@@ -50,7 +54,7 @@ export function HandoverCard({ orderId }: { orderId: string }) {
 
   const h = handover.data;
   if (!h) return null;
-  const ready = h.pieces.filter((p) => p.status === 'ready_for_delivery');
+
   if (ready.length === 0) return null;
   const balance = h.totals.balance;
   const owing = !balance.startsWith('-') && balance !== '0.00';
@@ -65,6 +69,12 @@ export function HandoverCard({ orderId }: { orderId: string }) {
       {owing && !h.mayDeliverWithBalance && <Alert kind="info">{t('work.balanceFirst')}</Alert>}
       {ready.map((p) => {
         const name = (language === 'ur' && p.form.nameUr) || p.form.nameEn;
+        if (ready.length === 1)
+          return (
+            <p key={p.id}>
+              <strong>{name}</strong> · {t('orders.pieceOf', { n: p.pieceNo, count: p.quantity })}
+            </p>
+          );
         return (
           <Checkbox
             key={p.id}
@@ -95,13 +105,13 @@ export function HandoverCard({ orderId }: { orderId: string }) {
       )}
       <Button
         disabled={
-          ticked.length === 0 ||
+          selected.length === 0 ||
           deliver.isPending ||
           (owing && (!h.mayDeliverWithBalance || reason.trim().length < 3))
         }
         onClick={() => deliver.mutate()}
       >
-        {t('work.handOver')}
+        {t(ready.length === 1 ? 'work.deliverOne' : 'work.handOver')}
       </Button>
     </Card>
   );

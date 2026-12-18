@@ -54,7 +54,7 @@ export function renderCustomerReceipt(receipt: CustomerReceipt, options: RenderO
       <tr><td>${esc(l.paid)}</td><td class="rc-num">${money(receipt.totals.paid)}</td></tr>
       <tr class="rc-strong"><td>${esc(refundDue ? l.refundDue : l.outstanding)}</td><td class="rc-num">${money(refundDue ? balance.slice(1) : balance)}</td></tr>
     </table>
-    ${receipt.shop.bankDetails ? `<p class="rc-small"><b>${esc(l.bankDetails)}:</b> ${esc(receipt.shop.bankDetails)}</p>` : ''}`;
+    ${receipt.shop.bankDetails ? `<p class="rc-small"><b>${esc(l.bankDetails)}:</b> ${esc(receipt.shop.bankDetails).replace(/\r\n?|\n/g, '<br>')}</p>` : ''}`;
 
   return frame(receipt, l.customerTitle, body, options);
 }

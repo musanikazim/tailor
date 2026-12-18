@@ -17,13 +17,14 @@ export function DeliveryPage() {
   const [q, setQ] = useState('');
   const [orderId, setOrderId] = useState<string | null>(null);
   const ready = useQuery({
+    refetchInterval: 5000,
     queryKey: ['work-items', 'delivery', q],
     queryFn: async () =>
       unwrap(
         await api.GET('/work-items', {
           params: {
             query: {
-              queue: can(me.data, 'work.view_all', 'orders.view') ? 'all' : 'unassigned',
+              queue: can(me.data, 'work.view_all', 'orders.view') ? 'all' : 'team',
               status: 'ready_for_delivery',
               ...(q.trim() ? { q: q.trim() } : {}),
             },
@@ -65,7 +66,7 @@ export function DeliveryPage() {
       ) : (
         <Card>
           {orders.size === 0 && <p className="tl-muted">{t('work.nothingReady')}</p>}
-          <table className="tl-table">
+          <table className="tl-table delivery-table">
             <tbody>
               {[...orders].map(([id, row]) => (
                 <tr key={id}>

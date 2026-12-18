@@ -137,15 +137,19 @@ function StagesForm({ saved }: { saved: Stage[] }) {
                 />
               </>
             )}
-            <SelectField
-              label={t('stages.defaultUser')}
-              value={row.defaultUserId ?? ''}
-              onChange={(e) => update(i, { defaultUserId: e.target.value || null })}
-              options={[
-                { value: '', label: t('stages.nobody') },
-                ...(people.data?.users ?? []).map((u) => ({ value: u.id, label: u.name })),
-              ]}
-            />
+            {['stitching', 'trial', 'delivery'].includes(row.key ?? '') ? (
+              <p>{t('work.shared')}</p>
+            ) : (
+              <SelectField
+                label={t('stages.defaultUser')}
+                value={row.defaultUserId ?? ''}
+                onChange={(e) => update(i, { defaultUserId: e.target.value || null })}
+                options={[
+                  { value: '', label: t('stages.nobody') },
+                  ...(people.data?.users ?? []).map((u) => ({ value: u.id, label: u.name })),
+                ]}
+              />
+            )}
             <SelectField
               label={t('stages.defaultRole')}
               value={row.defaultRoleId ?? ''}

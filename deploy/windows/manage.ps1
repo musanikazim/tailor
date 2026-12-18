@@ -1,12 +1,24 @@
 # Local administrative console. Never serve maintenance operations over HTTP.
+param([switch]$FirstSignIn)
 $ErrorActionPreference='Stop'
 $id=[Security.Principal.WindowsIdentity]::GetCurrent()
 if(!([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
-  Start-Process powershell.exe -Verb RunAs -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'"')
+  $option=if($FirstSignIn){' -FirstSignIn'}else{''}
+  Start-Process powershell.exe -Verb RunAs -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'"'+$option)
   exit
 }
 $root=Split-Path $PSScriptRoot
 $store="$root\Store"
+if($FirstSignIn){
+  $file=Join-Path $store 'first.txt'
+  if(Test-Path -LiteralPath $file){
+    Get-Content -LiteralPath $file
+  }else{
+    Write-Host 'No temporary password is available. Use your existing account.'
+  }
+  [void](Read-Host 'Press Enter to close')
+  exit
+}
 $address="$root\address.txt"
 $service='FintizanTailor'
 function Start-Shop {

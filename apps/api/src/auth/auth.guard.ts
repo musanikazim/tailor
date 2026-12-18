@@ -117,7 +117,9 @@ export class AuthGuard implements CanActivate {
           roles: {
             select: {
               roleId: true,
-              role: { select: { permissions: { select: { permissionKey: true } } } },
+              role: {
+                select: { starterKey: true, permissions: { select: { permissionKey: true } } },
+              },
             },
           },
         },
@@ -149,6 +151,7 @@ export class AuthGuard implements CanActivate {
       ),
       allBranches: user.allBranches,
       branchIds: user.branches.map((b) => b.branchId),
+      starterKeys: user.roles.flatMap((r) => (r.role.starterKey ? [r.role.starterKey] : [])),
       roleIds: user.roles.map((r) => r.roleId),
     };
   }

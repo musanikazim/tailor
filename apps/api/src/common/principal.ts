@@ -19,6 +19,8 @@ export interface ShopPrincipal {
   branchIds: readonly string[];
   /** Roles the user holds. A stage's Unassigned queue is shown to its default role. */
   roleIds: readonly string[];
+  /** Starter roles opt into the shared queues even after a stage is reconfigured. */
+  starterKeys?: readonly string[];
   /** Set when the caller is an outside system rather than a user. */
   client?: { id: string; name: string; scopes: readonly string[] };
 }

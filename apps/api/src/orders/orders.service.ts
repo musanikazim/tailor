@@ -714,7 +714,7 @@ export class OrdersService {
           orderId,
           lineId,
           pieceNo,
-          assigneeId: first?.defaultUserId ?? null,
+          assigneeId: first?.key === 'stitching' ? null : (first?.defaultUserId ?? null),
         },
       });
       await this.db.tx.pieceEvent.create({

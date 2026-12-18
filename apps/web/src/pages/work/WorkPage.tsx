@@ -11,7 +11,7 @@ import { can, useMe } from '../../app/me';
 import { ValuesList } from '../ValuesList';
 import { PieceActions, StatusBadge } from './pieces';
 
-type Queue = 'mine' | 'unassigned' | 'all';
+type Queue = 'team' | 'mine' | 'unassigned' | 'all';
 
 /**
  * My work (WRK-1, TSD "My work"): large cards for phone use, late work first,
@@ -20,11 +20,14 @@ type Queue = 'mine' | 'unassigned' | 'all';
 export function WorkPage() {
   const { t } = useTranslation();
   const me = useMe();
-  const [queue, setQueue] = useState<Queue>('mine');
+  const [queue, setQueue] = useState<Queue>(
+    can(me.data, 'work.view_all', 'orders.view') ? 'all' : 'team',
+  );
   const [q, setQ] = useState('');
   const queryClient = useQueryClient();
   const items = useQuery({
     queryKey: ['work-items', queue, q],
+    gcTime: 0,
     refetchInterval: 5000,
     refetchOnWindowFocus: true,
     queryFn: async () =>
@@ -37,7 +40,7 @@ export function WorkPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['work-items'] });
   const queues: Queue[] = can(me.data, 'work.view_all', 'orders.view')
     ? ['mine', 'unassigned', 'all']
-    : ['mine', 'unassigned'];
+    : ['team', 'mine', 'unassigned'];
 
   return (
     <>
@@ -66,7 +69,7 @@ export function WorkPage() {
       <div className="work-cards">
         {items.data?.items.map((item) => (
           <WorkCard
-            inQueue={queue === 'unassigned'}
+            inQueue={queue === 'team' || (queue === 'unassigned' && !can(me.data, 'orders.view'))}
             key={item.id}
             item={item}
             onChanged={refresh}
@@ -152,6 +155,7 @@ export function WorkCard({
       <PieceActions
         inQueue={!!inQueue}
         piece={item}
+        values={item.line.values}
         versionId={item.line.form.versionId}
         branchId={item.order.branch.id}
         showMoney={can(me.data, 'payments.view')}

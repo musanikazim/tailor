@@ -1167,7 +1167,7 @@
               ],
               "variable": []
             },
-            "description": "My work, the Unassigned queue, or all work (WRK-1)\n\nA work item is one piece. Late work comes first, then by due date. No amounts.\n- `mine`: pieces assigned to me.\n- `unassigned`: pieces with nobody assigned, in stages whose default role I hold.\n  With `work.view_all`, every unassigned piece.\n- `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.\n`q` matches a receipt number or the start of the customer's name.\nFinished pieces (delivered, cancelled) are left out unless `status` asks for them.\n"
+            "description": "My work, the Unassigned queue, or all work (WRK-1)\n\nA work item is one piece. Late work comes first, then by due date. No amounts.\n- `team`: my assignments and available pieces for my roles.\n- `mine`: pieces assigned to me.\n- `unassigned`: pieces with nobody assigned, in stages whose default role I hold.\n  With `work.view_all`, every unassigned piece.\n- `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.\n`q` matches a receipt number or the start of the customer's name.\nFinished pieces (delivered, cancelled) are left out unless `status` asks for them.\n"
           }
         },
         {
@@ -1212,7 +1212,7 @@
                 }
               ]
             },
-            "description": "Change a piece's status\n\nThe allowed moves and the permission each needs are one table in\n`packages/rules/src/workflow.ts`:\n- `advance` (`work.update_status`): Assigned, then each work step, then\n  Stitched. Starting stitching needs `stitchedBy`. When a trial is due the\n  piece goes on to Awaiting trial by itself.\n- `finalize` (`work.update_status`): Stitched or Awaiting trial to Finalized.\n- `ready` (`work.update_status`): Finalized to Ready for delivery.\n- `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to\n  the same status on resume.\n- `undo` (`work.undo`, decision C1): back to where the last forward step\n  started. Needs a `reason`.\nAlterations, cancellation and delivery have their own endpoints. Any other\nmove is refused with 409 `STATUS_NOT_ALLOWED`. The tailor of a piece can move\nit only while it is assigned to them or waiting in their Unassigned queue.\n",
+            "description": "Change a piece's status\n\nThe allowed moves and the permission each needs are one table in\n`packages/rules/src/workflow.ts`:\n- `advance` (`work.update_status`): Assigned, then each work step, then\n  Stitched. Starting stitching needs `stitchedBy`. When a trial is due the\n  piece goes on to Awaiting trial by itself.\n- `finish` (work.update_status): the assigned tailor finishes stitching\n  with no pending trial or intervening stage. Records stitching, finishing\n  and readiness in one transaction.\n- `finalize` (work.update_status): Stitched or Awaiting trial to Finalized.\n  Trial approval returns finishing to the original tailor, as does an\n  alteration request. An unavailable tailor falls back to the team.\n- `ready` (`work.update_status`): Finalized to Ready for delivery.\n- `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to\n  the same status on resume.\n- `undo` (`work.undo`, decision C1): back to where the last forward step\n  started. Needs a `reason`.\nAlterations, cancellation and delivery have their own endpoints. Any other\nmove is refused with 409 `STATUS_NOT_ALLOWED`. The tailor of a piece can move\nit only while it is assigned to them or waiting in their Unassigned queue.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"action\": \"advance\",\n  \"version\": 1\n}"
@@ -1241,7 +1241,7 @@
                 }
               ]
             },
-            "description": "Give the piece's current stage to someone else (WRK-4)\n\n`assigneeId: null` puts the piece back in the stage's Unassigned queue. The\nnew person sees it at once and the old one no longer does.\nWith work.update_status alone, a member of the stitching queue can\nclaim an unassigned piece for themselves. Staff with orders.submit\nand orders.view plus work.update_status may instead route unassigned\nstitching to an active branch tailor. Reassignment requires work.assign.\n",
+            "description": "Give the piece's current stage to someone else (WRK-4)\n\n`assigneeId: null` puts the piece back in the stage's Unassigned queue. The\nnew person sees it at once and the old one no longer does.\nWith work.update_status alone, a member of the stitching queue can\nclaim an unassigned piece for themselves. Staff with orders.submit\nand orders.view plus work.update_status may instead route unassigned\nstitching to an active branch tailor. At trial they may send the\npiece to an active branch trial handler. A tailor may accept returned\nfinishing work by assigning it to themselves, forward returned pieces\nto another branch tailor or release them to the shared queue.\nOther reassignment requires work.assign.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1,\n  \"assigneeId\": \"{{id}}\"\n}"

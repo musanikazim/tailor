@@ -739,7 +739,7 @@
     "late": "Late",
     "due": "Due",
     "assignee": "Given to",
-    "unassigned": "Nobody (queue)",
+    "unassigned": "Unassigned",
     "chooseTailor": "Choose tailor",
     "manualName": "Use the name below",
     "accept": "Accept work",
@@ -750,7 +750,7 @@
     "alteration": "Alteration",
     "changed": "changed",
     "moveTo": "Move to {{status}}",
-    "fitAccepted": "Fit accepted",
+    "fitAccepted": "Approve trial",
     "finalize": "Finalize",
     "ready": "Ready for delivery",
     "resume": "Resume",
@@ -785,7 +785,8 @@
     "queues": {
       "mine": "Mine",
       "unassigned": "Unassigned",
-      "all": "All"
+      "all": "All",
+      "team": "My work & available"
     },
     "actions": {
       "submit": "Created",
@@ -799,14 +800,26 @@
       "cancel": "Cancelled",
       "undo": "Undone",
       "assign": "Given to"
-    }
+    },
+    "more": "More options",
+    "manual": "Record stitching manually",
+    "toTrial": "Ready for trial",
+    "deliverOne": "Deliver garment",
+    "handler": "Assign trial",
+    "forward": "Forward work",
+    "release": "Return to all tailors",
+    "resized": "Measurements updated",
+    "noHandlers": "No eligible trial staff in this branch.",
+    "shared": "Available to the team until someone accepts.",
+    "available": "Available",
+    "returned": "Trial approved · awaiting tailor"
   },
   "stages": {
     "stitching": "Stitching",
     "trial": "Trial",
     "finishing": "Checking and finishing",
     "delivery": "Delivery",
-    "help": "Each stage hands its pieces to a default person, or to everyone with the default role. Added stages run before or after stitching, in the order shown. Switch a stage off instead of deleting it.",
+    "help": "Stitching, trial and delivery are shared. To reserve a garment for one tailor, assign it on the order. Extra stages can have a default person or role.",
     "newStage": "New stage",
     "up": "Up",
     "down": "Down",

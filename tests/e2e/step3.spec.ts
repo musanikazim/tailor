@@ -96,7 +96,7 @@ test('three shirts are ordered and printed on A5', async ({ page }) => {
   await expect(payment.locator('tr.is-strong')).toContainText('3,000.00');
   await expect(payment).toContainText('4,000.00');
   for (const n of [1, 2, 3]) {
-    await expect(page.locator('.piece-row', { hasText: `${n} of 3` })).toContainText('Assigned');
+    await expect(page.locator('.piece-row', { hasText: `${n} of 3` })).toContainText('Available');
   }
   const orderUrl = page.url().split('?')[0]!;
 

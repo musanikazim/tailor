@@ -44,7 +44,7 @@ function Drawing({ shape, values, fabric }: { shape: Shape } & Omit<Garment, 'na
   const sleeve = 126 * size('sleeve', 24);
   const bottom = 192 * size('length', 40);
   const waist = 44 * size('waist', 36);
-  const fill = fabric ? 'url(#' + id + ')' : '#f1cda0';
+  const fill = fabric ? 'url(#' + id + ')' : 'var(--tl-status-peach)';
   return (
     <svg preserveAspectRatio="none" viewBox="-106 0 212 260" aria-hidden="true" data-shape={shape}>
       <defs>
@@ -55,7 +55,7 @@ function Drawing({ shape, values, fabric }: { shape: Shape } & Omit<Garment, 'na
         </pattern>
       </defs>
       <g
-        stroke="#782840"
+        stroke="var(--tl-maroon)"
         strokeWidth="1.6"
         strokeLinejoin="round"
         fill={fill}
@@ -93,7 +93,7 @@ function Drawing({ shape, values, fabric }: { shape: Shape } & Omit<Garment, 'na
             {[36, 56, 76, 96, 116, 136]
               .filter((y) => y < h - 7 && (!long || y < 84) && (!vest || y > 54))
               .map((y) => (
-                <circle key={y} cx="0" cy={y} r="2.3" fill="#fffaf4" />
+                <circle key={y} cx="0" cy={y} r="2.3" fill="var(--tl-cream)" />
               ))}
           </>
         )}

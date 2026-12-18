@@ -321,8 +321,12 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
     // A tailor cannot open someone else's piece, or reassign.
     expect((await tailor1.get(`/api/v1/work-items/${first}`)).status).toBe(404);
     expect(
-      (await tailor2.post(`/api/v1/work-items/${first}/assign`, { version: 1, assigneeId: null }))
-        .status,
+      (
+        await tailor2.post(`/api/v1/work-items/${first}/assign`, {
+          version: res.body.version,
+          assigneeId: null,
+        })
+      ).status,
     ).toBe(403);
   });
 
@@ -339,6 +343,69 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
   });
 });
 
+describe('Shared branch workflow', () => {
+  it('lets two tailors take separate pieces and routes an approved trial back for finishing', async () => {
+    const desk = await addUser('secondcounter', {
+      branchIds: [branch],
+      permissions: [
+        'orders.view',
+        'orders.submit',
+        'work.update_status',
+        'work.view_assigned',
+        'work.alter',
+      ],
+    });
+    const fitter = await addUser('fitter', {
+      branchIds: [branch],
+      permissions: ['work.view_assigned', 'work.update_status', 'work.alter'],
+    });
+    const o = await order({ trialDate: '2027-02-01' });
+    const [a, b] = pieceIds(o) as [string, string];
+    const assign = async (client: Client, id: string, assigneeId: string | null) =>
+      client.post('/api/v1/work-items/' + id + '/assign', {
+        version: (await item(admin, id)).version,
+        assigneeId,
+      });
+    for (const person of [tailor1, tailor2]) {
+      const list = await person.get('/api/v1/work-items').query({ queue: 'team', limit: 100 });
+      expect(list.body.items.map((x: { id: string }) => x.id)).toEqual(
+        expect.arrayContaining([a, b]),
+      );
+    }
+    await moveOk(tailor1, a, 'advance', { stitchedBy: 'First' });
+    await moveOk(tailor2, b, 'advance', { stitchedBy: 'Second' });
+    expect((await move(tailor1, a, 'finish')).status).toBe(409);
+    await moveOk(tailor1, a, 'advance');
+    for (const person of [desk, counter])
+      expect((await item(person, a)).status).toBe('awaiting_trial');
+    expect((await assign(desk, a, tailor2.userId)).status).toBe(403);
+    expect((await assign(desk, a, fitter.userId)).status).toBe(200);
+    const approved = await moveOk(fitter, a, 'finalize');
+    expect(approved.assigneeId).toBe(tailor1.userId);
+    expect(approved.returnPending).toBe(true);
+    expect((await assign(tailor1, a, tailor2.userId)).status).toBe(200);
+    expect((await assign(tailor2, a, null)).status).toBe(200);
+    const accepted = await assign(tailor1, a, tailor1.userId);
+    expect(accepted.body.returnPending).toBe(false);
+    expect((await moveOk(tailor1, a, 'ready')).status).toBe('ready_for_delivery');
+  });
+  it('finishes without a trial and makes the result available to delivery and counter staff', async () => {
+    const roles = await admin.get('/api/v1/roles').query({ limit: 50 });
+    const delivery = await addUser('deliverydesk', {
+      branchIds: [branch],
+      roleIds: [roles.body.items.find((r: { name: string }) => r.name === 'Delivery staff').id],
+    });
+    const o = await order();
+    const a = pieceIds(o)[0]!;
+    await moveOk(tailor2, a, 'advance', { stitchedBy: 'Second' });
+    expect((await move(counter, a, 'finish')).status).toBe(403);
+    const result = await moveOk(tailor2, a, 'finish');
+    expect(result.status).toBe('ready_for_delivery');
+    expect(result.assigneeId).toBeNull();
+    for (const person of [counter, delivery])
+      expect((await item(person, a)).status).toBe('ready_for_delivery');
+  });
+});
 describe('status changes (BRD table, decision C1)', () => {
   it('goes to Awaiting trial by itself when a trial date is set', async () => {
     const o = await order({ trialDate: '2027-02-01' });

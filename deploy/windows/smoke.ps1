@@ -35,6 +35,8 @@ function Wait-Server {
 try{
  Test-Install
  $shell=New-Object -ComObject WScript.Shell
+ $loginLink=Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Fintizan\Fintizan first sign-in.lnk'
+ if(!(Test-Path $loginLink) -or $shell.CreateShortcut($loginLink).Arguments -notlike '*manage.ps1" -FirstSignIn'){throw 'Missing first sign-in shortcut'}
  $shortcut=$shell.CreateShortcut("$env:PUBLIC\Desktop\Fintizan Tailor.lnk")
  if(!(Test-Path "$root\current\suit.ico") -or !$shortcut.IconLocation.StartsWith("$root\current\suit.ico")){throw 'Missing suit shortcut icon'}
  if(!(Test-Path "$root\Store\first.txt")){throw 'Missing bootstrap'}

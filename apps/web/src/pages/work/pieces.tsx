@@ -24,12 +24,19 @@ const TONES: Record<PieceStatus, BadgeTone> = {
   cancelled: 'beige',
 };
 
-export function StatusBadge({ piece }: { piece: Pick<PieceState, 'status' | 'stage'> }) {
+export function StatusBadge({
+  piece,
+}: {
+  piece: Pick<PieceState, 'status' | 'stage' | 'assigneeId' | 'returnPending'>;
+}) {
   const { t, i18n } = useTranslation();
-  const label =
-    piece.status === 'in_stage' && piece.stage
-      ? stageName(piece.stage, t, i18n.language as Language)
-      : t(`orders.pieceStatuses.${piece.status}`);
+  const label = piece.returnPending
+    ? t('work.returned')
+    : piece.status === 'assigned' && !piece.assigneeId
+      ? t('work.available')
+      : piece.status === 'in_stage' && piece.stage
+        ? stageName(piece.stage, t, i18n.language as Language)
+        : t(`orders.pieceStatuses.${piece.status}`);
   return <Badge tone={TONES[piece.status]}>{label}</Badge>;
 }
 
@@ -83,6 +90,7 @@ type Panel = 'advance' | 'hold' | 'undo' | 'alter' | 'cancel' | null;
  */
 export function PieceActions({
   piece,
+  values,
   versionId,
   branchId,
   showMoney,
@@ -90,6 +98,7 @@ export function PieceActions({
   onChanged,
 }: {
   piece: PieceState;
+  values: Record<string, unknown>;
   /** The line's form version, for alteration fields. */
   versionId: string;
   branchId?: string;
@@ -107,7 +116,7 @@ export function PieceActions({
 
   const move = useMutation({
     mutationFn: async (body: {
-      action: 'advance' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
+      action: 'finish' | 'advance' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
       stitchedBy?: string;
       reason?: string;
     }) =>
@@ -138,74 +147,131 @@ export function PieceActions({
       : t(`orders.pieceStatuses.${next.to.status}`));
   const needsStitcher = next?.ok && next.requires.includes('stitchedBy');
 
+  const mine = piece.assigneeId === me.data?.user.id;
+  const free = !piece.assigneeId;
+  const worker = mine || (free && inQueue && !can(me.data, 'work.view_all'));
+  const trial = piece.status === 'awaiting_trial';
+  const returned = piece.returnPending || piece.status === 'alteration_required';
+  const dispatch = can(me.data, 'orders.view') && can(me.data, 'orders.submit');
+  const sewing = setup && stageOf(ruleState(piece), setup) === 'stitching';
+  const finish =
+    mine && piece.status === 'in_stitching' && next?.ok && next.to.status === 'stitched';
+  const secondary =
+    needsStitcher ||
+    ['assign', 'hold', 'undo', 'cancel'].some((a) => allowed.has(a as MoveAction)) ||
+    (!trial && allowed.has('alter'));
   return (
     <div className="piece-actions no-print">
       {move.error && <Alert kind="error">{errorText(move.error)}</Alert>}
       <div className="tl-row">
-        {allowed.has('advance') && next?.ok && (
+        {needsStitcher && worker && me.data && (
           <Button
-            onClick={() =>
-              needsStitcher ? setPanel('advance') : move.mutate({ action: 'advance' })
-            }
             disabled={move.isPending}
+            onClick={() =>
+              move.mutate({ action: 'advance', stitchedBy: me.data!.user.displayName })
+            }
           >
-            {t('work.moveTo', { status: nextLabel })}
+            {t('work.accept')}
           </Button>
         )}
+        {next?.ok &&
+          !needsStitcher &&
+          !(sewing && free && inQueue) &&
+          !(sewing && !free && !mine && !can(me.data, 'work.assign')) && (
+            <Button
+              disabled={move.isPending}
+              onClick={() => move.mutate({ action: finish ? 'finish' : 'advance' })}
+            >
+              {finish
+                ? t('work.ready')
+                : next.to.status === 'awaiting_trial'
+                  ? t('work.toTrial')
+                  : t('work.moveTo', { status: nextLabel })}
+            </Button>
+          )}
         {allowed.has('finalize') && (
-          <Button onClick={() => move.mutate({ action: 'finalize' })} disabled={move.isPending}>
-            {piece.status === 'awaiting_trial' ? t('work.fitAccepted') : t('work.finalize')}
+          <Button disabled={move.isPending} onClick={() => move.mutate({ action: 'finalize' })}>
+            {t(trial ? 'work.fitAccepted' : 'work.finalize')}
           </Button>
         )}
-        {allowed.has('ready') && (
-          <Button onClick={() => move.mutate({ action: 'ready' })} disabled={move.isPending}>
-            {t('work.ready')}
-          </Button>
-        )}
-        {allowed.has('resume') && (
-          <Button onClick={() => move.mutate({ action: 'resume' })} disabled={move.isPending}>
-            {t('work.resume')}
-          </Button>
-        )}
-        {allowed.has('alter') && (
+        {trial && allowed.has('alter') && (
           <Button variant="secondary" onClick={() => setPanel('alter')}>
             {t('work.alter')}
           </Button>
         )}
-        {allowed.has('hold') && (
-          <Button variant="secondary" onClick={() => setPanel('hold')}>
-            {t('work.hold')}
+        {allowed.has('ready') && !piece.returnPending && (
+          <Button disabled={move.isPending} onClick={() => move.mutate({ action: 'ready' })}>
+            {t('work.ready')}
           </Button>
         )}
-        {allowed.has('undo') && (
-          <Button variant="secondary" onClick={() => setPanel('undo')}>
-            {t('work.undo')}
+        {allowed.has('resume') && (
+          <Button disabled={move.isPending} onClick={() => move.mutate({ action: 'resume' })}>
+            {t('work.resume')}
           </Button>
         )}
-        {allowed.has('cancel') && (
-          <Button variant="danger" onClick={() => setPanel('cancel')}>
-            {t('work.cancelPiece')}
-          </Button>
-        )}
-        {setup &&
-          !piece.assigneeId &&
-          stageOf(ruleState(piece), setup) === 'stitching' &&
-          !allowed.has('assign') &&
-          can(me.data, 'work.update_status') && (
-            <>
-              {inQueue && me.data && (
-                <InitialAssignment piece={piece} self={me.data.user.id} onChanged={onChanged} />
-              )}
-              {branchId && can(me.data, 'orders.view') && can(me.data, 'orders.submit') && (
-                <InitialAssignment piece={piece} branchId={branchId} onChanged={onChanged} />
-              )}
-            </>
+        {worker &&
+          me.data &&
+          can(me.data, 'work.update_status') &&
+          (piece.returnPending ||
+            (sewing && free && !needsStitcher && piece.status === 'in_stitching')) && (
+            <InitialAssignment piece={piece} self={me.data.user.id} onChanged={onChanged} />
           )}
-        {allowed.has('assign') && (
-          <AssignSelect piece={piece} branchId={branchId} onChanged={onChanged} />
+        {branchId &&
+          dispatch &&
+          ((trial && (mine || free)) || (free && sewing && piece.status !== 'on_hold')) && (
+            <InitialAssignment
+              key={piece.version}
+              piece={piece}
+              trial={trial}
+              branchId={branchId}
+              onChanged={onChanged}
+            />
+          )}
+        {returned && mine && branchId && (
+          <InitialAssignment
+            key={piece.version}
+            piece={piece}
+            forward
+            branchId={branchId}
+            onChanged={onChanged}
+          />
         )}
       </div>
-
+      {secondary && (
+        <details className="piece-options">
+          <summary>{t('work.more')}</summary>
+          <div className="tl-row">
+            {needsStitcher && (
+              <Button variant="secondary" onClick={() => setPanel('advance')}>
+                {t('work.manual')}
+              </Button>
+            )}
+            {!trial && allowed.has('alter') && (
+              <Button variant="secondary" onClick={() => setPanel('alter')}>
+                {t('work.alter')}
+              </Button>
+            )}
+            {allowed.has('hold') && (
+              <Button variant="secondary" onClick={() => setPanel('hold')}>
+                {t('work.hold')}
+              </Button>
+            )}
+            {allowed.has('undo') && (
+              <Button variant="secondary" onClick={() => setPanel('undo')}>
+                {t('work.undo')}
+              </Button>
+            )}
+            {allowed.has('cancel') && (
+              <Button variant="danger" onClick={() => setPanel('cancel')}>
+                {t('work.cancelPiece')}
+              </Button>
+            )}
+            {allowed.has('assign') && (
+              <AssignSelect piece={piece} branchId={branchId} onChanged={onChanged} />
+            )}
+          </div>
+        </details>
+      )}
       {panel === 'advance' && (
         <StitcherForm
           assigned={piece.assigneeName}
@@ -225,6 +291,7 @@ export function PieceActions({
       )}
       {panel === 'alter' && (
         <AlterForm
+          values={values}
           piece={piece}
           versionId={versionId}
           showMoney={showMoney}
@@ -265,7 +332,8 @@ function StitcherForm({
   const { t } = useTranslation();
   const me = useMe();
   const [name, setName] = useState(
-    assigned ?? (me.data?.kind === 'shop' ? me.data.user.displayName : ''),
+    assigned ??
+      (me.data?.kind === 'shop' && !can(me.data, 'orders.view') ? me.data.user.displayName : ''),
   );
   const listId = useId();
   const directory = useQuery({
@@ -358,11 +426,15 @@ function InitialAssignment({
   piece,
   branchId,
   self,
+  trial,
+  forward,
   onChanged,
 }: {
   piece: PieceState;
   branchId?: string;
   self?: string;
+  trial?: boolean;
+  forward?: boolean;
   onChanged: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
@@ -374,12 +446,19 @@ function InitialAssignment({
     queryFn: async () =>
       unwrap(await api.GET('/stitchers', { params: { query: branchId ? { branchId } : {} } })),
   });
+  const choices = (trial ? people.data?.handlers : people.data?.candidates)?.filter(
+    (u) => !forward || u.id !== piece.assigneeId,
+  );
+  const label = t(trial ? 'work.handler' : forward ? 'work.forward' : 'work.route');
   const assign = useMutation({
     mutationFn: async () =>
       unwrap(
         await api.POST('/work-items/{id}/assign', {
           params: { path: { id: piece.id } },
-          body: { version: piece.version, assigneeId: self ?? target },
+          body: {
+            version: piece.version,
+            assigneeId: target === 'queue' ? null : (self ?? target),
+          },
         }),
       ),
     onSuccess: onChanged,
@@ -392,21 +471,24 @@ function InitialAssignment({
           disabled={assign.isPending}
           onClick={() => (self ? assign.mutate() : setOpen(true))}
         >
-          {t(self ? 'work.accept' : 'work.route')}
+          {self ? t('work.accept') : label}
         </Button>
       )}
       {open && (
         <PanelBox>
           <SelectField
-            label={t('work.route')}
+            label={label}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             options={[
               { value: '', label: t('work.unassigned') },
-              ...(people.data?.candidates ?? []).map((u) => ({ value: u.id, label: u.name })),
+              ...(forward ? [{ value: 'queue', label: t('work.release') }] : []),
+              ...(choices ?? []).map((u) => ({ value: u.id, label: u.name })),
             ]}
           />
-          {people.data?.candidates.length === 0 && <p>{t('work.noTailors')}</p>}
+          {!forward && choices?.length === 0 && (
+            <p>{t(trial ? 'work.noHandlers' : 'work.noTailors')}</p>
+          )}
           {people.error && <Alert kind="error">{errorText(people.error)}</Alert>}
           <div className="tl-row">
             <Button disabled={!target || assign.isPending} onClick={() => assign.mutate()}>
@@ -473,12 +555,14 @@ function AssignSelect({
  */
 function AlterForm({
   piece,
+  values,
   versionId,
   showMoney,
   onDone,
   onClose,
 }: {
   piece: PieceState;
+  values: Record<string, unknown>;
   versionId: string;
   showMoney: boolean;
   onDone: () => Promise<unknown>;
@@ -491,7 +575,7 @@ function AlterForm({
   });
   const definition = useFormVersion(versionId).data;
   const [requestText, setRequestText] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [dueDate, setDueDate] = useState(piece.dueDate ?? '');
   const [trialDate, setTrialDate] = useState('');
   const [charge, setCharge] = useState('');
   const [changes, setChanges] = useState<Record<string, unknown>>({});
@@ -502,7 +586,7 @@ function AlterForm({
           params: { path: { id: piece.id } },
           body: {
             version: piece.version,
-            requestText,
+            requestText: requestText.trim() || t('work.resized'),
             dueDate,
             trialDate: trialDate || null,
             changes: Object.fromEntries(
@@ -555,13 +639,19 @@ function AlterForm({
           definition={definition}
           language={i18n.language as Language}
           unit={unit}
-          values={changes}
+          values={{ ...values, ...changes }}
           onChange={(key, value) => setChanges((c) => ({ ...c, [key]: value }))}
         />
       )}
       <div className="tl-row">
         <Button
-          disabled={requestText.trim().length < 3 || !dueDate || save.isPending}
+          disabled={
+            (requestText.trim().length < 3 &&
+              (!!requestText.trim() ||
+                !Object.values(changes).some((v) => v !== '' && v !== undefined))) ||
+            !dueDate ||
+            save.isPending
+          }
           onClick={() => save.mutate()}
         >
           {t('work.sendBack')}

@@ -128,16 +128,18 @@ success:
   CreateShortcut "$DESKTOP\Fintizan Tailor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\current\launch.ps1"' "$INSTDIR\current\suit.ico"
   CreateShortcut "$SMPROGRAMS\Fintizan\Fintizan Tailor.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "$INSTDIR\current\launch.ps1"' "$INSTDIR\current\suit.ico"
   CreateShortcut "$SMPROGRAMS\Fintizan\Manage shop server.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\current\manage.ps1"' "$INSTDIR\current\suit.ico"
+  CreateShortcut "$SMPROGRAMS\Fintizan\Fintizan first sign-in.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\current\manage.ps1" -FirstSignIn' "$INSTDIR\current\suit.ico"
   SetRegView 64
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayName" "Fintizan Tailor"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "Publisher" "Fintizan"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "DisplayIcon" "$INSTDIR\current\suit.ico"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\FintizanTailor" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   StrCpy $FinishText "Use your existing account to sign in. Your shop files are in $INSTDIR\Store."
   IfSilent complete
   IfFileExists "$INSTDIR\Store\first.txt" 0 complete
-  StrCpy $FinishText "Your private sign-in file is in $INSTDIR\Store\first.txt.$\r$\n$\r$\nTo read it, use Start > Fintizan > Manage shop server > 7. Change the password at first sign-in."
+  StrCpy $FinishText "Your private sign-in file is in $INSTDIR\Store\first.txt.$\r$\n$\r$\nOpen Start > Fintizan first sign-in to see your username and password. Change the password at first sign-in."
 complete:
 SectionEnd
 Section "Uninstall"

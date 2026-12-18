@@ -56,6 +56,8 @@ import {
   pieceState,
   pieceView,
   queuePosition,
+  belongsToQueue,
+  pendingReturn,
   stageRef,
   stageRow,
   type WorkContext,
@@ -67,7 +69,7 @@ interface Actor {
 }
 
 export interface WorkQuery {
-  queue?: 'mine' | 'unassigned' | 'all';
+  queue?: 'team' | 'mine' | 'unassigned' | 'all';
   status?: PieceStatus;
   q?: string;
   branchId?: string;
@@ -151,6 +153,14 @@ export class WorkService {
       },
       query.status ? { status: query.status } : { status: { notIn: FINISHED } },
     ];
+    if (queue === 'team') {
+      filters.push({
+        OR: [
+          { assigneeId: principal.userId },
+          { assigneeId: null, OR: this.roleQueues(principal, ctx) },
+        ],
+      });
+    }
     if (queue === 'mine') filters.push({ assigneeId: principal.userId });
     if (queue === 'unassigned') {
       filters.push({ assigneeId: null });
@@ -233,13 +243,13 @@ export class WorkService {
     };
   }
 
-  private async branchTailors(branchId: string, id?: string) {
+  private async branchWorkers(branchId: string, id?: string, trial = false) {
     const users = await this.db.tx.user.findMany({
       where: {
         id,
         status: 'active',
         OR: [{ allBranches: true }, { branches: { some: { branchId } } }],
-        roles: { some: { role: { starterKey: 'tailor' } } },
+        ...(trial ? {} : { roles: { some: { role: { starterKey: 'tailor' } } } }),
       },
       select: {
         id: true,
@@ -256,7 +266,13 @@ export class WorkService {
         u.roles.map((r) => r.role.permissions.map((p) => p.permissionKey)),
         u.permissions.map((p) => p.permissionKey),
       );
-      return keys.includes('work.view_assigned') && keys.includes('work.update_status');
+      return (
+        keys.includes('work.update_status') &&
+        (trial
+          ? keys.includes('work.alter') &&
+            (keys.includes('work.view_assigned') || keys.includes('work.view_all'))
+          : keys.includes('work.view_assigned'))
+      );
     });
   }
 
@@ -265,7 +281,7 @@ export class WorkService {
     principal: ShopPrincipal,
     q?: string,
     branchId?: string,
-  ): Promise<{ items: string[]; tailors: string[]; candidates: NamedRef[] }> {
+  ): Promise<{ items: string[]; tailors: string[]; candidates: NamedRef[]; handlers: NamedRef[] }> {
     if (
       branchId &&
       ((!principal.allBranches && !principal.branchIds.includes(branchId)) ||
@@ -273,7 +289,11 @@ export class WorkService {
     ) {
       throw new AppError('PERMISSION_DENIED');
     }
-    const tailors = branchId && !q ? await this.branchTailors(branchId) : [];
+    const tailors = branchId && !q ? await this.branchWorkers(branchId) : [];
+    const counter =
+      principal.permissions.has('orders.submit') && principal.permissions.has('orders.view');
+    const handlers =
+      branchId && !q && counter ? await this.branchWorkers(branchId, undefined, true) : [];
     const rows = await this.db.tx.pieceEvent.groupBy({
       by: ['stitchedBy'],
       where: {
@@ -285,8 +305,9 @@ export class WorkService {
       take: 20,
     });
     return {
+      handlers: handlers.map((u) => ({ id: u.id, name: u.displayName })),
       candidates:
-        principal.permissions.has('orders.submit') && principal.permissions.has('orders.view')
+        counter || principal.permissions.has('work.view_assigned')
           ? tailors.map((u) => ({ id: u.id, name: u.displayName }))
           : [],
       tailors: [...new Set(tailors.map((u) => u.displayName))],
@@ -335,6 +356,43 @@ export class WorkService {
     const state = pieceState(piece, piece, ctx);
     const now = new Date();
 
+    if (input.action === 'finish') {
+      if (!may.has('work.update_status') || piece.assigneeId !== actor.principal.userId)
+        throw new AppError('PERMISSION_DENIED');
+      const next = planMove(state, 'advance', ctx.setup);
+      if (piece.status !== 'in_stitching' || !next.ok || next.to.status !== 'stitched')
+        throw new AppError('STATUS_NOT_ALLOWED');
+      // One locked request preserves every history event and cannot bypass a trial or custom stage.
+      let current = piece;
+      for (const action of ['advance', 'finalize', 'ready'] as const) {
+        const step = planMove(pieceState(current, current, ctx), action, ctx.setup);
+        if (!step.ok || !may.has(step.permission)) throw new AppError('STATUS_NOT_ALLOWED');
+        const data: Prisma.PieceUncheckedUpdateInput = {
+          status: step.to.status,
+          stageId: null,
+          assigneeId: action === 'ready' ? null : piece.assigneeId,
+        };
+        const at = new Date(now.getTime() + ['advance', 'finalize', 'ready'].indexOf(action));
+        if (action === 'finalize') {
+          if (!current.finalizedAt) data.finalizedAt = at;
+          await this.db.tx.alteration.updateMany({
+            where: { pieceId: id, completedAt: null },
+            data: { completedAt: at },
+          });
+        }
+        await this.saveMove(current, action, step.to, data, actor, { at });
+        if (action === 'ready')
+          return this.finish(actor.principal, piece.orderId, id, step.event, current.status);
+        await this.outbox.add(step.event, {
+          orderId: piece.orderId,
+          pieceId: id,
+          from: current.status,
+          to: step.to.status,
+        });
+        current = await this.findPiece(actor.principal, id);
+      }
+      throw new AppError('STATUS_NOT_ALLOWED');
+    }
     if (input.action === 'undo') {
       if (!may.has(UNDO_PERMISSION)) throw new AppError('PERMISSION_DENIED');
       const reason = required(input.reason, 'reason');
@@ -372,6 +430,7 @@ export class WorkService {
       return this.finish(actor.principal, piece.orderId, id, 'piece.status_changed', piece.status);
     }
 
+    if (input.action === 'ready' && pendingReturn(piece)) throw new AppError('STATUS_NOT_ALLOWED');
     const plan = planMove(state, input.action, ctx.setup);
     if (!plan.ok) throw new AppError('STATUS_NOT_ALLOWED');
     if (!may.has(plan.permission)) throw new AppError('PERMISSION_DENIED');
@@ -394,6 +453,7 @@ export class WorkService {
       data.heldFromStageId = null;
     }
     if (input.action === 'finalize') {
+      if (piece.status === 'awaiting_trial') data.assigneeId = await this.returnTailor(piece);
       if (!piece.finalizedAt) data.finalizedAt = now;
       // The fit is accepted: the open alteration is done.
       await this.db.tx.alteration.updateMany({
@@ -405,37 +465,49 @@ export class WorkService {
     return this.finish(actor.principal, piece.orderId, id, plan.event, piece.status);
   }
 
+  /** Use the actual stitching assignment even when a trial handler has taken over. */
+  private async returnTailor(piece: WorkRow) {
+    const last = await this.db.tx.pieceEvent.findFirst({
+      where: { pieceId: piece.id, action: 'advance', fromStatus: 'in_stitching' },
+      orderBy: [{ at: 'desc' }, { id: 'desc' }],
+      select: { fromAssigneeId: true },
+    });
+    const id = last?.fromAssigneeId;
+    return id && (await this.branchWorkers(piece.order.branchId, id)).length ? id : null;
+  }
+
   /** WRK-4: give the piece's current stage to someone else, or back to the queue. */
   async assign(id: string, input: PieceAssign, actor: Actor): Promise<WorkItem> {
     const { principal } = actor;
     const full = principal.permissions.has('work.assign');
     const route =
       principal.permissions.has('orders.submit') && principal.permissions.has('orders.view');
-    if (
-      !full &&
-      (principal.client ||
-        !principal.permissions.has('work.update_status') ||
-        !input.assigneeId ||
-        (!route && input.assigneeId !== principal.userId))
-    )
+    if (!full && (principal.client || !principal.permissions.has('work.update_status')))
       throw new AppError('PERMISSION_DENIED');
     const { piece, ctx } = await this.lockPiece(principal, id, input.version);
     const stage = stageRow(queuePosition(piece), ctx);
     if (!full) {
-      if (piece.assigneeId || piece.status === 'on_hold' || stage?.key !== 'stitching')
+      const trial = piece.status === 'awaiting_trial';
+      const returned = piece.status === 'alteration_required' || pendingReturn(piece);
+      const mine = piece.assigneeId === principal.userId;
+      const free = !piece.assigneeId;
+      const self = input.assigneeId === principal.userId;
+      const ownQueue = stage?.key === 'stitching' && belongsToQueue(stage, principal);
+      const claim =
+        free &&
+        self &&
+        (ownQueue ||
+          (pendingReturn(piece) &&
+            ctx.stages.some((s) => s.key === 'stitching' && belongsToQueue(s, principal))));
+      const forward = returned && mine;
+      const dispatch = route && ((trial && (free || mine)) || (free && stage?.key === 'stitching'));
+      if (piece.status === 'on_hold' || (!claim && !forward && !dispatch))
         throw new AppError('PERMISSION_DENIED');
-      const self =
-        input.assigneeId === principal.userId &&
-        stage.defaultRoleId &&
-        principal.roleIds.includes(stage.defaultRoleId) &&
-        principal.permissions.has('work.view_assigned');
       if (
-        !self &&
-        !(
-          route &&
-          input.assigneeId &&
-          (await this.branchTailors(piece.order.branchId, input.assigneeId)).length
-        )
+        !claim &&
+        (!input.assigneeId
+          ? !forward
+          : !(await this.branchWorkers(piece.order.branchId, input.assigneeId, trial)).length)
       )
         throw new AppError('PERMISSION_DENIED');
     }
@@ -551,10 +623,23 @@ export class WorkService {
         createdById: actor.principal.userId,
       },
     });
-    await this.saveMove(piece, 'alter', plan.to, { status: plan.to.status, stageId: null }, actor, {
-      reason: input.requestText.trim(),
-      at: now,
-    });
+    await this.saveMove(
+      piece,
+      'alter',
+      plan.to,
+      {
+        status: plan.to.status,
+        stageId: null,
+        ...(piece.status === 'awaiting_trial'
+          ? { assigneeId: await this.returnTailor(piece) }
+          : {}),
+      },
+      actor,
+      {
+        reason: input.requestText.trim(),
+        at: now,
+      },
+    );
     return this.finish(actor.principal, piece.orderId, id, plan.event, piece.status);
   }
 
@@ -792,16 +877,15 @@ export class WorkService {
    * whose default role the user holds, the statuses that stage handles.
    */
   private roleQueues(principal: ShopPrincipal, ctx: WorkContext): Prisma.PieceWhereInput[] {
-    const mine = ctx.stages.filter(
-      (s) => s.defaultRoleId && principal.roleIds.includes(s.defaultRoleId),
-    );
+    const mine = ctx.stages.filter((s) => belongsToQueue(s, principal));
     const conditions: Prisma.PieceWhereInput[] = [];
     const firstStep = stageOf({ status: 'assigned', stageId: null }, ctx.setup);
     for (const stage of mine) {
       const statuses: PieceStatus[] = [];
-      if (stage.key === 'stitching') statuses.push('in_stitching', 'alteration_required');
+      if (stage.key === 'stitching')
+        statuses.push('in_stitching', 'alteration_required', 'finalized');
       if (stage.key === 'trial') statuses.push('awaiting_trial');
-      if (stage.key === 'finishing') statuses.push('stitched', 'finalized');
+      if (stage.key === 'finishing') statuses.push('stitched');
       if (stage.key === 'delivery') statuses.push('ready_for_delivery');
       if (stage.key === firstStep || stage.id === firstStep) statuses.push('assigned');
       if (statuses.length) {
@@ -871,14 +955,18 @@ export class WorkService {
       const fromStage = stageRow(queuePosition(piece), ctx);
       const toPosition = to.status === 'on_hold' ? queuePosition(piece) : to;
       const toStage = stageRow(toPosition, ctx);
-      if (toStage?.id !== fromStage?.id) update.assigneeId = toStage?.defaultUserId ?? null;
+      if (toStage?.id !== fromStage?.id)
+        update.assigneeId =
+          toStage && ['stitching', 'trial', 'delivery'].includes(toStage.key)
+            ? null
+            : (toStage?.defaultUserId ?? null);
       // A tailor who starts an unassigned piece from their role's queue takes
       // it. Counter staff updating a scanned slip for a tailor do not.
       else if (
         action === 'advance' &&
         piece.assigneeId === null &&
-        toStage?.defaultRoleId &&
-        actor.principal.roleIds.includes(toStage.defaultRoleId)
+        toStage &&
+        belongsToQueue(toStage, actor.principal)
       ) {
         update.assigneeId = actor.principal.userId;
       }

@@ -1425,6 +1425,7 @@ export interface paths {
     /**
      * My work, the Unassigned queue, or all work (WRK-1)
      * @description A work item is one piece. Late work comes first, then by due date. No amounts.
+     *     - `team`: my assignments and available pieces for my roles.
      *     - `mine`: pieces assigned to me.
      *     - `unassigned`: pieces with nobody assigned, in stages whose default role I hold.
      *       With `work.view_all`, every unassigned piece.
@@ -1478,7 +1479,12 @@ export interface paths {
      *     - `advance` (`work.update_status`): Assigned, then each work step, then
      *       Stitched. Starting stitching needs `stitchedBy`. When a trial is due the
      *       piece goes on to Awaiting trial by itself.
-     *     - `finalize` (`work.update_status`): Stitched or Awaiting trial to Finalized.
+     *     - `finish` (work.update_status): the assigned tailor finishes stitching
+     *       with no pending trial or intervening stage. Records stitching, finishing
+     *       and readiness in one transaction.
+     *     - `finalize` (work.update_status): Stitched or Awaiting trial to Finalized.
+     *       Trial approval returns finishing to the original tailor, as does an
+     *       alteration request. An unavailable tailor falls back to the team.
      *     - `ready` (`work.update_status`): Finalized to Ready for delivery.
      *     - `hold` and `resume` (`work.assign`): hold needs a `reason` and returns to
      *       the same status on resume.
@@ -1511,7 +1517,11 @@ export interface paths {
      *     With work.update_status alone, a member of the stitching queue can
      *     claim an unassigned piece for themselves. Staff with orders.submit
      *     and orders.view plus work.update_status may instead route unassigned
-     *     stitching to an active branch tailor. Reassignment requires work.assign.
+     *     stitching to an active branch tailor. At trial they may send the
+     *     piece to an active branch trial handler. A tailor may accept returned
+     *     finishing work by assigning it to themselves, forward returned pieces
+     *     to another branch tailor or release them to the shared queue.
+     *     Other reassignment requires work.assign.
      */
     post: operations['assignPiece'];
     delete?: never;
@@ -2253,6 +2263,8 @@ export interface components {
       stitchedBy: string | null;
       dueDate: components['schemas']['Date'] | null;
       late: boolean;
+      /** @description Trial approved and awaiting acceptance for final finishing. */
+      returnPending?: boolean;
       trialPending: boolean;
       everDelivered: boolean;
       cancelReason: string | null;
@@ -2288,7 +2300,7 @@ export interface components {
     };
     PieceMove: {
       /** @enum {string} */
-      action: 'advance' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
+      action: 'advance' | 'finish' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
       version: components['schemas']['Version'];
       /** @description Needed when stitching starts. Filled from the login and can be changed (WRK-2). */
       stitchedBy?: string;
@@ -5771,7 +5783,7 @@ export interface operations {
   listWorkItems: {
     parameters: {
       query?: {
-        queue?: 'mine' | 'unassigned' | 'all';
+        queue?: 'mine' | 'unassigned' | 'team' | 'all';
         status?: components['schemas']['PieceStatus'];
         q?: string;
         branchId?: components['schemas']['Uuid'];
@@ -6005,7 +6017,9 @@ export interface operations {
         };
         content: {
           'application/json': {
-            /** @description Branch tailors for initial assignment by counter staff. */
+            /** @description Active trial handlers for branch counters. */
+            handlers: components['schemas']['NamedRef'][];
+            /** @description Eligible tailors for assignment or forwarding. */
             candidates: components['schemas']['NamedRef'][];
             tailors: string[];
             items: string[];

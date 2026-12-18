@@ -31,7 +31,7 @@ import { dateText, lineValues } from './format.js';
 /** What every piece is loaded with. */
 export const PIECE_INCLUDE = {
   alterations: { orderBy: { createdAt: 'asc' } },
-  events: { orderBy: { at: 'desc' }, take: 1 },
+  events: { orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 1 },
 } satisfies Prisma.PieceInclude;
 
 export type PieceRow = Prisma.PieceGetPayload<{ include: typeof PIECE_INCLUDE }>;
@@ -133,6 +133,30 @@ export function stageRow(
   return ctx.stages.find((s) => s.key === key || s.id === key) ?? null;
 }
 
+export function belongsToQueue(stage: WorkflowStage, principal: ShopPrincipal): boolean {
+  if (!principal.permissions.has('work.view_assigned')) return false;
+  if (stage.defaultRoleId && principal.roleIds.includes(stage.defaultRoleId)) return true;
+  const starter =
+    stage.key === 'stitching'
+      ? 'tailor'
+      : stage.key === 'trial'
+        ? 'counter_staff'
+        : stage.key === 'delivery'
+          ? 'delivery'
+          : null;
+  return !!starter && !!principal.starterKeys?.includes(starter);
+}
+
+export function pendingReturn(piece: PieceRow): boolean {
+  const last = piece.events[0];
+  return (
+    piece.status === 'finalized' &&
+    !!last &&
+    ((last.action === 'finalize' && last.fromStatus === 'awaiting_trial') ||
+      (last.action === 'assign' && (!piece.assigneeId || last.userId !== piece.assigneeId)))
+  );
+}
+
 /**
  * Whether the user may act on this piece at all. Users who see all work, and
  * counter staff who can open the order (scanning a slip for a tailor, WRK-3),
@@ -146,8 +170,11 @@ export function mayWorkOn(piece: PieceRow, ctx: WorkContext): boolean {
   }
   if (piece.assigneeId === principal.userId) return true;
   if (piece.assigneeId !== null) return false;
-  const stage = stageRow(queuePosition(piece), ctx);
-  return stage?.defaultRoleId != null && principal.roleIds.includes(stage.defaultRoleId);
+  const stage =
+    piece.status === 'finalized'
+      ? ctx.stages.find((s) => s.key === 'stitching')
+      : stageRow(queuePosition(piece), ctx);
+  return !!stage && belongsToQueue(stage, principal);
 }
 
 /** Actions the user may take on the piece now. The screens show only these. */
@@ -235,6 +262,7 @@ export function pieceView(piece: PieceRow, parent: PieceParent, ctx: WorkContext
     dueDate: due,
     late: isLate(due, ctx.today),
     trialPending: state.trialPending,
+    returnPending: pendingReturn(piece),
     everDelivered: state.everDelivered,
     cancelReason: piece.cancelReason,
     fabricReturned: piece.fabricReturned,
