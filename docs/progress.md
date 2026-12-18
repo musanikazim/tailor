@@ -1,5 +1,75 @@
 # Progress
 
+## Release 1 handoff · 18 December 2026
+
+**Hold for final packaging.** The latest application commit is `8120fc8`
+on `release-1/windows`. The previous checkpoint on `main` was `4d78c97`.
+Use the working branch until the release is merged. Do not distribute an older
+setup file with this version's instructions.
+
+### Implemented and pushed
+
+- NUM-1, NUM-4, ORD-1, ORD-8. Year suffixes allow continuous numbering.
+  New orders use the active branch and allow refreshing missing access.
+- WRK-1, WRK-2, WRK-4, ACC-8. Assignment is optional. Counter staff with
+  order submission, viewing and status permissions can route an unassigned
+  stitching piece to an active branch tailor. Tailors can claim from Unassigned.
+  Reassignment stays restricted. The name recorded under Stitched by is
+  separate from the queue. Visible work lists refresh every five seconds.
+- PAY-1 to PAY-5. Cash above the balance shows change before confirmation.
+  Only the applied amount goes into the ledger. Noncash overpayment stays
+  blocked. Customer cash tendered and change are not stored separately.
+- REP-1 to REP-7, ACC-9, ACC-10, SEC-3. New daily and month-to-date net
+  collections use shop time. The owner has reports by default. Shop admins
+  can explicitly enable reporting and payment visibility through the
+  audited permission flow. Report navigation and audit summaries are bilingual.
+- FRM-6, FRM-7, ORD-3. Measurement diagrams and optional local photo overlays
+  support five silhouettes. The overlay is a manually positioned illustration.
+  It cannot predict fit. Customer preview photos are temporary. Fabric attached
+  to a piece still uses the authenticated file API. Custom fields may appear
+  only in the measurements list.
+
+### Verification at this checkpoint
+
+- Build, lint and type checking completed. 413 automated checks passed
+  (195 rules, 178 API, 14 receipt, 11 worker, 8 offline prototype, 4 contract,
+  3 web). Two Windows gateway tests passed separately.
+- 16 Chromium scenarios passed with local API, worker and web running.
+  Coverage includes simultaneous claim protection at API level, open queue
+  updates, optional counter assignment, change at handover, diagram and photo
+  controls, audit display, collection links and 15 pages at three widths in
+  English and Urdu. Earlier failed browser checks were corrected and rerun.
+- [Windows build and installation checks](https://github.com/musanikazim/tailor/actions/runs/50200880701)
+  built successfully. At this checkpoint the five Windows Server jobs were
+  pending. The local unsigned setup payload passed archive integrity and
+  file comparisons for the API, web and worker. It is a separate build.
+- In the current workspace the logs are in `/tmp/qa-suite`, `/tmp/lastsuite`,
+  `/tmp/lasttype`, `/tmp/lastlint`, `/tmp/lastbuild` and `/tmp/qapack`.
+  These are temporary. Reproduce with `pnpm build`, `pnpm lint`,
+  `pnpm typecheck`, `pnpm test`, `node --test tests/windows-gateway.test.mjs`
+  and `pnpm test:e2e` against a running seeded test stack. Use test data only.
+
+### Remaining work in order
+
+1. Confirm all Windows jobs and inspect any failures. Rebuild with
+   `deploy/windows/build.sh` or the Windows workflow if code changes.
+2. Finish application-only English and Urdu PDFs with screenshots. The older
+   PDFs include infrastructure material. Replace it with first sign-in,
+   branch setup, garment and photo preview, cash change, assignment, reports
+   and audit instructions. The temporary render sources are `/tmp/render.cjs`,
+   `/tmp/urdu.cjs`, `/tmp/pages`, `/tmp/pages-ur`, `/tmp/book` and `/tmp/ur`.
+3. Bundle the verified EXE, both guides, checksums and first-sign-in text.
+   A fresh Windows installation creates its own random password under
+   `Store/first.txt`. Open Start → Fintizan → Manage shop server → 7.
+   Never bundle a universal password. Back up with option 2 before upgrades.
+4. Verify the archive, update this status and merge to main after checks pass.
+   Record the exact download location and identify any unverified checks.
+
+Interactive Windows desktop installation and real-device camera checks are
+unverified. Code signing is outstanding. Live messaging accounts have not been
+provided. Keep test providers enabled. Physical print review and shop pilot
+are deferred by request. No claim of final client acceptance has been made.
+
 ## Step 1: foundation, access and settings (15 Dec 2026)
 
 ### Built
