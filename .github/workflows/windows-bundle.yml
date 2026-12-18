@@ -1,0 +1,37 @@
+name: Publish Windows candidate 8120fc8
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 2e0121afc221fd798531d23b4c794d1714937568
+          persist-credentials: false
+      - name: Verify tested revision and assemble the client package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run=50200880701
+          test "$(gh api repos/$GH_REPO/actions/runs/$run --jq '.head_sha + ":" + .conclusion')" = '8120fc8e2fce65f14a90370c27d30578b134c3ca:success'
+          gh run download "$run" --name Windows-setup --dir installer
+          mkdir bundle
+          cp installer/Fintizan-Tailor-Setup.exe bundle/
+          cp docs/{Fintizan-Shop-Guide.pdf,Fintizan-Shop-Guide-Urdu.pdf,First-sign-in.txt} bundle/
+          zipfile=Fintizan-Tailor-Windows-8120fc8.zip
+          (cd bundle && sha256sum *.exe *.pdf *.txt > SHA256SUMS.txt && zip -0 "../$zipfile" ./*)
+          unzip -q "$zipfile" -d verify
+          (cd verify && sha256sum --check SHA256SUMS.txt)
+          sha256sum "$zipfile" > "$zipfile.sha256"
+          gh release create windows-8120fc8 "$zipfile" "$zipfile.sha256" \
+            --target "$(git rev-parse HEAD)" --prerelease \
+            --title 'Fintizan Tailor for Windows · Release 1 candidate 8120fc8' \
+            --notes 'Download the Windows ZIP under Assets. Extract it and read First-sign-in.txt. Includes Windows Setup, English and Urdu shop guides and checksums. Back up shop data before upgrading.
+
+          The unsigned installer passed five automated Windows Server installation checks. Interactive desktop and physical camera checks remain open. Messaging uses test providers.'
