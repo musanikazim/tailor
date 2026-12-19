@@ -60,6 +60,8 @@ export const PERMISSIONS = [
   { key: 'payments.deliver_with_balance', group: 'payments', sensitive: true },
 
   // Administration
+  { key: 'wages.manage', group: 'administration', sensitive: true },
+  { key: 'wages.view_own', group: 'insight', sensitive: false },
   { key: 'users.manage', group: 'administration', sensitive: false },
   { key: 'roles.manage', group: 'administration', sensitive: false },
   { key: 'settings.manage', group: 'administration', sensitive: false },
@@ -144,6 +146,7 @@ export const STARTER_ROLES: readonly StarterRole[] = [
     nameEn: 'Super Admin',
     nameUr: 'سپر ایڈمن',
     permissions: [
+      'wages.manage',
       'users.manage',
       'roles.manage',
       'settings.manage',
@@ -194,6 +197,7 @@ export const STARTER_ROLES: readonly StarterRole[] = [
       'dashboard.view',
       'reports.view',
       'reports.export',
+      'wages.manage',
       'audit.view',
     ],
   },
@@ -215,6 +219,7 @@ export const STARTER_ROLES: readonly StarterRole[] = [
       'work.alter',
       'payments.view',
       'payments.record',
+      'payments.deliver_with_balance',
     ],
   },
   {
@@ -227,6 +232,12 @@ export const STARTER_ROLES: readonly StarterRole[] = [
     key: 'delivery',
     nameEn: 'Delivery staff',
     nameUr: 'ڈیلیوری عملہ',
-    permissions: ['work.view_assigned', 'work.update_status', 'payments.view', 'payments.record'],
+    permissions: [
+      'work.view_assigned',
+      'work.update_status',
+      'payments.view',
+      'payments.record',
+      'payments.deliver_with_balance',
+    ],
   },
 ];

@@ -1,3 +1,4 @@
+import { TailorDashboard } from './work/TailorDashboard';
 import { ReportAccess } from './reports/ReportAccess';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ export function HomePage() {
   const { t } = useTranslation();
   const { data: me } = useMe();
   if (!me) return null;
+  if (me.tailorDashboard) return <TailorDashboard />;
 
   const branchId = currentBranchId(me);
   const branch = me.branches.find((b) => b.id === branchId);

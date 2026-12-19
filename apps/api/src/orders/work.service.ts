@@ -1,3 +1,4 @@
+import { WagesService } from './wages.js';
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
@@ -113,6 +114,10 @@ const WORK_INCLUDE = {
 type WorkRow = Prisma.PieceGetPayload<{ include: typeof WORK_INCLUDE }>;
 
 /** Statuses that are finished and leave every queue. */
+const manualWork: Prisma.PieceWhereInput = {
+  stitchedBy: { not: null },
+  OR: [{ status: 'in_stitching' }, { status: 'on_hold', heldFromStatus: 'in_stitching' }],
+};
 const FINISHED: PieceStatus[] = ['delivered', 'cancelled'];
 
 /**
@@ -127,6 +132,7 @@ const FINISHED: PieceStatus[] = ['delivered', 'cancelled'];
 @Injectable()
 export class WorkService {
   constructor(
+    private readonly wages: WagesService,
     private readonly db: DatabaseService,
     private readonly orders: OrdersService,
     private readonly context: WorkContextService,
@@ -135,6 +141,113 @@ export class WorkService {
   ) {}
 
   // ------------------------------------------------------------- reading
+
+  async overview(
+    principal: ShopPrincipal,
+    query: {
+      branchId: string;
+      queue?: 'mine' | 'unassigned' | 'completed';
+      offset?: string;
+      period?: 'month' | 'last30' | 'all' | 'custom';
+      from?: string;
+      to?: string;
+    },
+  ) {
+    const { branchId, queue = 'mine' } = query;
+    if (
+      principal.client ||
+      !principal.starterKeys?.includes('tailor') ||
+      (!principal.allBranches && !principal.branchIds.includes(branchId))
+    )
+      throw new AppError('PERMISSION_DENIED');
+    const ctx = await this.context.build(principal);
+    const offset = Number(query.offset ?? 0);
+    const { period = 'month' } = query;
+    if (period === 'custom' && (!query.from || !query.to || query.from > query.to))
+      throw AppError.validation([{ field: 'from', message: 'INVALID' }]);
+    const start =
+      period === 'custom'
+        ? query.from!
+        : period === 'last30'
+          ? new Date(Date.parse(ctx.today) - 29 * 86400000).toISOString().slice(0, 10)
+          : ctx.today.slice(0, 8) + '01';
+    const end = period === 'custom' ? query.to! : ctx.today;
+    const range =
+      period === 'all'
+        ? Prisma.empty
+        : Prisma.sql`AND r.at >= (${start}::date::timestamp AT TIME ZONE ${ctx.timezone}) AND r.at < ((${end}::date+1)::timestamp AT TIME ZONE ${ctx.timezone})`;
+
+    const active: Prisma.PieceWhereInput = {
+      order: { branchId, deletedAt: null, status: { not: 'draft' } },
+      status: { notIn: [...FINISHED, 'ready_for_delivery'] },
+    };
+    const mine = { ...active, assigneeId: principal.userId };
+    const unassigned = { ...active, assigneeId: null, OR: this.roleQueues(principal, ctx) };
+    const count = async (where: Prisma.PieceWhereInput) => {
+      const groups = await this.db.tx.piece.groupBy({
+        by: ['orderId'],
+        where,
+        _count: { _all: true },
+      });
+      return {
+        orders: groups.length,
+        pieces: groups.reduce((total, row) => total + row._count._all, 0),
+      };
+    };
+    // Count each finished piece once. Delivery releases ownership, so use the
+    // latest ready event and the last stitcher if finishing was done separately.
+    const [done] = await this.db.tx.$queryRaw<
+      { orders: number; pieces: number; page: { id: string; at: string }[] }[]
+    >`
+      WITH completed AS (
+        SELECT p.id,p.order_id,r.at FROM pieces p
+        JOIN orders o ON o.shop_id=p.shop_id AND o.id=p.order_id
+        JOIN LATERAL (SELECT at,from_assignee_id,user_id FROM piece_events
+          WHERE shop_id=p.shop_id AND piece_id=p.id AND action='ready'
+          ORDER BY at DESC,id DESC LIMIT 1) r ON true
+        WHERE p.shop_id=${principal.shopId}::uuid AND o.branch_id=${branchId}::uuid
+          AND o.deleted_at IS NULL AND p.status IN ('ready_for_delivery','delivered')
+          ${range} AND COALESCE(r.from_assignee_id,(SELECT from_assignee_id FROM piece_events
+            WHERE shop_id=p.shop_id AND piece_id=p.id AND action='advance' AND from_status='in_stitching'
+            ORDER BY at DESC,id DESC LIMIT 1),r.user_id)=${principal.userId}::uuid
+      )
+      SELECT COUNT(DISTINCT order_id)::int AS orders, COUNT(*)::int AS pieces,
+        COALESCE((SELECT json_agg(rec) FROM (SELECT id,at FROM completed ORDER BY at DESC,id LIMIT ${queue === 'completed' ? 12 : 0} OFFSET ${offset}) rec),'[]') AS page
+      FROM completed`;
+    const completed = done!;
+    const ids = completed.page.map((x) => x.id);
+    const rows = await this.db.tx.piece.findMany({
+      where:
+        queue === 'completed'
+          ? { id: { in: ids }, order: { branchId, deletedAt: null } }
+          : queue === 'mine'
+            ? mine
+            : unassigned,
+      orderBy: [{ order: { deliveryDate: 'asc' } }, { id: 'asc' }],
+      skip: queue === 'completed' ? 0 : offset,
+      take: 12,
+      include: WORK_INCLUDE,
+    });
+    if (queue === 'completed') rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return {
+      timezone: ctx.timezone,
+      mine: await count(mine),
+      unassigned: await count(unassigned),
+      completed: { orders: completed.orders, pieces: completed.pieces },
+      items: rows.map((row) => ({
+        id: row.id,
+        receiptNo: row.order.receiptNo!,
+        customerName: row.order.customer.name,
+        nameEn: row.line.formVersion.nameEn,
+        nameUr: row.line.formVersion.nameUr,
+        pieceNo: row.pieceNo,
+        quantity: row.line.quantity,
+        status: row.status,
+        dueDate: pieceView(row, row, ctx).dueDate,
+        completedAt: completed.page.find((x) => x.id === row.id)?.at ?? null,
+      })),
+    };
+  }
 
   async list(principal: ShopPrincipal, query: WorkQuery): Promise<{ items: WorkItem[] }> {
     const queue = query.queue ?? 'mine';
@@ -163,7 +276,7 @@ export class WorkService {
     }
     if (queue === 'mine') filters.push({ assigneeId: principal.userId });
     if (queue === 'unassigned') {
-      filters.push({ assigneeId: null });
+      filters.push({ assigneeId: null, NOT: manualWork });
       if (!may.has('work.view_all')) filters.push({ OR: this.roleQueues(principal, ctx) });
     }
     if (query.branchId) filters.push({ order: { branchId: query.branchId } });
@@ -435,7 +548,7 @@ export class WorkService {
     if (!plan.ok) throw new AppError('STATUS_NOT_ALLOWED');
     if (!may.has(plan.permission)) throw new AppError('PERMISSION_DENIED');
     const reason = plan.requires.includes('reason') ? required(input.reason, 'reason') : null;
-    const stitchedBy = plan.requires.includes('stitchedBy')
+    let stitchedBy = plan.requires.includes('stitchedBy')
       ? required(input.stitchedBy, 'stitchedBy')
       : null;
 
@@ -443,6 +556,27 @@ export class WorkService {
       status: plan.to.status,
       stageId: plan.to.stageId,
     };
+    if (input.stitcherId && (!stitchedBy || !may.has('orders.view')))
+      throw new AppError('PERMISSION_DENIED');
+    if (stitchedBy && may.has('orders.view')) {
+      const workers = await this.branchWorkers(piece.order.branchId, input.stitcherId);
+      const matches = workers.filter((w) =>
+        input.stitcherId
+          ? w.id === input.stitcherId
+          : w.displayName.trim().toLowerCase() === stitchedBy!.toLowerCase(),
+      );
+      if ((input.stitcherId && !matches.length) || matches.length > 1)
+        throw AppError.validation([{ field: 'stitcherId', message: 'INVALID' }]);
+      const target = matches[0];
+      if (target) {
+        if (piece.assigneeId && piece.assigneeId !== target.id)
+          throw new AppError('PERMISSION_DENIED');
+        data.assigneeId = target.id;
+        stitchedBy = target.displayName;
+      } else if (!piece.assigneeId) data.assigneeId = null;
+    }
+    if (stitchedBy && !may.has('orders.view') && actor.principal.starterKeys?.includes('tailor'))
+      data.assigneeId = actor.principal.userId;
     if (stitchedBy) data.stitchedBy = stitchedBy;
     if (input.action === 'hold') {
       data.heldFromStatus = piece.status;
@@ -494,6 +628,7 @@ export class WorkService {
       const self = input.assigneeId === principal.userId;
       const ownQueue = stage?.key === 'stitching' && belongsToQueue(stage, principal);
       const claim =
+        !(piece.status === 'in_stitching' && piece.stitchedBy) &&
         free &&
         self &&
         (ownQueue ||
@@ -517,7 +652,24 @@ export class WorkService {
 
     await this.db.tx.piece.update({
       where: { id },
-      data: { assigneeId: input.assigneeId, version: { increment: 1 } },
+      data: {
+        assigneeId: input.assigneeId,
+        ...(piece.status === 'in_stitching'
+          ? {
+              stitchedBy: input.assigneeId
+                ? (ctx.names.get(input.assigneeId) ??
+                  (
+                    await this.db.tx.user.findUnique({
+                      where: { id: input.assigneeId },
+                      select: { displayName: true },
+                    })
+                  )?.displayName ??
+                  null)
+                : null,
+            }
+          : {}),
+        version: { increment: 1 },
+      },
     });
     await this.db.tx.pieceEvent.create({
       data: {
@@ -721,8 +873,29 @@ export class WorkService {
       }
     }
 
-    const totals = orderTotals(order);
+    let totals = orderTotals(order);
     const reason = input.reason?.trim() || null;
+    if (input.discount !== undefined) {
+      if (!may.has('orders.edit.charges')) throw new AppError('PERMISSION_DENIED');
+      const extra = parseMoney(input.discount);
+      if (
+        extra === null ||
+        extra <= 0n ||
+        extra > totals.balance ||
+        extra + totals.discountUsed > totals.activeCharges
+      )
+        throw AppError.validation([{ field: 'discount', message: 'INVALID' }]);
+      if (!reason || reason.length < 3)
+        throw AppError.validation([{ field: 'reason', message: 'REQUIRED' }]);
+      // Reuse the locked order revision so the receipt, history and handover agree.
+      // A rejected handover rolls the revision back with the rest of the transaction.
+      await this.orders.revise(
+        orderId,
+        { version: input.version, discount: formatMoney(totals.discountUsed + extra), reason },
+        actor,
+      );
+      totals = orderTotals(await this.orders.reload(orderId));
+    }
     const problem = checkHandOver({
       balance: totals.balance,
       mayDeliverWithBalance: may.has('payments.deliver_with_balance'),
@@ -733,7 +906,7 @@ export class WorkService {
         balance: formatMoney(totals.balance),
       });
     }
-    if (problem === 'REASON_REQUIRED') {
+    if (problem === 'REASON_REQUIRED' || (totals.balance > 0n && (reason?.length ?? 0) < 3)) {
       throw AppError.validation([{ field: 'reason', message: 'REQUIRED' }]);
     }
     const withBalance = totals.balance > 0n;
@@ -902,7 +1075,7 @@ export class WorkService {
       }
     }
     // An impossible condition keeps the queue empty when the user holds no stage role.
-    return conditions.length ? conditions : [{ id: { in: [] } }];
+    return conditions.length ? [{ OR: conditions, NOT: manualWork }] : [{ id: { in: [] } }];
   }
 
   private async findPiece(principal: ShopPrincipal, id: string): Promise<WorkRow> {
@@ -970,6 +1143,22 @@ export class WorkService {
       ) {
         update.assigneeId = actor.principal.userId;
       }
+    }
+    if (action === 'ready' && !actor.principal.client) {
+      const worker = piece.assigneeId ?? (await this.returnTailor(piece));
+      if (worker)
+        await this.wages.ready(
+          piece.id,
+          worker,
+          actor.principal.userId,
+          piece.line.formVersion.formId,
+          [
+            piece.order.receiptNo,
+            piece.line.formVersion.nameEn,
+            piece.pieceNo + '/' + piece.line.quantity,
+          ].join(' · '),
+          ctx.today,
+        );
     }
     const saved = await this.db.tx.piece.update({ where: { id: piece.id }, data: update });
     await this.db.tx.pieceEvent.create({
@@ -1126,8 +1315,15 @@ export class WorkService {
 
   private toItem(row: WorkRow, ctx: WorkContext): WorkItem {
     const open = openAlteration(row);
+    const preview =
+      ctx.principal.starterKeys?.includes('tailor') &&
+      (row.status === 'assigned' ||
+        row.status === 'alteration_required' ||
+        pendingReturn(row) ||
+        (!row.assigneeId && row.status === 'in_stitching'));
     return {
       ...pieceView(row, row, ctx),
+      ...(preview ? { alterations: [], fabricFileId: null, fabricNote: null } : {}),
       order: {
         id: row.order.id,
         receiptNo: row.order.receiptNo!,
@@ -1147,9 +1343,9 @@ export class WorkService {
           nameEn: row.line.formVersion.nameEn,
           nameUr: row.line.formVersion.nameUr,
         },
-        instructions: row.line.instructions,
-        values: currentValues(row, row.line),
-        changedKeys: open ? Object.keys(open.changes as object) : [],
+        instructions: preview ? null : row.line.instructions,
+        values: preview ? {} : currentValues(row, row.line),
+        changedKeys: !preview && open ? Object.keys(open.changes as object) : [],
       },
     };
   }

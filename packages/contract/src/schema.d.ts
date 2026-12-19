@@ -436,6 +436,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/forms/{id}/charge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Set or clear the shop default charge for new pieces of this garment */
+    patch: operations['setFormCharge'];
+    trace?: never;
+  };
   '/forms/{id}': {
     parameters: {
       query?: never;
@@ -726,7 +743,11 @@ export interface paths {
      *     even one piece of several. Take the payment first with
      *     `POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`
      *     may hand over with a balance and a `reason`; the amount stays outstanding.
-     *     Otherwise 409 `BALANCE_DUE`, with `balance`.
+     *     Counter and Delivery starter roles include credit delivery by default.
+     *     With `orders.edit.charges`, an optional additional `discount` and required
+     *     `reason` revise the order in the delivery transaction. The discount cannot
+     *     exceed the balance or the remaining active charges. Any balance left
+     *     requires credit delivery permission. Otherwise 409 `BALANCE_DUE` with `balance`.
      */
     post: operations['deliverPieces'];
     delete?: never;
@@ -1006,6 +1027,24 @@ export interface paths {
     get: operations['getFileContent'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/wages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Monthly staff ledger in shop time. Personal access returns only the signed-in employee. */
+    get: operations['readWages'];
+    put?: never;
+    /** Set employee rates, mark a worked day, record payment or make a documented correction */
+    post: operations['recordWages'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1425,6 +1464,7 @@ export interface paths {
     /**
      * My work, the Unassigned queue, or all work (WRK-1)
      * @description A work item is one piece. Late work comes first, then by due date. No amounts.
+     *     For tailors, stitching measurements and instructions are withheld until acceptance.
      *     - `team`: my assignments and available pieces for my roles.
      *     - `mine`: pieces assigned to me.
      *     - `unassigned`: pieces with nobody assigned, in stages whose default role I hold.
@@ -1434,6 +1474,43 @@ export interface paths {
      *     Finished pieces (delivered, cancelled) are left out unless `status` asks for them.
      */
     get: operations['listWorkItems'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/overview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Tailor dashboard for the selected branch, with twelve garment records per page
+     * @description Counts distinct orders and individual pieces per queue. Completed includes ready and delivered work attributed to this tailor.
+     */
+    get: operations['getWorkOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-items/{id}/slip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Current tailor slip for one accepted piece assigned to the signed-in employee */
+    get: operations['readAssignedSlip'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1730,6 +1807,7 @@ export interface components {
       };
     };
     Me: {
+      tailorDashboard?: boolean;
       /** @enum {string} */
       kind: 'shop' | 'platform';
       user: {
@@ -2093,6 +2171,8 @@ export interface components {
       id: components['schemas']['Uuid'];
       nameEn: string;
       nameUr: string | null;
+      /** @description Included on the forms list for authorized pricing and counter staff when configured. */
+      defaultCharge?: components['schemas']['Money'];
       /** @description Switched-off forms are not offered for new orders */
       active: boolean;
       layout: components['schemas']['FormLayout'];
@@ -2137,6 +2217,54 @@ export interface components {
       newValue: unknown;
       reason: string | null;
     };
+    WageRate: {
+      formId: components['schemas']['Uuid'];
+      amount: components['schemas']['MoneyInput'];
+    };
+    WageChange: {
+      employeeId: components['schemas']['Uuid'];
+      /** @enum {string} */
+      kind: 'daily' | 'piece' | 'day' | 'payment' | 'credit' | 'deduction';
+      date: components['schemas']['Date'];
+      amount?: components['schemas']['MoneyInput'];
+      rates?: components['schemas']['WageRate'][];
+      note?: string;
+    };
+    WageReport: {
+      today: components['schemas']['Date'];
+      month: string;
+      currency: string;
+      employeeId?: components['schemas']['Uuid'];
+      plan?: {
+        /** @enum {string} */
+        kind: 'daily' | 'piece';
+        date: components['schemas']['Date'];
+        amount?: components['schemas']['Money'];
+        rates: components['schemas']['WageRate'][];
+      };
+      forms: {
+        id: components['schemas']['Uuid'];
+        nameEn: string;
+        nameUr: string | null;
+      }[];
+      employees: {
+        id: components['schemas']['Uuid'];
+        name: string;
+        opening: string;
+        earned: string;
+        paid: string;
+        closing: string;
+      }[];
+      entries: {
+        id: components['schemas']['Uuid'];
+        date: components['schemas']['Date'];
+        /** @enum {string} */
+        kind: 'day' | 'piece' | 'payment' | 'credit' | 'deduction';
+        amount: string;
+        balance: string;
+        note: string;
+      }[];
+    };
     /** @description An amount with two decimals, such as "1500.00". Negative only for a refund due. */
     Money: string;
     /** @description An amount, such as "1500" or "1500.50" */
@@ -2175,13 +2303,24 @@ export interface components {
     /**
      * @description Worked out from the pieces after every change (decision C2). draft before
      *     submit; in_progress until every piece still in work is Ready for delivery;
-     *     ready; partly_delivered once some pieces are handed over, and also when all
-     *     are handed over but money is still owed either way; closed when every piece
+     *     ready; partly_delivered only while garments remain to hand over.
+     *     After the final handover use delivered_part_paid for partial payment,
+     *     delivered_unpaid for no payment or delivered_refund_due for excess payment.
+     *     Closed when every piece
      *     is delivered or cancelled and the balance is zero; cancelled when every piece
      *     is cancelled. Deleted orders are hidden, not a status.
      * @enum {string}
      */
-    OrderStatus: 'draft' | 'in_progress' | 'ready' | 'partly_delivered' | 'closed' | 'cancelled';
+    OrderStatus:
+      | 'draft'
+      | 'in_progress'
+      | 'ready'
+      | 'partly_delivered'
+      | 'closed'
+      | 'cancelled'
+      | 'delivered_part_paid'
+      | 'delivered_unpaid'
+      | 'delivered_refund_due';
     /**
      * @description Actions on a piece. See `POST /work-items/{id}/transitions`.
      * @enum {string}
@@ -2277,6 +2416,10 @@ export interface components {
       allowed: components['schemas']['MoveAction'][];
       version: components['schemas']['Version'];
     };
+    WorkCounts: {
+      orders: number;
+      pieces: number;
+    };
     WorkItem: components['schemas']['PieceState'] & {
       order: {
         id: components['schemas']['Uuid'];
@@ -2302,6 +2445,8 @@ export interface components {
       /** @enum {string} */
       action: 'advance' | 'finish' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
       version: components['schemas']['Version'];
+      /** @description Active branch tailor selected when staff start stitching on their behalf. Reserves this piece. */
+      stitcherId?: components['schemas']['Uuid'];
       /** @description Needed when stitching starts. Filled from the login and can be changed (WRK-2). */
       stitchedBy?: string;
       reason?: string;
@@ -2353,8 +2498,9 @@ export interface components {
     };
     DeliveryCreate: {
       version: components['schemas']['Version'];
+      discount?: components['schemas']['MoneyInput'];
       pieceIds: components['schemas']['Uuid'][];
-      /** @description Needed to hand over with a balance (PAY-8) */
+      /** @description Required for a delivery discount or delivery on credit (PAY-8) */
       reason?: string;
     };
     /**
@@ -4020,6 +4166,40 @@ export interface operations {
       422: components['responses']['Problem'];
     };
   };
+  setFormCharge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          version: components['schemas']['Version'];
+          defaultCharge: components['schemas']['MoneyInput'] | null;
+        };
+      };
+    };
+    responses: {
+      /** @description Updated form */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Form'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
   getForm: {
     parameters: {
       query?: never;
@@ -5047,6 +5227,68 @@ export interface operations {
       404: components['responses']['Problem'];
     };
   };
+  readWages: {
+    parameters: {
+      query?: {
+        employeeId?: components['schemas']['Uuid'];
+        month?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Staff balances and the selected monthly statement */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WageReport'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  recordWages: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description A unique value per intended change, such as a UUID. Kept for 30 days. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WageChange'];
+      };
+    };
+    responses: {
+      /** @description Saved once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            id: components['schemas']['Uuid'];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
+    };
+  };
   listAudit: {
     parameters: {
       query?: {
@@ -5813,6 +6055,87 @@ export interface operations {
       403: components['responses']['Problem'];
     };
   };
+  getWorkOverview: {
+    parameters: {
+      query: {
+        branchId: components['schemas']['Uuid'];
+        queue?: 'mine' | 'unassigned' | 'completed';
+        period?: 'month' | 'last30' | 'all' | 'custom';
+        from?: components['schemas']['Date'];
+        to?: components['schemas']['Date'];
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Counts and selected work records without amounts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            timezone: string;
+            mine: components['schemas']['WorkCounts'];
+            unassigned: components['schemas']['WorkCounts'];
+            completed: components['schemas']['WorkCounts'];
+            items: {
+              id: components['schemas']['Uuid'];
+              receiptNo: string;
+              customerName: string;
+              nameEn: string;
+              nameUr: string | null;
+              pieceNo: number;
+              quantity: number;
+              status: components['schemas']['PieceStatus'];
+              /** Format: date */
+              dueDate: string | null;
+              /** Format: date-time */
+              completedAt: string | null;
+            }[];
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  readAssignedSlip: {
+    parameters: {
+      query?: {
+        /** @description Overrides the shop default for this kind of receipt (SHP-6). */
+        lang?: components['parameters']['ReceiptLanguage'];
+      };
+      header?: never;
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One garment, current measurements and fabric reference without amounts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TailorReceipt'] & {
+            fabricFileId: string | null;
+            fabricNote: string | null;
+          };
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
   getWorkItem: {
     parameters: {
       query?: never;
@@ -6010,7 +6333,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Selecting a name does not assign work. */
+      /** @description Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Starting stitching with a selected candidate reserves the piece for that tailor. */
       200: {
         headers: {
           [name: string]: unknown;

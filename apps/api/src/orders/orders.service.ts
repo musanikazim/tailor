@@ -267,6 +267,12 @@ export class OrdersService {
 
     // Required fields and dates.
     const errors: FieldError[] = [];
+    checkAmounts(
+      existingLines(draft),
+      paisa(draft.discount),
+      draft.advanceAmount ? paisa(draft.advanceAmount) : null,
+      errors,
+    );
     if (draft.lines.length === 0) errors.push({ field: 'lines', message: 'REQUIRED' });
     if (!draft.deliveryDate) errors.push({ field: 'deliveryDate', message: 'REQUIRED' });
     for (const [i, line] of draft.lines.entries()) {
@@ -330,7 +336,7 @@ export class OrdersService {
       saved = await this.db.tx.order.update({
         where: { id },
         data: {
-          status: orderStatus(pieces, totals.balance),
+          status: orderStatus(pieces, totals.balance, totals.paid),
           total: money(totals.total),
           paid: money(totals.paid),
           receiptNo: number.receiptNo,
@@ -678,7 +684,9 @@ export class OrdersService {
   async saveTotal(order: OrderRow): Promise<void> {
     const totals = orderTotals(order);
     const status =
-      order.status === 'draft' ? 'draft' : orderStatus(allPieces(order), totals.balance);
+      order.status === 'draft'
+        ? 'draft'
+        : orderStatus(allPieces(order), totals.balance, totals.paid);
     await this.db.tx.order.update({
       where: { id: order.id },
       data: { total: money(totals.total), paid: money(totals.paid), status },
@@ -783,7 +791,7 @@ export class OrdersService {
   ): Promise<PreparedLine[]> {
     const versions = await this.db.tx.formVersion.findMany({
       where: { id: { in: [...new Set(input.map((l) => l.formVersionId))] } },
-      select: { id: true, definition: true },
+      select: { id: true, definition: true, form: { select: { defaultCharge: true } } },
     });
     const byId = new Map(
       versions.map((v) => [v.id, v.definition as unknown as FormVersionDefinition]),
@@ -797,7 +805,8 @@ export class OrdersService {
         errors.push({ field: `${at}/formVersionId`, message: 'NOT_FOUND' });
         continue;
       }
-      const charge = parseMoney(line.chargePerPiece);
+      const configured = versions.find((v) => v.id === line.formVersionId)?.form.defaultCharge;
+      const charge = configured ?? parseMoney(line.chargePerPiece);
       if (charge === null) errors.push({ field: `${at}/chargePerPiece`, message: 'INVALID' });
 
       const check = checkFormValues(definition, line.values ?? {});

@@ -199,7 +199,7 @@ export class ReportsService {
           FROM orders o
           WHERE ${orderScope(f)} AND ${localDate(Prisma.sql`o.booked_at`, f.tz)} BETWEEN ${f.fromDate} AND ${f.toDate}
           GROUP BY o.status
-          ORDER BY array_position(ARRAY['in_progress','ready','partly_delivered','closed','cancelled']::text[], o.status::text)`;
+          ORDER BY array_position(ARRAY['in_progress','ready','partly_delivered','delivered_part_paid','delivered_unpaid','delivered_refund_due','closed','cancelled']::text[], o.status::text)`;
         return {
           columns: cols(['status', 'text'], ['orders', 'number'], ['value', 'money']),
           rows: rows.map(fixMoney(['value'])),

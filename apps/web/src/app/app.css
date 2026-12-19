@@ -769,3 +769,237 @@
     width: 100%;
   }
 }
+
+.work-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+.work-stats button,
+.prior-list button {
+  display: grid;
+  gap: 0.35rem;
+  text-align: start;
+  padding: 1rem;
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+@supports (grid-template-rows: subgrid) {
+  .work-stats button {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}
+.work-stats small {
+  font-weight: 600;
+}
+.work-stats button[aria-pressed='true'] {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+.work-stats b {
+  font-size: 2rem;
+  line-height: 1.25;
+}
+.work-record,
+.prior-list button {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.9rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.work-record {
+  border-block-start: 1px solid var(--tl-border);
+  color: var(--tl-text);
+  text-decoration: none;
+}
+a.work-record strong,
+.prior-list strong {
+  color: var(--tl-primary);
+  text-decoration: underline;
+}
+a.work-record:hover,
+.prior-list button:hover {
+  background: var(--tl-maroon-light);
+}
+.prior-orders {
+  margin-block: 1rem;
+}
+.prior-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.6rem;
+}
+.prior-list button {
+  grid-template-columns: 1fr 2fr 1fr;
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .work-stats {
+    gap: 0.45rem;
+  }
+  .work-stats button {
+    font-size: 0.85rem;
+    padding: 0.6rem 0.4rem;
+    align-content: space-between;
+  }
+  .work-stats b {
+    display: block;
+  }
+  .work-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prior-list button {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+    padding: 0.8rem;
+  }
+}
+.garment-drawings {
+  display: flex;
+  align-items: center;
+}
+.garment-drawings svg {
+  min-width: 0;
+  flex: 1;
+}
+
+.wage-filters {
+  margin-block: 1rem;
+}
+.wage-filters > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.wage-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-block: 1rem;
+}
+.wage-summary > div,
+.wage-staff button,
+.cloth-check button {
+  min-height: 48px;
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font: inherit;
+}
+.wage-summary strong {
+  display: block;
+  font-size: 1.2rem;
+  margin-block-start: 0.4rem;
+  text-align: match-parent;
+}
+.wage-summary > div:last-child {
+  background: var(--tl-primary);
+  color: var(--tl-on-primary);
+}
+.wage-staff,
+.wage-inputs {
+  display: grid;
+  gap: 0.65rem;
+}
+.wage-staff button,
+.wage-row {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(4, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  cursor: pointer;
+}
+.wage-staff button span,
+.wage-row span {
+  font-size: 0.9rem;
+}
+.wage-staff button bdi,
+.wage-row span bdi {
+  display: block;
+  font-weight: 600;
+}
+.wage-row {
+  cursor: auto;
+  grid-template-columns: 1fr 2fr 1fr 1fr;
+  padding: 0.75rem 0;
+  border-block-end: 1px solid var(--tl-border);
+  overflow-wrap: anywhere;
+}
+.wage-staff button:hover,
+.cloth-check button:hover {
+  background: var(--tl-maroon-light);
+  border-color: var(--tl-primary);
+}
+.wage-inputs {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0 0 0.75rem;
+}
+.wage-rates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block-end: 1rem;
+}
+.wage-rates span {
+  background: var(--tl-status-gold);
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--tl-radius);
+}
+.cloth-check {
+  margin-block: 0.8rem;
+}
+.cloth-check button {
+  min-height: 48px;
+  cursor: pointer;
+  max-width: 100%;
+  padding: 0.6rem;
+  color: var(--tl-primary);
+}
+.cloth-check img,
+.cloth-large img {
+  max-width: 100%;
+  max-height: 12rem;
+  object-fit: contain;
+}
+.cloth-large img {
+  width: 100%;
+  max-height: 65vh;
+}
+@media (max-width: 740px) {
+  .wage-summary,
+  .wage-row,
+  .wage-staff button {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .wage-staff button strong {
+    grid-column: 1/-1;
+  }
+  .wage-summary > div {
+    padding: 0.65rem;
+  }
+  .wage-summary strong {
+    font-size: 1rem;
+  }
+  .wage-filters > * {
+    width: 100%;
+  }
+}
+.tl-dialog:has(.cloth-check, .cloth-large, .wage-inputs) {
+  width: min(30rem, 92vw);
+}

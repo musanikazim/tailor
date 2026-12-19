@@ -1,3 +1,4 @@
+import { GarmentCharge } from './GarmentCharge';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +50,7 @@ export function FormsPage() {
             <tr>
               <th>{t('forms.name')}</th>
               <th>{t('forms.status')}</th>
+              <th>{t('prices.default')}</th>
             </tr>
           </thead>
           <tbody>
@@ -69,6 +71,9 @@ export function FormsPage() {
                     <Badge tone="peach">{t('forms.draftChanges')}</Badge>
                   )}{' '}
                   {!f.active && <Badge tone="red">{t('forms.off')}</Badge>}
+                </td>
+                <td>
+                  <GarmentCharge form={f} />
                 </td>
               </tr>
             ))}

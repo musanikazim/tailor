@@ -58,6 +58,7 @@ export interface WorkContext {
   stages: WorkflowStage[];
   setup: WorkflowSetup;
   today: string;
+  timezone: string;
   names: Map<string, string>;
 }
 
@@ -170,6 +171,7 @@ export function mayWorkOn(piece: PieceRow, ctx: WorkContext): boolean {
   }
   if (piece.assigneeId === principal.userId) return true;
   if (piece.assigneeId !== null) return false;
+  if (piece.stitchedBy && queuePosition(piece).status === 'in_stitching') return false;
   const stage =
     piece.status === 'finalized'
       ? ctx.stages.find((s) => s.key === 'stitching')

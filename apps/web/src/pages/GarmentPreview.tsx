@@ -27,23 +27,52 @@ function Drawing({ shape, values, fabric }: { shape: Shape } & Omit<Garment, 'na
   const pants = shape === 'pants';
   const long = shape === 'tunic' || shape === 'dress';
   const vest = shape === 'vest';
-  function size(key: string, base: number) {
-    const found = Object.entries(values).find(([k]) => k === key || k.endsWith('_' + key))?.[1] as
-      { value: string; unit: MeasurementUnit } | undefined;
-    if (!found?.value) return 1;
-    const parsed = parseMeasurement(found.value, found.unit);
-    if (!parsed.ok) return 1;
-    return Math.min(
-      1.2,
-      Math.max(0.78, Number(parsed.value) / (found.unit === 'cm' ? 2.54 : 1) / base),
+  // Read compound field names first so a trouser length cannot resize the top.
+  const lower = /(?:shalwar|trouser|pajama)_(?:length|bottom)$/;
+  const sizes = new Map<string, number>();
+  for (const [key, value] of Object.entries(values)) {
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      !('value' in value) ||
+      typeof value.value !== 'string'
+    )
+      continue;
+    const unit = 'unit' in value && value.unit === 'cm' ? 'cm' : 'inch';
+    const parsed = parseMeasurement(value.value, unit);
+    if (!parsed.ok) continue;
+    const kind = key.match(/(?:front|back)_neck_depth$/)?.[0] ?? key.split('_').at(-1)!;
+    sizes.set(
+      (lower.test(key) ? 'lower_' : '') + kind,
+      Number(parsed.value) / (unit === 'cm' ? 2.54 : 1),
     );
   }
-  const w = 46 * size(pants ? 'waist' : 'chest', pants ? 34 : 40);
-  const hem = long ? (shape === 'dress' ? 86 : 57) : w;
-  const h = (long ? 197 : vest ? 139 : 165) * size('length', long ? 41 : vest ? 26 : 30);
-  const sleeve = 126 * size('sleeve', 24);
-  const bottom = 192 * size('length', 40);
-  const waist = 44 * size('waist', 36);
+  // A smooth scale keeps large and small garments in frame without a hard cut-off.
+  function size(key: string, base: number) {
+    const ratio = (sizes.get(key) ?? base) / base;
+    return 1 + 0.36 * Math.tanh((ratio - 1) * 2.6);
+  }
+  const w = 44 * size(pants ? 'waist' : sizes.has('bust') ? 'bust' : 'chest', pants ? 34 : 40);
+  const waist = 40 * size('waist', 34);
+  const hip = (pants ? 50 : 47) * size('hip', 40);
+  const hem =
+    shape === 'dress' ? hip + 23 : long ? 55 * size('daman', 24) : sizes.has('hip') ? hip : w;
+  const h = (long ? 174 : vest ? 134 : 157) * size('length', long ? 41 : vest ? 26 : 30);
+  const shoulder = 45 * size('shoulder', 17);
+  const sleeve = 123 * size('sleeve', 24);
+  const cuff = 11 * size('cuff', 9);
+  const arm = 53 * size('armhole', 18);
+  const neck = 16 * size('neck', 16);
+  const front = (vest ? 52 : 22) * size('front_neck_depth', 6);
+  const back = 10 * size('back_neck_depth', 4);
+  const paired = sizes.has('lower_length') || sizes.has('lower_bottom');
+  const bottom = 176 * size(paired ? 'lower_length' : 'length', 40);
+  const foot = 10 + 32 * size(paired ? 'lower_bottom' : 'bottom', 16);
+  const thigh = 48 * size('thigh', 24);
+  const knee = 40 * size('knee', 18);
+  const rise = 58 * size('rise', 11);
+  const crotch = rise + 32 * (1 - size('inseam', 30));
+  const mid = (crotch + bottom) / 2;
   const fill = fabric ? 'url(#' + id + ')' : 'var(--tl-status-peach)';
   return (
     <svg preserveAspectRatio="none" viewBox="-106 0 212 260" aria-hidden="true" data-shape={shape}>
@@ -64,30 +93,43 @@ function Drawing({ shape, values, fabric }: { shape: Shape } & Omit<Garment, 'na
         {pants ? (
           <>
             <path
-              d={`M${-w} 5 H${w} Q${w + 7} 47 44 ${bottom} H10 L0 66 L-10 ${bottom} H-44 Q${-w - 7} 47 ${-w} 5Z`}
+              d={`M${-w} 5 H${w} Q${hip} 28 ${hip} ${rise * 0.7} L${thigh} ${crotch} L${knee} ${mid} L${foot} ${bottom} H10 L0 ${crotch} L-10 ${bottom} H${-foot} L${-knee} ${mid} L${-thigh} ${crotch} L${-hip} ${rise * 0.7} Q${-hip} 28 ${-w} 5Z`}
             />
             <path
               fill="none"
-              d={`M${-w} 16 H${w} M0 16 V62 Q9 59 9 46 V16 M${-w} 42 l18 -24 M${w} 42 l-18 -24 M-44 ${bottom - 7} h34 M44 ${bottom - 7} h-34`}
+              d={`M${-w} 16 H${w} M0 16 V${rise - 4} Q9 ${rise - 7} 9 24 V16 M${-hip + 4} 39 l16 -21 M${hip - 4} 39 l-16 -21 M-10 ${bottom - 7} H${-foot} M10 ${bottom - 7} H${foot}`}
             />
-            <path strokeDasharray="4 3" d={`M-23 40 L-26 ${bottom} M23 40 L26 ${bottom}`} />
+            {[-1, 1].map((side) => (
+              <path
+                key={side}
+                fill="none"
+                strokeDasharray="4 3"
+                d={`M${side * 23} 40 L${side * knee * 0.58} ${mid} L${(side * (foot + 10)) / 2} ${bottom}`}
+              />
+            ))}
           </>
         ) : (
           <>
             {!vest &&
               [-1, 1].map((side) => (
                 <g key={side} transform={`scale(${side} 1)`}>
-                  <path d={`M${w} 15 Q${w + 15} 16 91 ${sleeve} L71 ${sleeve + 6} L${w - 5} 59Z`} />
-                  <path d={`M71 ${sleeve + 6} l20 -6 2 9 -20 6Z`} />
+                  <path
+                    d={`M${shoulder} 15 Q${shoulder + 9} 16 ${81 + cuff} ${sleeve} L${81 - cuff} ${sleeve + 6} L${w - 6} ${arm}Z`}
+                  />
+                  <path d={`M${81 - cuff} ${sleeve + 6} l${2 * cuff} -6 2 9 ${-2 * cuff} 6Z`} />
                 </g>
               ))}
             <path
-              d={`M-17 4 L${-w} 15 Q${vest ? -w + 14 : -w - 4} 42 ${-w} 61 L${-waist} 99 L${-hem} ${h} Q0 ${h + 11} ${hem} ${h} L${waist} 99 L${w} 61 Q${vest ? w - 14 : w + 4} 42 ${w} 15 L17 4 ${vest ? 'L0 54' : 'Q0 26'} Z`}
+              d={`M${-neck} 4 L${-shoulder} 15 Q${vest ? -w + 14 : -w - 4} 38 ${-w} ${arm} L${-waist} ${arm + (h - arm) * 0.38} L${-hip} ${arm + (h - arm) * 0.72} L${-hem} ${h} Q0 ${h + 10} ${hem} ${h} L${hip} ${arm + (h - arm) * 0.72} L${waist} ${arm + (h - arm) * 0.38} L${w} ${arm} Q${vest ? w - 14 : w + 4} 38 ${shoulder} 15 L${neck} 4 ${vest ? 'L0 ' + front : 'Q0 ' + front * 2} Z`}
             />
-            {!vest && <path d="M-17 4 L-23 19 L-9 30 L0 17 L9 30 L23 19 L17 4 Q0 12 -17 4Z" />}
+            {!vest && (
+              <path
+                d={`M${-neck} 4 L${-neck - 5} 17 L-9 ${front + 7} L0 ${front} L9 ${front + 7} L${neck + 5} 17 L${neck} 4 Q0 ${back * 2} ${-neck} 4Z`}
+              />
+            )}
             <path
               strokeDasharray="3 2"
-              d={`M0 ${vest ? 54 : 18} V${long ? 83 : h + 4} M${-hem + 2} ${h - 6} Q0 ${h + 4} ${hem - 2} ${h - 6}`}
+              d={`M0 ${front} V${long ? 83 : h + 4} M${-hem + 2} ${h - 6} Q0 ${h + 4} ${hem - 2} ${h - 6}`}
               fill="none"
             />
             {[36, 56, 76, 96, 116, 136]
@@ -248,7 +290,13 @@ export function GarmentPreview({
         }))}
         onChange={(e) => setShape(e.target.value as Shape)}
       />
-      <Drawing shape={shape} values={values} />
+      <div className="garment-drawings">
+        <Drawing shape={shape} values={values} />
+        {shape !== 'pants' &&
+          fields.some((f) => /(shalwar|pajama|trouser)_length$/.test(f.key)) && (
+            <Drawing shape="pants" values={values} />
+          )}
+      </div>
       <dl>
         {fields.map((f) => {
           const v = values[f.key] as { value: string; unit: MeasurementUnit } | undefined;

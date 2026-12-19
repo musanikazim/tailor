@@ -44,7 +44,9 @@
     "messages": "Messages",
     "messageSettings": "Message settings",
     "integrations": "Integrations",
-    "scan": "Scan receipt"
+    "scan": "Scan receipt",
+    "wages": "Staff wages",
+    "myWages": "My wages"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -179,7 +181,9 @@
     "dashboard.view": "View dashboard",
     "reports.view": "View reports",
     "reports.export": "Export reports",
-    "audit.view": "View audit log and Owner notices"
+    "audit.view": "View audit log and Owner notices",
+    "wages.manage": "Manage wages for the whole shop",
+    "wages.view_own": "View my wages only"
   },
   "shop": {
     "identity": "Shop",
@@ -323,7 +327,13 @@
     "enabled": "Enabled",
     "allBranches": "All branches",
     "permissions": "Permissions",
-    "gained": "New permissions"
+    "gained": "New permissions",
+    "wage_day": "Day worked",
+    "wage_payment": "Wages paid",
+    "wage_credit": "Added to wages",
+    "wage_deduction": "Deduction",
+    "wage_daily": "Staff wage rate updated",
+    "wage_piece": "Staff wage rate updated"
   },
   "audit": {
     "when": "When",
@@ -620,7 +630,10 @@
       "ready": "Ready",
       "partly_delivered": "Partly delivered",
       "closed": "Closed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "delivered_part_paid": "Delivered · Partly paid",
+      "delivered_unpaid": "Delivered · Unpaid",
+      "delivered_refund_due": "Delivered · Refund due"
     },
     "pieceStatuses": {
       "assigned": "Assigned",
@@ -733,6 +746,37 @@
       "RESTART_NEEDS_LETTERS_OR_YEAR": "A yearly restart needs a letter suffix (A, B, ...) or a year ({YYYY} or {YY}), so numbers never repeat."
     }
   },
+  "tailorStats": {
+    "current": "Current",
+    "period": "Completion dates",
+    "month": "This month",
+    "last30": "Last 30 days",
+    "all": "All time",
+    "custom": "Custom dates",
+    "from": "From",
+    "to": "To",
+    "range": "Choose a valid start and end date.",
+    "mine": "Assigned to me",
+    "unassigned": "Available to accept",
+    "completed": "Completed by me",
+    "pieces": "Pieces: {{n}}",
+    "finished": "Completed",
+    "due": "Due",
+    "empty": "No pieces in this list.",
+    "next": "Next"
+  },
+  "prices": {
+    "set": "Set price",
+    "default": "Default charge per piece",
+    "hint": "Applies to new orders, copies and all open drafts in this shop. Leave blank for manual pricing.",
+    "discount": "Use Discount to reduce the bill."
+  },
+  "previousOrders": {
+    "copy": "Copy from previous order",
+    "search": "Receipt number or garment",
+    "loading": "Loading orders…",
+    "replace": "Replace the unsaved order details with this copy?"
+  },
   "work": {
     "search": "Search by receipt number or name",
     "empty": "Nothing here.",
@@ -745,7 +789,7 @@
     "accept": "Accept work",
     "route": "Assign tailor",
     "noTailors": "No active tailors are set up for this branch.",
-    "stitcherHint": "This records who stitches the garment. Assign the work separately to reserve it for one tailor.",
+    "stitcherHint": "Selecting a tailor starts and reserves this piece for them. For someone without a login, type their name.",
     "stitchedBy": "Stitched by",
     "alteration": "Alteration",
     "changed": "changed",
@@ -812,7 +856,19 @@
     "noHandlers": "No eligible trial staff in this branch.",
     "shared": "Available to the team until someone accepts.",
     "available": "Available",
-    "returned": "Trial approved · awaiting tailor"
+    "returned": "Trial approved · awaiting tailor",
+    "credit": "Deliver on credit (Udhar)",
+    "discountDelivery": "Give a delivery discount",
+    "extraDiscount": "Additional discount",
+    "discountReason": "Reason for discount",
+    "discountLimit": "Enter a discount greater than zero and up to {{max}}.",
+    "afterDiscount": "Balance after discount",
+    "discountAndDeliver": "Apply discount and deliver",
+    "confirmCredit": "Confirm delivery on credit",
+    "combined": "Apply discount and deliver on credit",
+    "combinedReason": "Reason for discount and credit",
+    "creditNote": "The remaining balance will stay on the customer’s order.",
+    "discountOnly": "Record the payment first or discount the full balance."
   },
   "stages": {
     "stitching": "Stitching",
@@ -1040,5 +1096,45 @@
     "notSupported": "This browser cannot read QR codes. Point the phone's camera at the receipt instead, or type the number below.",
     "type": "Or type the receipt number",
     "find": "Find"
+  },
+  "staff": {
+    "slip": "View tailor slip",
+    "enlarge": "View larger photo",
+    "month": "Statement month",
+    "employee": "Employee",
+    "all": "All staff",
+    "opening": "Opening balance",
+    "earned": "Net earnings",
+    "paid": "Paid",
+    "closing": "Outstanding",
+    "summary": "Monthly staff balances",
+    "noPlan": "No wage rate set yet.",
+    "effective": "Effective from",
+    "daily": "Daily wage",
+    "piece": "Per garment",
+    "rates": "Set rates",
+    "day": "Mark day worked",
+    "payment": "Record payment",
+    "adjust": "Correct balance",
+    "ledger": "Monthly ledger",
+    "empty": "No entries for this month.",
+    "dayEntry": "Day worked",
+    "pieceEntry": "Garment completed",
+    "paymentEntry": "Wages paid",
+    "creditEntry": "Added to wages",
+    "deductionEntry": "Deduction",
+    "balance": "Balance",
+    "method": "Type",
+    "date": "Date",
+    "amount": "Amount",
+    "credit": "Add to wages",
+    "deduction": "Deduct from wages",
+    "hint": "Enter the agreed amount for each garment. Blank items earn nothing automatically. Each piece earns once when ready for delivery.",
+    "dayHint": "The daily rate for this date will be added once.",
+    "reason": "Reason for correction",
+    "note": "Note or payment reference (optional)",
+    "duplicate": "This day has already been counted.",
+    "over": "The amount exceeds the outstanding wages.",
+    "noDaily": "Set a daily rate for this date first."
   }
 }

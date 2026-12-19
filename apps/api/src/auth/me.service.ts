@@ -63,6 +63,9 @@ export class MeService {
         defaultLanguage: shop.defaultLanguage,
         logoFileId: shop.logoFileId,
       },
+      tailorDashboard:
+        !!principal.starterKeys?.includes('tailor') &&
+        principal.permissions.has('work.view_assigned'),
       permissions: [...principal.permissions],
       branches,
       allBranches: user.allBranches,

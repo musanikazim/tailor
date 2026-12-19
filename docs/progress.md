@@ -1214,3 +1214,73 @@ before live deployment.
   [Publication](https://github.com/musanikazim/tailor/actions/runs/50359464181)
   verified the installer revision and tag, extracted the assembled archive and
   checked every file. The published ZIP and checksum file digests agree.
+
+## Local changes pending shop testing
+
+- PAY-1, PAY-8 and ORD-7. At handover, staff with permission to edit charges
+  can discount some or all of the remaining balance within the active charge
+  limit. A reason is required. The revision and handover save together.
+  Cash collected does not increase when the shop grants a discount.
+- Counter and Delivery starter roles allow delivery on credit with a reason.
+  The upgrade applies the default to unmodified starter roles only. Edited
+  roles keep their shop-specific permissions.
+- WRK-8, REP-2 and REP-4. Partly delivered now means garments remain.
+  Completed deliveries distinguish part payment, no payment and refund due.
+  The upgrade reclassifies existing handovers without changing financial data.
+- Local verification passed 195 rules tests, 76 API tests, four contract tests
+  and three browser scenarios. Verified the upgrade on an isolated database
+  and checked English and Urdu translation coverage, palette and types.
+  No release or installer has been created for these changes.
+
+### Tailor dashboard, repeat orders and garment prices · 19 December 2026
+
+- WRK-1, WRK-2 and WRK-4. The tailor dashboard counts distinct orders and
+  individual pieces in the selected branch. Completed work uses the latest
+  ready event for pieces currently ready or delivered. Filter by this month,
+  the last 30 days, all time or an inclusive custom range in the shop time zone.
+  Reopened pieces return to active work until ready again.
+- Before acceptance, the tailor sees the garment and piece number with the
+  receipt, customer and due date. Acceptance reveals the measurements and
+  instructions. A manual start for a selected branch tailor reserves the piece.
+  Legacy name-only work stays out of the shared queue. Staff can explicitly
+  assign it to a login. No historical identity was inferred during the upgrade.
+- ORD-8 to ORD-10 and CUS-6. New order offers the selected customer's five
+  most recent submitted orders. Show more opens searchable history. Copying
+  still requires staff to check measurements before submission.
+- PAY-1. Apply migration 20261219000200_garment_charges before running the
+  updated application. Forms managers and authorized charge editors can set
+  one price per garment type per shop. Configured prices apply to new orders,
+  copies and open drafts. Counter staff use Discount for concessions. Submitted
+  receipts retain their amounts. Prices use integer paisa and decimal strings.
+- The diagram responds to all 58 starter measurements across seven forms.
+  Paired garments have separate outlines. This is an illustrative preview.
+- Local checks passed 185 API, 195 rules, 4 contract and 3 web tests plus
+  11 browser scenarios from steps 4 and 7. The phone trial was rerun with
+  delivered-history and custom date assertions. Type checks, changed-file
+  lint, 939 bilingual entries and palette checks passed. No installer,
+  release or remote update was made for this work.
+
+### Staff wages and individual tailor slips · 19 December 2026
+
+- Shop-requested addition beyond the original Release 1 scope. Apply
+  20261219000300_staff_wages for new and existing databases. Unchanged
+  Super Admin and Owner starter roles receive wages.manage. Edited roles
+  keep their permissions. Wage managers can see the whole shop. Grant
+  wages.view_own to let a staff member read only their own pay statement.
+  Both operations require a signed-in staff account.
+- Staff wages shows the month’s opening balance, net earnings, payments
+  and outstanding balance for the team or one employee. My wages shows
+  the employee’s own ledger. The shop calendar controls work dates.
+  Amounts use integer paisa and decimal strings.
+- Mark day worked once per worked date at the applicable daily rate.
+  Per-garment pay requires a linked worker and a configured garment rate.
+  The ready transition posts one earning per piece. Further alterations
+  do not create a second automatic payment. Rate edits do not rewrite
+  posted entries. Use a documented correction for old or missed earnings.
+  Payments above the current balance are refused. A payment records money
+  already paid outside the application.
+- ORD-3, WRK-1, RCP-2. Accepted work shows the piece's attached fabric
+  photo and note. View tailor slip returns only the current assignee’s
+  piece, including measurements, instructions and available images.
+  The personal slip omits bank details and amounts. It does not grant
+  access to the full order or the other garments on a shared receipt.

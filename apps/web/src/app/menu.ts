@@ -47,6 +47,7 @@ export const SHOP_MENU: MenuItem[] = [
   },
   { path: '/settings/forms', label: 'forms', permissions: ['forms.manage'] },
   { path: '/settings/fields', label: 'fields', permissions: ['forms.manage'] },
+  { path: '/wages', label: 'wages', permissions: ['wages.manage', 'wages.view_own'] },
   { path: '/audit', label: 'audit', permissions: ['audit.view'] },
   { path: '/account', label: 'account', permissions: [] },
 ];
@@ -58,7 +59,9 @@ export const PLATFORM_MENU: MenuItem[] = [
 
 export function menuFor(me: Me): MenuItem[] {
   if (me.kind === 'platform') return PLATFORM_MENU;
-  return SHOP_MENU.filter(
+  return SHOP_MENU.map((item) =>
+    item.path === '/wages' && !can(me, 'wages.manage') ? { ...item, label: 'myWages' } : item,
+  ).filter(
     (item) =>
       (item.permissions.length === 0 || can(me, ...item.permissions)) &&
       (item.alsoNeeds ?? []).every((key) => can(me, key)),

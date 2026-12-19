@@ -762,3 +762,55 @@ describe('NUM-4 year suffix and independent restart policy', () => {
     },
   );
 });
+
+it('prices new pieces, copies and open drafts at the current rate without changing issued receipts', async () => {
+  const issued = await submitted();
+  const open = await draft();
+  const shirt = (await admin.get('/api/v1/forms').query({ usable: true })).body.items.find(
+    (f: { nameEn: string }) => f.nameEn === 'Shirt',
+  );
+  const path = '/api/v1/forms/' + shirt.id + '/charge';
+  const input = { defaultCharge: '3600.25', version: shirt.version };
+  const counter = await addUser('rateviewer', {
+    allBranches: true,
+    permissions: ['forms.view', 'orders.create', 'payments.view'],
+  });
+  expect((await counter.patch(path, input)).status).toBe(403);
+  expect((await admin.patch(path, { ...input, defaultCharge: 3600 })).status).toBe(400);
+  const saved = await admin.patch(path, input);
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  expect((await admin.patch(path, input)).status).toBe(409);
+  const price = async (id: string) =>
+    (await admin.get('/api/v1/orders/' + id)).body.lines[0].chargePerPiece;
+  expect(await price(issued.id)).toBe('1500.00');
+  expect(await price(open.id)).toBe('3600.25');
+  expect(
+    (await admin.post('/api/v1/orders/' + open.id + '/submit', { version: open.version }, newKey()))
+      .status,
+  ).toBe(409);
+  expect(await price((await draft()).id)).toBe('3600.25');
+  const copy = await admin.post(
+    '/api/v1/orders/' + issued.id + '/copy',
+    { branchId: mainBranch },
+    newKey(),
+  );
+  expect(copy.body.lines[0].chargePerPiece).toBe('3600.25');
+  expect((await counter.get('/api/v1/forms')).body.items).toContainEqual(
+    expect.objectContaining({ id: shirt.id, defaultCharge: '3600.25' }),
+  );
+  const roles = await admin.get('/api/v1/roles');
+  const role = roles.body.items.find((r: { name: string }) => r.name === 'Tailor');
+  const tailor = await addUser('rateworker', {
+    allBranches: true,
+    roleIds: [role.id],
+    permissions: ['forms.view'],
+  });
+  expect(JSON.stringify((await tailor.get('/api/v1/forms')).body)).not.toContain('defaultCharge');
+  const editor = await addUser('rateeditor', {
+    allBranches: true,
+    permissions: ['forms.view', 'orders.edit.charges'],
+  });
+  expect(
+    (await editor.patch(path, { version: saved.body.version, defaultCharge: null })).status,
+  ).toBe(200);
+});

@@ -432,6 +432,7 @@ model FieldLink {
 
 /// A garment form. The layout is the draft the builder edits.
 model Form {
+  defaultCharge BigInt? @map("default_charge")
   id        String   @id @default(uuid(7)) @db.Uuid
   shopId    String   @map("shop_id") @db.Uuid
   nameEn    String   @map("name_en")
@@ -520,6 +521,9 @@ enum OrderStatus {
   partly_delivered
   closed
   cancelled
+  delivered_part_paid
+  delivered_unpaid
+  delivered_refund_due
 
   @@map("order_status")
 }
@@ -1038,4 +1042,32 @@ model WebhookDelivery {
   @@unique([subscriptionId, eventId])
   @@index([status, nextTryAt])
   @@map("webhook_deliveries")
+}
+
+model WagePlan {
+  id String @id @default(uuid(7)) @db.Uuid
+  shopId String @map("shop_id") @db.Uuid
+  employeeId String @map("employee_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  effective DateTime @db.Date
+  daily BigInt?
+  rates Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([shopId,employeeId,effective,id])
+  @@map("wage_plans")
+}
+
+model WageEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  shopId String @map("shop_id") @db.Uuid
+  employeeId String @map("employee_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  date DateTime @db.Date
+  kind String
+  amount BigInt
+  note String
+  pieceId String? @unique @map("piece_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  @@index([shopId,employeeId,date,id])
+  @@map("wage_entries")
 }

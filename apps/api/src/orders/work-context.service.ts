@@ -42,6 +42,7 @@ export class WorkContextService {
       stages,
       setup: workflowSetup(stages),
       today: shopToday(shop.timezone),
+      timezone: shop.timezone,
       names: new Map(users.map((u) => [u.id, u.displayName])),
     };
   }

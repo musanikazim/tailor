@@ -30,7 +30,13 @@ import type {
   RefundCreate,
 } from '@tailor/contract';
 import type { Language } from '@tailor/rules';
-import { CurrentUser, Idempotent, RequestId, RequirePermissions } from '../common/decorators.js';
+import {
+  StaffOnly,
+  CurrentUser,
+  Idempotent,
+  RequestId,
+  RequirePermissions,
+} from '../common/decorators.js';
 import { AppError } from '../common/errors.js';
 import type { ShopPrincipal } from '../common/principal.js';
 import type { PageQuery } from '../common/pagination.js';
@@ -292,12 +298,35 @@ export class NumberingController {
 /** The work list and everything that moves a piece (build step 4). */
 @Controller('work-items')
 export class WorkController {
-  constructor(private readonly work: WorkService) {}
+  constructor(
+    private readonly work: WorkService,
+    private readonly receipts: ReceiptsService,
+  ) {}
+
+  @Get(':id/slip')
+  @StaffOnly()
+  @RequirePermissions('work.view_assigned')
+  slip(
+    @Param('id') id: string,
+    @Query('lang') lang: Language | undefined,
+    @CurrentUser() principal: ShopPrincipal,
+  ) {
+    return this.receipts.assigned(principal, id, lang);
+  }
 
   @Get()
   @RequirePermissions('work.view_assigned', 'work.view_all')
   list(@Query() query: WorkQuery, @CurrentUser() principal: ShopPrincipal) {
     return this.work.list(principal, query);
+  }
+
+  @Get('overview')
+  @RequirePermissions('work.view_assigned')
+  overview(
+    @Query() query: Parameters<WorkService['overview']>[1],
+    @CurrentUser() principal: ShopPrincipal,
+  ) {
+    return this.work.overview(principal, query);
   }
 
   @Get(':id')

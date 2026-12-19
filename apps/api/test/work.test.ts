@@ -223,7 +223,7 @@ async function deliver(client: Client, orderId: string, pieces: string[], reason
 }
 
 describe('work list and queues (WRK-1, WRK-4)', () => {
-  it('lets Counter record a branch tailor without taking or assigning the work (WRK-2)', async () => {
+  it('reserves manual work and counts only the right tailor’s active and completed pieces (WRK-2)', async () => {
     await addUser('elsewhere', { roleIds: [tailorRole], branchIds: [] });
     const lookup = await counter.get('/api/v1/stitchers').query({ branchId: branch });
     expect(lookup.status).toBe(200);
@@ -239,7 +239,7 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
     const result = await moveOk(counter, id!, 'advance', { stitchedBy: lookup.body.tailors[1] });
     expect(result).toMatchObject({
       stitchedBy: 'User tailor2',
-      assigneeId: null,
+      assigneeId: tailor2.userId,
       status: 'in_stitching',
     });
     expect(
@@ -251,7 +251,52 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
       ).status,
     ).toBe(403);
     const queue = await tailor2.get('/api/v1/work-items').query({ queue: 'unassigned' });
-    expect(queue.body.items.map((i: { id: string }) => i.id)).toContain(id);
+    expect(queue.body.items.map((i: { id: string }) => i.id)).not.toContain(id);
+    expect((await tailor1.get('/api/v1/work-items/' + id)).status).toBe(404);
+    expect(
+      (
+        await tailor1.post('/api/v1/work-items/' + id + '/assign', {
+          version: result.version,
+          assigneeId: tailor1.userId,
+        })
+      ).status,
+    ).toBe(404);
+    const overview = async (who: Client, queue: string) => {
+      const res = await who.get('/api/v1/work-items/overview').query({ branchId: branch, queue });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(JSON.stringify(res.body)).not.toMatch(/amount|charge|discount|balance/i);
+      return res.body;
+    };
+    expect(await overview(tailor2, 'mine')).toMatchObject({
+      mine: { orders: 1, pieces: 1 },
+      unassigned: { orders: 1, pieces: 2 },
+      items: [{ id }],
+    });
+    expect((await overview(tailor1, 'mine')).items).toEqual([]);
+    await moveOk(tailor2, id!, 'finish');
+    expect(await overview(tailor2, 'completed')).toMatchObject({
+      mine: { orders: 0, pieces: 0 },
+      completed: { orders: 1, pieces: 1 },
+      items: [{ id, completedAt: expect.any(String) }],
+    });
+    expect((await overview(tailor1, 'completed')).items).toEqual([]);
+    for (const period of ['month', 'last30', 'all', 'custom']) {
+      const history = await tailor2.get('/api/v1/work-items/overview').query({
+        branchId: branch,
+        queue: 'completed',
+        period,
+        ...(period === 'custom' ? { from: '2000-01-01', to: '2000-01-31' } : {}),
+      });
+      expect(history.body.completed.pieces).toBe(period === 'custom' ? 0 : 1);
+      expect(history.body.items).toHaveLength(period === 'custom' ? 0 : 1);
+    }
+    expect(
+      (
+        await tailor1
+          .get('/api/v1/work-items/overview')
+          .query({ branchId: '00000000-0000-4000-8000-000000000001' })
+      ).status,
+    ).toBe(403);
   });
 
   it('routes only unclaimed branch work and serializes competing tailor claims', async () => {
@@ -290,6 +335,10 @@ describe('work list and queues (WRK-1, WRK-4)', () => {
     const mine = await tailor1.get('/api/v1/work-items').query({ queue: 'mine' });
     expect(mine.body.items.map((i: { id: string }) => i.id)).not.toContain(first);
 
+    expect(queue.body.items.find((p: { id: string }) => p.id === first).line).toMatchObject({
+      values: {},
+      instructions: null,
+    });
     // Starting stitching needs the stitcher's name (WRK-2).
     expect((await move(tailor1, first!, 'advance')).status).toBe(400);
     const started = await moveOk(tailor1, first!, 'advance', { stitchedBy: 'Akram' });
@@ -655,6 +704,77 @@ describe('hand-over (WRK-8, PAY-8, decision C5)', () => {
     expect(full.totals.balance).toBe('3000.00');
   });
 
+  it.each(['Counter staff', 'Delivery staff'])(
+    '%s can deliver on credit by default, then collect the balance',
+    async (name) => {
+      const roles = await admin.get('/api/v1/roles').query({ limit: 50 });
+      const staff = await addUser(name.startsWith('Counter') ? 'creditdesk' : 'creditdelivery', {
+        branchIds: [branch],
+        roleIds: [roles.body.items.find((r: { name: string }) => r.name === name).id],
+      });
+      const o = await order({ discount: '2500' });
+      const ids = pieceIds(o);
+      for (const id of ids) await makeReady(id);
+      expect((await deliver(staff, o.id, ids)).status).toBe(400);
+      const res = await deliver(staff, o.id, ids, 'Pay next Friday');
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'delivered_part_paid',
+        totals: { total: '2000.00', paid: '1000.00', balance: '1000.00' },
+      });
+      await pay(o.id, '1000');
+      expect((await getOrder(o.id)).status).toBe('closed');
+    },
+  );
+
+  it('discounts only the outstanding balance at delivery, preserving actual collections and the original discount', async () => {
+    const o = await order({ discount: '2500' });
+    const ids = pieceIds(o);
+    for (const id of ids) await makeReady(id);
+    const before = await getOrder(o.id);
+    const send = (person: Client, discount: string, reason?: string) =>
+      person.post('/api/v1/orders/' + o.id + '/deliveries', {
+        pieceIds: ids,
+        version: before.version,
+        discount,
+        reason,
+      });
+    expect((await send(counter, '1000', 'Agreed discount')).status).toBe(403);
+    expect((await send(admin, '1000')).status).toBe(400);
+    expect((await send(admin, '1000.01', 'Too much')).status).toBe(400);
+    expect((await send(admin, '0', 'No discount')).status).toBe(400);
+    const restricted = await addUser('discountdesk', {
+      branchIds: [branch],
+      permissions: ['payments.view', 'work.update_status', 'orders.edit.charges'],
+    });
+    expect((await send(restricted, '999.99', 'Part discount')).status).toBe(409);
+    expect((await getOrder(o.id)).version).toBe(before.version);
+    const res = await send(restricted, '1000', 'Agreed discount');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      status: 'closed',
+      totals: { discountUsed: '3500.00', total: '1000.00', paid: '1000.00', balance: '0.00' },
+    });
+    expect((await getOrder(o.id)).revision).toBe(2);
+    expect((await send(restricted, '1000', 'Repeated')).status).toBe(409);
+  });
+
+  it('keeps the remainder on credit when a delivery discount only covers part of the balance', async () => {
+    const o = await order();
+    const ids = pieceIds(o);
+    for (const id of ids) await makeReady(id);
+    const res = await admin.post('/api/v1/orders/' + o.id + '/deliveries', {
+      version: (await getOrder(o.id)).version,
+      pieceIds: ids,
+      discount: '250.50',
+      reason: 'Discount and credit',
+    });
+    expect(res.body).toMatchObject({
+      status: 'delivered_part_paid',
+      totals: { discountUsed: '750.50', paid: '1000.00', balance: '2749.50' },
+    });
+  });
+
   it('an order is Ready when every piece in work is ready', async () => {
     const o = await order();
     for (const id of pieceIds(o)) await makeReady(id);
@@ -790,5 +910,131 @@ describe('stages (Proposal "Optional stages", decision C1)', () => {
         defaultRoleId: s.defaultRoleId,
       })),
     });
+  });
+});
+
+describe('staff wages and assigned slips', () => {
+  const url = '/api/v1/wages';
+  it('marks a day once, carries the balance, and restricts personal statements', async () => {
+    const employee = await addUser('dailyworker', {
+      branchIds: [branch],
+      permissions: ['wages.view_own'],
+    });
+    const employeeId = employee.userId;
+    const post = (kind: string, date: string, amount?: string, key = newKey()) =>
+      admin.post(url, { kind, employeeId, date, ...(amount ? { amount } : {}) }, key);
+    expect((await post('daily', '2024-01-01', '800.25')).status).toBe(201);
+    expect((await post('day', '2024-01-31')).status).toBe(201);
+    expect((await post('day', '2024-01-31')).status).toBe(409);
+    expect((await post('daily', '2024-02-01', '950')).status).toBe(201);
+    expect((await post('day', '2024-02-01')).status).toBe(201);
+    const key = newKey();
+    const payment = await post('payment', '2024-02-02', '500.10', key);
+    expect(payment.status).toBe(201);
+    expect((await post('payment', '2024-02-02', '500.10', key)).body).toEqual(payment.body);
+    expect((await post('payment', '2024-02-03', '1250.16')).status).toBe(422);
+    const statement = await employee.get(url).query({ month: '2024-02' });
+    expect(statement.status, JSON.stringify(statement.body)).toBe(200);
+    expect(statement.body.employees).toMatchObject([
+      { id: employeeId, opening: '800.25', earned: '950.00', paid: '500.10', closing: '1250.15' },
+    ]);
+    expect(statement.body.entries).toMatchObject([{ balance: '1750.25' }, { balance: '1250.15' }]);
+    expect((await employee.get(url).query({ employeeId: tailor1.userId })).status).toBe(403);
+    expect(
+      (await employee.post(url, { employeeId, kind: 'day', date: '2024-02-04' }, newKey())).status,
+    ).toBe(403);
+    expect((await tailor2.get(url)).status).toBe(403);
+    const other = await createShop(ctx, await signIn(ctx, await createPlatformAdmin(ctx)), 'WX');
+    const outsider = as(ctx, other.superAdmin);
+    expect((await outsider.get(url).query({ employeeId })).status).toBe(404);
+    expect(
+      (await outsider.post(url, { employeeId, kind: 'day', date: '2024-01-03' }, newKey())).status,
+    ).toBe(404);
+  });
+
+  it('serializes concurrent payouts and requires a reason for adjustments', async () => {
+    const { userId: employeeId } = await addUser('payoutworker', {
+      branchIds: [branch],
+      permissions: ['wages.view_own'],
+    });
+    const entry = (kind: string, amount: string, note?: string) =>
+      admin.post(url, { employeeId, date: '2025-03-02', kind, amount, note }, newKey());
+    expect((await entry('credit', '600')).status).toBe(400);
+    expect((await entry('credit', '600', 'Prior unpaid work')).status).toBe(201);
+    expect((await entry('deduction', '100', 'Corrected duplicate piece')).status).toBe(201);
+    const payments = await Promise.all([entry('payment', '400'), entry('payment', '400')]);
+    expect(payments.map((r) => r.status).sort()).toEqual([201, 422]);
+    const statement = await admin.get(url).query({ employeeId, month: '2025-03' });
+    expect(statement.body.entries).toHaveLength(3);
+    expect(statement.body.entries[2].balance).toBe('100.00');
+  });
+
+  it('credits the agreed garment rate on readiness and keeps slips and photos piece-specific', async () => {
+    const worker = await addUser('pieceworker', {
+      roleIds: [tailorRole],
+      branchIds: [branch],
+      permissions: ['wages.view_own'],
+    });
+    const forms = (await admin.get('/api/v1/forms').query({ usable: true })).body.items;
+    const rate = (name: string, amount: string) => ({
+      formId: forms.find((f: { nameEn: string }) => f.nameEn === name).id,
+      amount,
+    });
+    const plan = await admin.post(
+      url,
+      {
+        employeeId: worker.userId,
+        date: '2024-01-01',
+        kind: 'piece',
+        rates: [rate('Shirt', '200.25'), rate('Shalwar Kameez', '100')],
+      },
+      newKey(),
+    );
+    expect(plan.status, JSON.stringify(plan.body)).toBe(201);
+    const [a, b] = pieceIds(await order());
+    const file = await ctx.http
+      .post('/api/v1/files')
+      .set('Authorization', 'Bearer ' + shop.superAdmin.token)
+      .set('Idempotency-Key', newKey())
+      .field('purpose', 'fabric')
+      .attach(
+        'file',
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64',
+        ),
+        'cloth.png',
+      );
+    expect(file.status).toBe(201);
+    const attach = await admin.put('/api/v1/work-items/' + a + '/fabric', {
+      version: (await item(admin, a!)).version,
+      fileId: file.body.id,
+      note: 'Maroon stripe',
+    });
+    expect(attach.status).toBe(200);
+    const slip = (id: string) => '/api/v1/work-items/' + id + '/slip';
+    expect((await worker.get(slip(a!))).status).toBe(404);
+    await moveOk(worker, a!, 'advance', { stitchedBy: 'User pieceworker' });
+    await moveOk(tailor2, b!, 'advance', { stitchedBy: 'User tailor2' });
+    expect((await tailor2.get(slip(a!))).status).toBe(404);
+    expect((await tailor2.get(slip(b!))).body.fabricFileId).toBeNull();
+    const own = await worker.get(slip(a!)).query({ lang: 'ur' });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(own.body).toMatchObject({
+      language: 'ur',
+      fabricFileId: file.body.id,
+      fabricNote: 'Maroon stripe',
+      garments: [{ quantity: 1 }],
+    });
+    expect(own.body.garments[0].pieces).toHaveLength(1);
+    expect(JSON.stringify(own.body)).not.toMatch(
+      /amount|balance|charge|paid|discount|1500|200.25/i,
+    );
+    expect((await worker.get(url)).body.entries).toHaveLength(0);
+    await moveOk(worker, a!, 'finish');
+    expect((await worker.get(slip(a!))).status).toBe(404);
+    expect((await worker.get(url)).body.entries).toMatchObject([
+      { kind: 'piece', amount: '200.25', balance: '200.25' },
+    ]);
   });
 });

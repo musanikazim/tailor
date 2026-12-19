@@ -335,6 +335,9 @@ export const ORDER_STATUSES = [
   'in_progress',
   'ready',
   'partly_delivered',
+  'delivered_part_paid',
+  'delivered_unpaid',
+  'delivered_refund_due',
   'closed',
   'cancelled',
 ] as const;
@@ -346,18 +349,24 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  *
  * - Cancelled: every piece is cancelled.
  * - Closed: every piece is delivered or cancelled and the balance is zero.
- * - Partly delivered: some pieces are handed over and the order is not closed,
- *   including when all are handed over but money is still owed either way.
+ * - Partly delivered: at least one garment remains at the shop.
+ * - Once delivery is complete, distinguish payment due from refund due.
  * - Ready: every piece still in work is Ready for delivery.
  * - In progress: anything else. A delivered piece back for alteration reopens
  *   the order (WRK-7).
  */
-export function orderStatus(pieces: { status: PieceStatus }[], balance: bigint): OrderStatus {
+export function orderStatus(
+  pieces: { status: PieceStatus }[],
+  balance: bigint,
+  paid: bigint,
+): OrderStatus {
   const open = pieces.filter((p) => p.status !== 'delivered' && p.status !== 'cancelled');
   const delivered = pieces.some((p) => p.status === 'delivered');
   if (open.length === 0) {
     if (!delivered) return 'cancelled';
-    return balance === 0n ? 'closed' : 'partly_delivered';
+    if (balance === 0n) return 'closed';
+    if (balance < 0n) return 'delivered_refund_due';
+    return paid > 0n ? 'delivered_part_paid' : 'delivered_unpaid';
   }
   if (delivered) return 'partly_delivered';
   if (open.every((p) => p.status === 'ready_for_delivery')) return 'ready';

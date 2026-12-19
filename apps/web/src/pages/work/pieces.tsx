@@ -118,6 +118,7 @@ export function PieceActions({
     mutationFn: async (body: {
       action: 'finish' | 'advance' | 'finalize' | 'ready' | 'hold' | 'resume' | 'undo';
       stitchedBy?: string;
+      stitcherId?: string;
       reason?: string;
     }) =>
       unwrap(
@@ -177,7 +178,7 @@ export function PieceActions({
         {next?.ok &&
           !needsStitcher &&
           !(sewing && free && inQueue) &&
-          !(sewing && !free && !mine && !can(me.data, 'work.assign')) && (
+          !(sewing && !free && !mine && !dispatch && !can(me.data, 'work.assign')) && (
             <Button
               disabled={move.isPending}
               onClick={() => move.mutate({ action: finish ? 'finish' : 'advance' })}
@@ -237,47 +238,53 @@ export function PieceActions({
           />
         )}
       </div>
-      {secondary && (
-        <details className="piece-options">
-          <summary>{t('work.more')}</summary>
-          <div className="tl-row">
-            {needsStitcher && (
-              <Button variant="secondary" onClick={() => setPanel('advance')}>
-                {t('work.manual')}
-              </Button>
-            )}
-            {!trial && allowed.has('alter') && (
-              <Button variant="secondary" onClick={() => setPanel('alter')}>
-                {t('work.alter')}
-              </Button>
-            )}
-            {allowed.has('hold') && (
-              <Button variant="secondary" onClick={() => setPanel('hold')}>
-                {t('work.hold')}
-              </Button>
-            )}
-            {allowed.has('undo') && (
-              <Button variant="secondary" onClick={() => setPanel('undo')}>
-                {t('work.undo')}
-              </Button>
-            )}
-            {allowed.has('cancel') && (
-              <Button variant="danger" onClick={() => setPanel('cancel')}>
-                {t('work.cancelPiece')}
-              </Button>
-            )}
-            {allowed.has('assign') && (
-              <AssignSelect piece={piece} branchId={branchId} onChanged={onChanged} />
-            )}
-          </div>
-        </details>
-      )}
+      {secondary &&
+        !(
+          me.data?.tailorDashboard &&
+          (needsStitcher || piece.returnPending || (sewing && free))
+        ) && (
+          <details className="piece-options">
+            <summary>{t('work.more')}</summary>
+            <div className="tl-row">
+              {needsStitcher && (
+                <Button variant="secondary" onClick={() => setPanel('advance')}>
+                  {t('work.manual')}
+                </Button>
+              )}
+              {!trial && allowed.has('alter') && (
+                <Button variant="secondary" onClick={() => setPanel('alter')}>
+                  {t('work.alter')}
+                </Button>
+              )}
+              {allowed.has('hold') && (
+                <Button variant="secondary" onClick={() => setPanel('hold')}>
+                  {t('work.hold')}
+                </Button>
+              )}
+              {allowed.has('undo') && (
+                <Button variant="secondary" onClick={() => setPanel('undo')}>
+                  {t('work.undo')}
+                </Button>
+              )}
+              {allowed.has('cancel') && (
+                <Button variant="danger" onClick={() => setPanel('cancel')}>
+                  {t('work.cancelPiece')}
+                </Button>
+              )}
+              {allowed.has('assign') && (
+                <AssignSelect piece={piece} branchId={branchId} onChanged={onChanged} />
+              )}
+            </div>
+          </details>
+        )}
       {panel === 'advance' && (
         <StitcherForm
           assigned={piece.assigneeName}
           branchId={branchId}
           busy={move.isPending}
-          onSave={(stitchedBy) => move.mutate({ action: 'advance', stitchedBy })}
+          onSave={(stitchedBy, stitcherId) =>
+            move.mutate({ action: 'advance', stitchedBy, ...(stitcherId ? { stitcherId } : {}) })
+          }
           onClose={() => setPanel(null)}
         />
       )}
@@ -326,7 +333,7 @@ function StitcherForm({
   busy: boolean;
   branchId?: string;
   assigned: string | null;
-  onSave: (name: string) => void;
+  onSave: (name: string, stitcherId?: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -351,25 +358,36 @@ function StitcherForm({
         }),
       ),
   });
-  const tailors = directory.data?.tailors ?? [];
+  const tailors = directory.data?.candidates ?? [];
+  const [selected, setSelected] = useState('');
   return (
     <PanelBox>
       {directory.error && <Alert kind="error">{errorText(directory.error)}</Alert>}
-      <SelectField
-        label={t('work.chooseTailor')}
-        value={tailors.includes(name) ? name : ''}
-        onChange={(e) => setName(e.target.value)}
-        options={[
-          { value: '', label: t('work.manualName') },
-          ...tailors.map((n) => ({ value: n, label: n })),
-        ]}
-      />
-      <p>{t('work.stitcherHint')}</p>
+      {can(me.data, 'orders.view') && (
+        <>
+          <SelectField
+            label={t('work.chooseTailor')}
+            value={selected}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              setName(tailors.find((x) => x.id === e.target.value)?.name ?? '');
+            }}
+            options={[
+              { value: '', label: t('work.manualName') },
+              ...tailors.map((n) => ({ value: n.id, label: n.name })),
+            ]}
+          />
+          <p>{t('work.stitcherHint')}</p>
+        </>
+      )}
       <TextField
         label={t('work.stitchedBy')}
         value={name}
         list={listId}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setSelected('');
+          setName(e.target.value);
+        }}
         autoFocus
       />
       <datalist id={listId}>
@@ -378,7 +396,10 @@ function StitcherForm({
         ))}
       </datalist>
       <div className="tl-row">
-        <Button disabled={!name.trim() || busy} onClick={() => onSave(name.trim())}>
+        <Button
+          disabled={!name.trim() || busy}
+          onClick={() => onSave(name.trim(), selected || undefined)}
+        >
           {t('work.start')}
         </Button>
         <Button variant="secondary" onClick={onClose}>

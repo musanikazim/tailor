@@ -1,3 +1,5 @@
+import { PreviousOrders } from './PreviousOrders';
+import { GarmentCharge } from './GarmentCharge';
 import { GarmentPreview } from './GarmentPreview';
 import { CashChange, cashChange } from './CashChange';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -46,6 +48,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
 interface Line {
   /** Local key for React; not sent. */
   key: string;
+  formId: string;
   versionId: string;
   nameEn: string;
   nameUr: string | null;
@@ -82,6 +85,7 @@ export function OrderEditorPage() {
   });
   const forms = useQuery({
     queryKey: ['forms', 'usable'],
+    refetchInterval: 30000,
     queryFn: async () =>
       unwrap(await api.GET('/forms', { params: { query: { usable: true, limit: 200 } } })),
   });
@@ -97,7 +101,7 @@ export function OrderEditorPage() {
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<Line[]>([]);
+  const [enteredLines, setLines] = useState<Line[]>([]);
   const [checks, setChecks] = useState<Record<string, FormCheck>>({});
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,6 +128,7 @@ export function OrderEditorPage() {
           );
           return {
             key: line.id,
+            formId: line.form.formId,
             versionId: v.id,
             nameEn: v.nameEn,
             nameUr: v.nameUr,
@@ -170,12 +175,13 @@ export function OrderEditorPage() {
       ...all,
       {
         key: crypto.randomUUID(),
+        formId,
         versionId: form.published!.id,
         nameEn: form.published!.nameEn,
         nameUr: form.published!.nameUr,
         definition: form.published!.definition as unknown as FormVersionDefinition,
         quantity: '1',
-        charge: '',
+        charge: form.defaultCharge ?? '',
         values: {},
         instructions: '',
         copy: null,
@@ -183,6 +189,15 @@ export function OrderEditorPage() {
       },
     ]);
   }
+
+  const lines = useMemo(
+    () =>
+      enteredLines.map((line) => {
+        const price = forms.data?.items.find((f) => f.id === line.formId)?.defaultCharge;
+        return price !== undefined && line.charge !== price ? { ...line, charge: price } : line;
+      }),
+    [enteredLines, forms.data],
+  );
 
   // Preview of the totals with the shared rules (PAY-1, PAY-2).
   const preview = useMemo(() => {
@@ -309,6 +324,14 @@ export function OrderEditorPage() {
       {missingBranch && <BranchRequired />}
       <CustomerPicker customer={customer} onPick={(c) => (touch(), setCustomer(c))} />
 
+      {customer && branchId && !orderId && can(me.data, 'customers.view') && (
+        <PreviousOrders
+          key={customer.id + branchId}
+          customerId={customer.id}
+          branchId={branchId}
+          dirty={!!(lines.length || notes || advance || discount || deliveryDate || trialDate)}
+        />
+      )}
       <div className="order-layout">
         <div>
           {lines.map((line, i) => (
@@ -338,6 +361,14 @@ export function OrderEditorPage() {
                 />
                 <TextField
                   label={t('orders.chargePerPiece')}
+                  readOnly={
+                    forms.data?.items.find((f) => f.id === line.formId)?.defaultCharge !== undefined
+                  }
+                  hint={
+                    forms.data?.items.find((f) => f.id === line.formId)?.defaultCharge !== undefined
+                      ? t('prices.discount')
+                      : undefined
+                  }
                   value={line.charge}
                   onChange={(e) => updateLine(line.key, { charge: e.target.value })}
                   inputMode="decimal"
@@ -345,6 +376,10 @@ export function OrderEditorPage() {
                   error={fieldErrorFor(fieldErrors, `lines/${i}/chargePerPiece`)}
                 />
               </div>
+              {can(me.data, 'forms.manage', 'orders.edit.charges') &&
+                forms.data?.items
+                  .filter((f) => f.id === line.formId)
+                  .map((f) => <GarmentCharge key={f.id} form={f} />)}
               {line.copyPending && line.copy && (
                 <CopyNotice
                   copy={line.copy}

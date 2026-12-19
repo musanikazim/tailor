@@ -671,6 +671,35 @@
           }
         },
         {
+          "name": "Set or clear the shop default charge for new pieces of this garment",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/forms/:id/charge",
+              "host": ["{{baseUrl}}"],
+              "path": ["forms", ":id", "charge"],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Set or clear the shop default charge for new pieces of this garment",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"defaultCharge\": \"1000.00\"\n}"
+            }
+          }
+        },
+        {
           "name": "Read a form with its draft layout and published version",
           "request": {
             "method": "GET",
@@ -1112,7 +1141,7 @@
                 }
               ]
             },
-            "description": "Hand over pieces (WRK-8, PAY-8)\n\nNeeds `work.update_status` and also `payments.view`. Shop owner's decision\nC5: the whole order balance must be paid before any piece is handed over,\neven one piece of several. Take the payment first with\n`POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`\nmay hand over with a balance and a `reason`; the amount stays outstanding.\nOtherwise 409 `BALANCE_DUE`, with `balance`.\n",
+            "description": "Hand over pieces (WRK-8, PAY-8)\n\nNeeds `work.update_status` and also `payments.view`. Shop owner's decision\nC5: the whole order balance must be paid before any piece is handed over,\neven one piece of several. Take the payment first with\n`POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`\nmay hand over with a balance and a `reason`; the amount stays outstanding.\nCounter and Delivery starter roles include credit delivery by default.\nWith `orders.edit.charges`, an optional additional `discount` and required\n`reason` revise the order in the delivery transaction. The discount cannot\nexceed the balance or the remaining active charges. Any balance left\nrequires credit delivery permission. Otherwise 409 `BALANCE_DUE` with `balance`.\n",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1,\n  \"pieceIds\": [\n    \"{{id}}\"\n  ]\n}"
@@ -1167,7 +1196,53 @@
               ],
               "variable": []
             },
-            "description": "My work, the Unassigned queue, or all work (WRK-1)\n\nA work item is one piece. Late work comes first, then by due date. No amounts.\n- `team`: my assignments and available pieces for my roles.\n- `mine`: pieces assigned to me.\n- `unassigned`: pieces with nobody assigned, in stages whose default role I hold.\n  With `work.view_all`, every unassigned piece.\n- `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.\n`q` matches a receipt number or the start of the customer's name.\nFinished pieces (delivered, cancelled) are left out unless `status` asks for them.\n"
+            "description": "My work, the Unassigned queue, or all work (WRK-1)\n\nA work item is one piece. Late work comes first, then by due date. No amounts.\nFor tailors, stitching measurements and instructions are withheld until acceptance.\n- `team`: my assignments and available pieces for my roles.\n- `mine`: pieces assigned to me.\n- `unassigned`: pieces with nobody assigned, in stages whose default role I hold.\n  With `work.view_all`, every unassigned piece.\n- `all`: needs `work.view_all` or `orders.view`. Every piece in work in my branches.\n`q` matches a receipt number or the start of the customer's name.\nFinished pieces (delivered, cancelled) are left out unless `status` asks for them.\n"
+          }
+        },
+        {
+          "name": "Tailor dashboard for the selected branch, with twelve garment records per page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/work-items/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["work-items", "overview"],
+              "query": [
+                {
+                  "key": "branchId",
+                  "value": "",
+                  "disabled": false
+                },
+                {
+                  "key": "queue",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "period",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "description": "Tailor dashboard for the selected branch, with twelve garment records per page\n\nCounts distinct orders and individual pieces per queue. Completed includes ready and delivered work attributed to this tailor."
           }
         },
         {

@@ -58,6 +58,7 @@ tags:
   - name: Reports
   - name: Integrations
   - name: Webhooks
+  - name: Wages
   - name: Audit
   - name: Platform
 security:
@@ -818,6 +819,39 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /forms/{id}/charge:
+    patch:
+      tags: [Forms]
+      operationId: setFormCharge
+      summary: Set or clear the shop default charge for new pieces of this garment
+      x-permissions: [forms.manage, orders.edit.charges]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, defaultCharge]
+              properties:
+                version: { $ref: '#/components/schemas/Version' }
+                defaultCharge:
+                  oneOf:
+                    - $ref: '#/components/schemas/MoneyInput'
+                    - type: 'null'
+      responses:
+        '200':
+          description: Updated form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Form' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /forms/{id}:
     get:
       tags: [Forms]
@@ -1264,7 +1298,11 @@ paths:
         even one piece of several. Take the payment first with
         `POST /orders/{id}/payments`. Users with `payments.deliver_with_balance`
         may hand over with a balance and a `reason`; the amount stays outstanding.
-        Otherwise 409 `BALANCE_DUE`, with `balance`.
+        Counter and Delivery starter roles include credit delivery by default.
+        With `orders.edit.charges`, an optional additional `discount` and required
+        `reason` revise the order in the delivery transaction. The discount cannot
+        exceed the balance or the remaining active charges. Any balance left
+        requires credit delivery permission. Otherwise 409 `BALANCE_DUE` with `balance`.
       x-permissions: [work.update_status]
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1744,6 +1782,59 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
 
   # ---------------------------------------------------------------- Audit
+  /wages:
+    get:
+      tags: [Wages]
+      operationId: readWages
+      summary: Monthly staff ledger in shop time. Personal access returns only the signed-in employee.
+      x-staff-only: true
+      x-permissions: [wages.manage, wages.view_own]
+      parameters:
+        - name: employeeId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: month
+          in: query
+          schema: { type: string, pattern: '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Staff balances and the selected monthly statement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WageReport' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Wages]
+      operationId: recordWages
+      summary: Set employee rates, mark a worked day, record payment or make a documented correction
+      x-staff-only: true
+      x-permissions: [wages.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WageChange' }
+      responses:
+        '201':
+          description: Saved once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { $ref: '#/components/schemas/Uuid' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /audit:
     get:
       tags: [Audit]
@@ -2388,6 +2479,7 @@ paths:
       summary: My work, the Unassigned queue, or all work (WRK-1)
       description: |
         A work item is one piece. Late work comes first, then by due date. No amounts.
+        For tailors, stitching measurements and instructions are withheld until acceptance.
         - `team`: my assignments and available pieces for my roles.
         - `mine`: pieces assigned to me.
         - `unassigned`: pieces with nobody assigned, in stages whose default role I hold.
@@ -2431,6 +2523,105 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /work-items/overview:
+    get:
+      tags: [Work]
+      operationId: getWorkOverview
+      summary: Tailor dashboard for the selected branch, with twelve garment records per page
+      description: Counts distinct orders and individual pieces per queue. Completed includes ready and delivered work attributed to this tailor.
+      x-permissions: [work.view_assigned]
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: queue
+          in: query
+          schema: { type: string, enum: [mine, unassigned, completed], default: mine }
+        - name: period
+          in: query
+          schema: { type: string, enum: [month, last30, all, custom], default: month }
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 2147483647, default: 0 }
+      responses:
+        '200':
+          description: Counts and selected work records without amounts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mine, unassigned, completed, items, timezone]
+                properties:
+                  timezone: { type: string }
+                  mine: { $ref: '#/components/schemas/WorkCounts' }
+                  unassigned: { $ref: '#/components/schemas/WorkCounts' }
+                  completed: { $ref: '#/components/schemas/WorkCounts' }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        [
+                          id,
+                          receiptNo,
+                          customerName,
+                          nameEn,
+                          nameUr,
+                          pieceNo,
+                          quantity,
+                          status,
+                          dueDate,
+                          completedAt,
+                        ]
+                      properties:
+                        id: { $ref: '#/components/schemas/Uuid' }
+                        receiptNo: { type: string }
+                        customerName: { type: string }
+                        nameEn: { type: string }
+                        nameUr: { type: [string, 'null'] }
+                        pieceNo: { type: integer }
+                        quantity: { type: integer }
+                        status: { $ref: '#/components/schemas/PieceStatus' }
+                        dueDate: { type: [string, 'null'], format: date }
+                        completedAt: { type: [string, 'null'], format: date-time }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /work-items/{id}/slip:
+    get:
+      tags: [Work]
+      operationId: readAssignedSlip
+      summary: Current tailor slip for one accepted piece assigned to the signed-in employee
+      x-permissions: [work.view_assigned]
+      x-staff-only: true
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ReceiptLanguage'
+      responses:
+        '200':
+          description: One garment, current measurements and fabric reference without amounts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/TailorReceipt'
+                  - type: object
+                    required: [fabricFileId, fabricNote]
+                    properties:
+                      fabricFileId: { type: [string, 'null'] }
+                      fabricNote: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /work-items/{id}:
     get:
       tags: [Work]
@@ -2641,7 +2832,7 @@ paths:
           schema: { type: string, maxLength: 100 }
       responses:
         '200':
-          description: Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Selecting a name does not assign work.
+          description: Up to 20 historical names, most used first. With branchId and no q, also returns active Tailor names for that branch. Starting stitching with a selected candidate reserves the piece for that tailor.
           content:
             application/json:
               schema:
@@ -2951,6 +3142,7 @@ components:
       type: object
       required: [kind, user, shop, permissions, branches, allBranches, language]
       properties:
+        tailorDashboard: { type: boolean }
         kind:
           type: string
           enum: [shop, platform]
@@ -3651,6 +3843,9 @@ components:
         id: { $ref: '#/components/schemas/Uuid' }
         nameEn: { type: string }
         nameUr: { type: ['string', 'null'] }
+        defaultCharge:
+          description: Included on the forms list for authorized pricing and counter staff when configured.
+          allOf: [{ $ref: '#/components/schemas/Money' }]
         active:
           type: boolean
           description: Switched-off forms are not offered for new orders
@@ -3714,6 +3909,79 @@ components:
         oldValue: {}
         newValue: {}
         reason: { type: ['string', 'null'] }
+    WageRate:
+      type: object
+      additionalProperties: false
+      required: [formId, amount]
+      properties:
+        formId: { $ref: '#/components/schemas/Uuid' }
+        amount: { $ref: '#/components/schemas/MoneyInput' }
+    WageChange:
+      type: object
+      additionalProperties: false
+      required: [employeeId, kind, date]
+      properties:
+        employeeId: { $ref: '#/components/schemas/Uuid' }
+        kind: { type: string, enum: [daily, piece, day, payment, credit, deduction] }
+        date: { $ref: '#/components/schemas/Date' }
+        amount: { $ref: '#/components/schemas/MoneyInput' }
+        rates:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/WageRate' }
+        note: { type: string, maxLength: 250 }
+    WageReport:
+      type: object
+      required: [today, month, currency, employees, forms, entries]
+      properties:
+        today: { $ref: '#/components/schemas/Date' }
+        month: { type: string }
+        currency: { type: string }
+        employeeId: { $ref: '#/components/schemas/Uuid' }
+        plan:
+          type: object
+          required: [kind, date, rates]
+          properties:
+            kind: { type: string, enum: [daily, piece] }
+            date: { $ref: '#/components/schemas/Date' }
+            amount: { $ref: '#/components/schemas/Money' }
+            rates:
+              type: array
+              items: { $ref: '#/components/schemas/WageRate' }
+        forms:
+          type: array
+          items:
+            type: object
+            required: [id, nameEn, nameUr]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              nameEn: { type: string }
+              nameUr: { type: [string, 'null'] }
+        employees:
+          type: array
+          items:
+            type: object
+            required: [id, name, opening, earned, paid, closing]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              name: { type: string }
+              opening: { type: string }
+              earned: { type: string }
+              paid: { type: string }
+              closing: { type: string }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [id, date, kind, amount, balance, note]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              date: { $ref: '#/components/schemas/Date' }
+              kind: { type: string, enum: [day, piece, payment, credit, deduction] }
+              amount: { type: string }
+              balance: { type: string }
+              note: { type: string }
     Money:
       type: string
       description: An amount with two decimals, such as "1500.00". Negative only for a refund due.
@@ -3784,11 +4052,24 @@ components:
       description: |
         Worked out from the pieces after every change (decision C2). draft before
         submit; in_progress until every piece still in work is Ready for delivery;
-        ready; partly_delivered once some pieces are handed over, and also when all
-        are handed over but money is still owed either way; closed when every piece
+        ready; partly_delivered only while garments remain to hand over.
+        After the final handover use delivered_part_paid for partial payment,
+        delivered_unpaid for no payment or delivered_refund_due for excess payment.
+        Closed when every piece
         is delivered or cancelled and the balance is zero; cancelled when every piece
         is cancelled. Deleted orders are hidden, not a status.
-      enum: [draft, in_progress, ready, partly_delivered, closed, cancelled]
+      enum:
+        [
+          draft,
+          in_progress,
+          ready,
+          partly_delivered,
+          closed,
+          cancelled,
+          delivered_part_paid,
+          delivered_unpaid,
+          delivered_refund_due,
+        ]
     MoveAction:
       type: string
       description: Actions on a piece. See `POST /work-items/{id}/transitions`.
@@ -3975,6 +4256,12 @@ components:
           description: Actions this user may take on the piece now
           items: { $ref: '#/components/schemas/MoveAction' }
         version: { $ref: '#/components/schemas/Version' }
+    WorkCounts:
+      type: object
+      required: [orders, pieces]
+      properties:
+        orders: { type: integer, minimum: 0 }
+        pieces: { type: integer, minimum: 0 }
     WorkItem:
       allOf:
         - $ref: '#/components/schemas/PieceState'
@@ -4022,6 +4309,9 @@ components:
       properties:
         action: { type: string, enum: [advance, finish, finalize, ready, hold, resume, undo] }
         version: { $ref: '#/components/schemas/Version' }
+        stitcherId:
+          description: Active branch tailor selected when staff start stitching on their behalf. Reserves this piece.
+          allOf: [{ $ref: '#/components/schemas/Uuid' }]
         stitchedBy:
           type: string
           minLength: 1
@@ -4122,6 +4412,7 @@ components:
       required: [version, pieceIds]
       properties:
         version: { $ref: '#/components/schemas/Version' }
+        discount: { $ref: '#/components/schemas/MoneyInput' }
         pieceIds:
           type: array
           minItems: 1
@@ -4131,7 +4422,7 @@ components:
           type: string
           minLength: 3
           maxLength: 500
-          description: Needed to hand over with a balance (PAY-8)
+          description: Required for a delivery discount or delivery on credit (PAY-8)
     OrderRevise:
       type: object
       description: |

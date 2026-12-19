@@ -19,7 +19,7 @@ import {
 } from '@tailor/rules';
 import en from '@tailor/ui/i18n/en.json' with { type: 'json' };
 import ur from '@tailor/ui/i18n/ur.json' with { type: 'json' };
-import { currentValues, openAlteration } from './work-view.js';
+import { currentValues, openAlteration, pendingReturn } from './work-view.js';
 import { AuditService } from '../audit/audit.service.js';
 import { APP_CONFIG, type AppConfig } from '../config.js';
 import { AppError } from '../common/errors.js';
@@ -94,8 +94,42 @@ export class ReceiptsService {
     };
   }
 
+  async assigned(principal: ShopPrincipal, pieceId: string, lang?: Language) {
+    const match = await this.db.tx.piece.findFirst({
+      where: { id: pieceId, assigneeId: principal.userId },
+      select: { orderId: true },
+    });
+    if (!match) throw new AppError('NOT_FOUND');
+    const order = await this.submitted(principal, match.orderId);
+    const line = order.lines.find((l) => l.pieces.some((p) => p.id === pieceId));
+    const piece = line?.pieces.find((p) => p.id === pieceId);
+    if (
+      !line ||
+      !piece ||
+      piece.assigneeId !== principal.userId ||
+      pendingReturn(piece) ||
+      !['in_stitching', 'stitched', 'finalized', 'in_stage'].includes(piece.status)
+    )
+      throw new AppError('NOT_FOUND');
+    const receipt = await this.tailorView(
+      { ...order, lines: [{ ...line, pieces: [piece] }] },
+      lang,
+    );
+    const garment = receipt.garments.at(-1)!;
+    return {
+      ...receipt,
+      shop: { ...receipt.shop, bankDetails: null },
+      garments: [{ ...garment, quantity: 1 }],
+      fabricFileId: piece.fabricFileId,
+      fabricNote: piece.fabricNote,
+    };
+  }
+
   async tailor(principal: ShopPrincipal, id: string, lang?: Language): Promise<TailorReceipt> {
-    const order = await this.submitted(principal, id);
+    return this.tailorView(await this.submitted(principal, id), lang);
+  }
+
+  private async tailorView(order: OrderRow, lang?: Language): Promise<TailorReceipt> {
     const shop = await this.shop();
     const language = lang ?? shop.settings.tailorReceiptLanguage;
     const labels = LABELS[language];

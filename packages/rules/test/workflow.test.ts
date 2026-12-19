@@ -288,33 +288,36 @@ describe('orderStatus (C2)', () => {
   const p = (status: PieceState['status']) => ({ status });
 
   it('In progress until every active piece is ready', () => {
-    expect(orderStatus([p('assigned'), p('ready_for_delivery')], 0n)).toBe('in_progress');
-    expect(orderStatus([p('on_hold'), p('ready_for_delivery')], 0n)).toBe('in_progress');
+    expect(orderStatus([p('assigned'), p('ready_for_delivery')], 0n, 0n)).toBe('in_progress');
+    expect(orderStatus([p('on_hold'), p('ready_for_delivery')], 0n, 0n)).toBe('in_progress');
   });
 
   it('Ready when every active piece is ready, cancelled ones ignored', () => {
-    expect(orderStatus([p('ready_for_delivery'), p('cancelled')], 300000n)).toBe('ready');
+    expect(orderStatus([p('ready_for_delivery'), p('cancelled')], 300000n, 0n)).toBe('ready');
   });
 
   it('Partly delivered while some pieces are handed over and others are not', () => {
-    expect(orderStatus([p('delivered'), p('in_stitching')], 0n)).toBe('partly_delivered');
+    expect(orderStatus([p('delivered'), p('in_stitching')], 0n, 0n)).toBe('partly_delivered');
   });
 
   it('Closed when everything is delivered or cancelled and nothing is owed either way', () => {
-    expect(orderStatus([p('delivered'), p('cancelled')], 0n)).toBe('closed');
+    expect(orderStatus([p('delivered'), p('cancelled')], 0n, 0n)).toBe('closed');
   });
 
-  it('stays Partly delivered while money is still owed after the last hand-over', () => {
-    expect(orderStatus([p('delivered')], 50000n)).toBe('partly_delivered');
-    expect(orderStatus([p('delivered')], -50000n)).toBe('partly_delivered');
+  it('distinguishes unpaid, part payment and refund due after the last handover', () => {
+    expect(orderStatus([p('delivered')], 50000n, 0n)).toBe('delivered_unpaid');
+    expect(orderStatus([p('delivered'), p('cancelled')], 50000n, 50000n)).toBe(
+      'delivered_part_paid',
+    );
+    expect(orderStatus([p('delivered')], -50000n, 50000n)).toBe('delivered_refund_due');
   });
 
   it('Cancelled when every piece is cancelled', () => {
-    expect(orderStatus([p('cancelled'), p('cancelled')], -100000n)).toBe('cancelled');
+    expect(orderStatus([p('cancelled'), p('cancelled')], -100000n, 0n)).toBe('cancelled');
   });
 
   it('a delivered piece back for alteration reopens the order (WRK-7)', () => {
-    expect(orderStatus([p('alteration_required')], 30000n)).toBe('in_progress');
+    expect(orderStatus([p('alteration_required')], 30000n, 0n)).toBe('in_progress');
   });
 });
 

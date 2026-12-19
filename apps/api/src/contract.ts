@@ -122,7 +122,7 @@ export function contractValidator(
 ): RequestHandler[] {
   return OpenApiValidator.middleware({
     apiSpec: contract as never,
-    validateRequests: { allowUnknownQueryParameters: false, coerceTypes: true },
+    validateRequests: { allowUnknownQueryParameters: false, coerceTypes: false },
     validateResponses: checkResponses ? { removeAdditional: false } : false,
     validateSecurity: false, // AuthGuard checks sign-in and permissions.
     ignoreUndocumented: false,

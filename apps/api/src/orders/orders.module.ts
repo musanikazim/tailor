@@ -1,3 +1,4 @@
+import { WagesController, WagesService } from './wages.js';
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module.js';
 import {
@@ -21,6 +22,7 @@ import { HistoryService } from './history.service.js';
 @Module({
   imports: [SettingsModule],
   controllers: [
+    WagesController,
     OrdersController,
     PaymentsController,
     NumberingController,
@@ -29,6 +31,7 @@ import { HistoryService } from './history.service.js';
     CustomerHistoryController,
   ],
   providers: [
+    WagesService,
     OrdersService,
     CopyService,
     HistoryService,

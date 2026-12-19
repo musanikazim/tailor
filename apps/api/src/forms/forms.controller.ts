@@ -43,8 +43,11 @@ export class FormsController {
 
   @Get('forms')
   @RequirePermissions('forms.view')
-  listForms(@Query() query: PageQuery & { usable?: boolean }) {
-    return this.forms.list(query);
+  listForms(
+    @Query() query: PageQuery & { usable?: boolean },
+    @CurrentUser() principal: ShopPrincipal,
+  ) {
+    return this.forms.list(query, principal);
   }
 
   @Post('forms')
@@ -56,6 +59,17 @@ export class FormsController {
     @RequestId() requestId: string,
   ) {
     return this.forms.create(body, { principal, requestId });
+  }
+
+  @Patch('forms/:id/charge')
+  @RequirePermissions('forms.manage', 'orders.edit.charges')
+  setCharge(
+    @Param('id') id: string,
+    @Body() body: { version: number; defaultCharge: string | null },
+    @CurrentUser() principal: ShopPrincipal,
+    @RequestId() requestId: string,
+  ) {
+    return this.forms.setCharge(id, body, { principal, requestId });
   }
 
   @Get('forms/:id')

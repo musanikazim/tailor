@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Form, FormCreate, FormLayout, FormUpdate, FormVersion } from '@tailor/contract';
 import type { Prisma } from '@tailor/database';
-import { buildVersion, FormLayoutError, type FormVersionDefinition } from '@tailor/rules';
+import {
+  parseMoney,
+  formatMoney,
+  buildVersion,
+  FormLayoutError,
+  type FormVersionDefinition,
+} from '@tailor/rules';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/errors.js';
 import { pageArgs, toPage, type Page, type PageQuery } from '../common/pagination.js';
@@ -37,7 +43,10 @@ export class FormsService {
   ) {}
 
   /** With usable, only forms offered in New order: switched on and published. */
-  async list(query: PageQuery & { usable?: boolean | string }): Promise<Page<Form>> {
+  async list(
+    query: PageQuery & { usable?: boolean | string },
+    principal: ShopPrincipal,
+  ): Promise<Page<Form>> {
     const page = pageArgs(query);
     const usable = query.usable === true || query.usable === 'true';
     const rows = await this.db.tx.form.findMany({
@@ -45,7 +54,70 @@ export class FormsService {
       where: { AND: [page.where, usable ? { active: true, versions: { some: {} } } : {}] },
       include: FORM_INCLUDE,
     });
-    return toPage(rows, query, toForm);
+    const may = principal.permissions;
+    const pricing =
+      !principal.starterKeys?.includes('tailor') &&
+      (may.has('forms.manage') ||
+        may.has('orders.edit.charges') ||
+        (may.has('orders.create') && may.has('payments.view')));
+    return toPage(rows, query, (row) => ({
+      ...toForm(row),
+      ...(pricing && row.defaultCharge !== null
+        ? { defaultCharge: formatMoney(row.defaultCharge) }
+        : {}),
+    }));
+  }
+
+  async setCharge(
+    id: string,
+    input: { version: number; defaultCharge: string | null },
+    actor: Actor,
+  ) {
+    if (actor.principal.starterKeys?.includes('tailor')) throw new AppError('PERMISSION_DENIED');
+    const form = await this.find(id);
+    const amount = input.defaultCharge === null ? null : parseMoney(input.defaultCharge);
+    if (input.defaultCharge !== null && amount === null)
+      throw AppError.validation([{ field: 'defaultCharge', message: 'INVALID' }]);
+    const changed = await this.db.tx.form.updateMany({
+      where: { id, version: input.version },
+      data: { defaultCharge: amount, version: { increment: 1 } },
+    });
+    if (!changed.count) throw new AppError('VERSION_CONFLICT');
+    if (amount !== null) {
+      // Lock and version only drafts. A concurrent submit must either finish first or reload.
+      const drafts = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT o.id FROM orders o
+        WHERE o.shop_id=${this.db.shopId}::uuid AND o.status='draft' AND o.deleted_at IS NULL AND EXISTS (
+          SELECT 1 FROM order_lines l JOIN form_versions v ON v.shop_id=l.shop_id AND v.id=l.form_version_id
+          WHERE l.shop_id=o.shop_id AND l.order_id=o.id AND v.form_id=${id}::uuid)
+        ORDER BY o.id FOR UPDATE`;
+      if (drafts.length) {
+        const ids = drafts.map((d) => d.id);
+        await this.db.tx.orderLine.updateMany({
+          where: { orderId: { in: ids }, formVersion: { formId: id } },
+          data: { chargePerPiece: formatMoney(amount) },
+        });
+        await this.db.tx.order.updateMany({
+          where: { id: { in: ids } },
+          data: { version: { increment: 1 } },
+        });
+      }
+    }
+    await this.audit.record({
+      userId: actor.principal.userId,
+      action: 'form.updated',
+      record: 'form',
+      recordId: id,
+      oldValue: {
+        name: form.nameEn,
+        amount: form.defaultCharge === null ? null : formatMoney(form.defaultCharge),
+      },
+      newValue: { name: form.nameEn, amount: amount === null ? null : formatMoney(amount) },
+      requestId: actor.requestId,
+    });
+    return {
+      ...(await this.get(id)),
+      ...(amount === null ? {} : { defaultCharge: formatMoney(amount) }),
+    };
   }
 
   async get(id: string): Promise<Form> {

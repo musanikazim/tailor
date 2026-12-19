@@ -13,6 +13,7 @@ import { CallbackPage } from './auth/CallbackPage';
 import { SignInPage } from './auth/SignInPage';
 import { startSignIn } from './auth/session';
 import { AccountPage } from './pages/AccountPage';
+import { WagesPage } from './pages/WagesPage';
 import { AuditPage } from './pages/AuditPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { ComingLaterPage } from './pages/ComingLaterPage';
@@ -305,6 +306,14 @@ function App() {
           element={
             <Allow permissions={['forms.manage']}>
               <FieldsPage />
+            </Allow>
+          }
+        />
+        <Route
+          path="wages"
+          element={
+            <Allow permissions={['wages.manage', 'wages.view_own']}>
+              <WagesPage />
             </Allow>
           }
         />
