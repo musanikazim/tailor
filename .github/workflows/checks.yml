@@ -46,9 +46,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils
-          command -v google-chrome
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/receipt-browser"
+          pnpm --filter @tailor/e2e exec playwright install --only-shell chromium
+          browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$browser"
           command -v pdftotext
-          echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
           echo "PDFTOTEXT_PATH=$(command -v pdftotext)" >> "$GITHUB_ENV"
           echo "PRINT_SAMPLES_DIR=$RUNNER_TEMP/receipts" >> "$GITHUB_ENV"
       - name: Run tests and summarize failures
@@ -56,7 +59,7 @@ jobs:
           set -eo pipefail
           if ! NO_COLOR=1 pnpm test 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
             grep -Ei ' FAIL |Error:|AssertionError|Expected:|Received:|× |timed out|Tests .*failed' "$RUNNER_TEMP/tests.log" |
-              grep -Eiv 'password|secret|token|://|authorization|credential' |
+              grep -Eiv 'dbus/|\[pid=|password|secret|token|://|authorization|credential' |
               tail -20 | cut -c1-240 | sed 's/^/::error::/' || true
             exit 1
           fi

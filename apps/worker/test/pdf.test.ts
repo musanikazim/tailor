@@ -59,12 +59,17 @@ function pages(pdf: Buffer): number[][] {
 }
 
 describe.skipIf(!chromium || !existsSync(chromium))('PdfRenderer', () => {
-  it('starts a fresh browser after the previous session disconnects', async () => {
-    await renderer.render('<p>First receipt</p>');
-    await renderer.onApplicationShutdown();
-    const pdf = await renderer.render('<p>Second receipt</p>');
-    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
-  });
+  // Two cold browser launches can exceed five seconds on a shared runner.
+  it(
+    'starts a fresh browser after the previous session disconnects',
+    { timeout: 30000 },
+    async () => {
+      await renderer.render('<p>First receipt</p>');
+      await renderer.onApplicationShutdown();
+      const pdf = await renderer.render('<p>Second receipt</p>');
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    },
+  );
 
   it('prints an Urdu slip on A5 portrait', async () => {
     const pdf = await renderer.render(

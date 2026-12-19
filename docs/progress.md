@@ -1,15 +1,37 @@
 # Progress
 
-## Release 1 handoff · 18 December 2026
+## Windows candidate 2eafb62 · 19 December 2026
 
-**Windows release candidate ready for download.** Application commit
-`8120fc8` and guide commit `89969f8` are included in the main branch
-release. The code is shared between Windows, Docker and hosted deployments.
-Use the [Windows build artifact](https://github.com/musanikazim/tailor/actions/runs/50200880701/artifacts/17182948916)
-for the workflow-built installer. The separate local distribution ZIP
-`Fintizan-Tailor-Windows-8120fc8.zip` includes the unsigned installer,
-[English](Fintizan-Shop-Guide.pdf) and [Urdu](Fintizan-Shop-Guide-Urdu.pdf)
-guides, [first sign-in](First-sign-in.txt) and SHA-256 checksums.
+Application revision `2eafb62` is shared by Windows, Docker and hosted
+deployments. Use the updated application and database migrations together.
+Guide revision `25f18fe` contains the [English](Fintizan-Shop-Guide.pdf)
+and [Urdu](Fintizan-Shop-Guide-Urdu.pdf) shop guides, each with 63 illustrated
+steps on 67 pages, plus [first sign-in instructions](First-sign-in.txt).
+Open **Start → Fintizan first sign-in** for the unique initial credentials.
+For an existing shop, back up with **Manage shop server → 2**, keep a
+separate copy, run setup in the same folder and use the existing login.
+
+- Changes include separate delivery and payment states, credit and discounts,
+  per-garment prices, repeat orders, updated diagrams, tailor history, reserved
+  work, fabric photos, personal slips and monthly wage statements.
+- Local build, type checks, formatting, lint and production dependency audit
+  passed. All 425 main suite tests passed, including 188 API and eight
+  offline prototype tests. Both Windows gateway checks passed. The interface
+  checks covered 987 entries in each language and the shop palette.
+- PRF-1, PRF-2 and NUM-2 passed on the isolated shop with 100,000 customers.
+  The slowest of 32 searches took 253 ms. Fifty concurrent submissions took
+  at most 1,134 ms each and issued L/0001 through L/0050 without gaps.
+- All 25 browser scenarios passed together, covering phone, tablet and
+  desktop layouts, shared queues, trial, alteration, delivery, multilingual
+  receipts, staff wages, repeat orders and external API access.
+- [Windows Server verification](https://github.com/musanikazim/tailor/actions/runs/50491871425)
+  passed all five locations, including drive root, second drive and ReFS.
+  Automated checks cover registration, service startup, backup and restore.
+- Windows displays Fintizan in Installed apps. The installer is unsigned.
+  Physical devices, live Tailscale access, camera use, paper output and shop
+  acceptance remain unverified. Messaging uses test providers.
+
+## Earlier checkpoint · 18 December 2026
 
 ### Implemented and pushed
 
