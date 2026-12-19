@@ -2,6 +2,14 @@
 
 ## Windows candidate 2eafb62 · 19 December 2026
 
+[Download the verified Windows ZIP](https://github.com/musanikazim/tailor/releases/download/windows-2eafb62/Fintizan-Tailor-Windows-2eafb62.zip)
+or open the [release and checksum](https://github.com/musanikazim/tailor/releases/tag/windows-2eafb62).
+The [main checks](https://github.com/musanikazim/tailor/actions/runs/50492717744)
+passed with the matching Playwright headless browser for A5 checks.
+[Publication](https://github.com/musanikazim/tailor/actions/runs/50493149856)
+verified the installer revision and file checksums. The downloaded archive
+passed independent SHA-256 verification, including each of its four files.
+
 Application revision `2eafb62` is shared by Windows, Docker and hosted
 deployments. Use the updated application and database migrations together.
 Guide revision `25f18fe` contains the [English](Fintizan-Shop-Guide.pdf)
