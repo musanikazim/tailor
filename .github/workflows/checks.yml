@@ -51,7 +51,15 @@ jobs:
           echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
           echo "PDFTOTEXT_PATH=$(command -v pdftotext)" >> "$GITHUB_ENV"
           echo "PRINT_SAMPLES_DIR=$RUNNER_TEMP/receipts" >> "$GITHUB_ENV"
-      - run: pnpm test
+      - name: Run tests and summarize failures
+        run: |
+          set -eo pipefail
+          if ! NO_COLOR=1 pnpm test 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -Ei ' FAIL |Error:|AssertionError|Expected:|Received:|× |timed out|Tests .*failed' "$RUNNER_TEMP/tests.log" |
+              grep -Eiv 'password|secret|token|://|authorization|credential' |
+              tail -20 | cut -c1-240 | sed 's/^/::error::/' || true
+            exit 1
+          fi
 
       # Known vulnerabilities in production dependencies fail the build.
       - run: pnpm audit --prod --audit-level high

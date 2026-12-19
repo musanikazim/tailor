@@ -6,12 +6,12 @@ Follow Noor Tailors from setup to a paid order, alteration, repeat sale and end-
 
 - [First sign-in and shop setup](#chapter-4)
 - [People, queues and forms](#chapter-13)
-- [Counter sale and receipts](#chapter-19)
-- [Stitching and delivery](#chapter-30)
-- [Alterations and repeat business](#chapter-38)
-- [Corrections and exceptions](#chapter-45)
-- [Management and closing the day](#chapter-51)
-- [Messages and connected systems](#chapter-55)
+- [Counter sale and receipts](#chapter-20)
+- [Stitching and delivery](#chapter-31)
+- [Alterations and repeat business](#chapter-43)
+- [Corrections and exceptions](#chapter-51)
+- [Management and closing the day](#chapter-57)
+- [Messages and connected systems](#chapter-63)
 
 ## Start here
 
@@ -207,11 +207,23 @@ Use your own shop code and login. The first administrator can read the private o
 
 > Starter forms are editable drafts for business review. Confirm fields, units and choices with a working tailor.
 
-<a id="chapter-19"></a>
+### 16 · Set a garment price
+
+**Price manager**
+
+1. Open Forms. Find the garment and choose Set price. Enter the shop’s charge for one piece.
+2. Save, then check the charge on a new order. Clear the price and save to allow manual entry.
+3. The new rate applies to new orders, copies and open drafts. Use Discount for a special price.
+
+![Set a garment price](screens/extra-rates.png)
+
+> Issued receipts keep their original charges. The customer price is separate from the worker’s wage.
+
+<a id="chapter-20"></a>
 
 ## Counter sale and receipts
 
-### 16 · Find the right customer
+### 17 · Find the right customer
 
 **Counter staff**
 
@@ -223,7 +235,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > Do not merge people solely because their phone numbers match.
 
-### 17 · Register a new customer
+### 18 · Register a new customer
 
 **Counter staff**
 
@@ -235,7 +247,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > The example leaves consent off. No customer message is expected for this order.
 
-### 18 · Enter the shirt measurements
+### 19 · Enter the shirt measurements
 
 **Counter staff**
 
@@ -247,7 +259,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > One line of three identical shirts creates three individually tracked pieces. This example follows one piece.
 
-### 19 · Check the measurement diagram
+### 20 · Check the measurement diagram
 
 **Counter staff and tailor**
 
@@ -259,7 +271,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > The drawing illustrates proportions. Always cut from the confirmed measurements.
 
-### 20 · Preview a fabric on a photo
+### 21 · Preview a fabric on a photo
 
 **Counter staff and tailor**
 
@@ -271,7 +283,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > Local preview photos are temporary. The pattern illustrates colour and cannot predict drape or fit.
 
-### 21 · Agree dates and payment
+### 22 · Agree dates and payment
 
 **Counter staff**
 
@@ -279,11 +291,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Enter Discount 100 and Advance 400. Select Cash. For bank transfer enter the required reference.
 3. Check the amount with Ali. Save draft to pause without issuing a number. When details and cash agree, select Submit once.
 
-![Agree dates and payment](screens/21-totals.png)
+![Agree dates and payment](screens/19-totals.png)
 
 > PKR 1,500 less 100 gives 1,400. After the 400 advance, Ali owes 1,000.
 
-### 22 · Return cash change
+### 23 · Return cash change
 
 **Counter staff and tailor**
 
@@ -295,7 +307,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > Only the applied amount is recorded. Bank and card payments must stay within the balance.
 
-### 23 · Confirm the submitted order
+### 24 · Confirm the submitted order
 
 **Counter staff**
 
@@ -303,11 +315,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Record NT/001 on the garment bag. Give the customer their receipt and send the tailor slip with the fabric.
 3. If the screen stops responding after submission, search Orders before trying again. A submitted order needs an authorized revision to change details.
 
-![Confirm the submitted order](screens/23-submitted.png)
+![Confirm the submitted order](screens/20-submitted.png)
 
 > Use your actual receipt number throughout. NT/001 is the number from this example.
 
-### 24 · Issue the customer receipt
+### 25 · Issue the customer receipt
 
 **Counter staff**
 
@@ -315,11 +327,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Verify the total, paid and outstanding amounts. The customer copy omits the detailed measurement sheet.
 3. Choose Print for the customer or Share PDF using the approved destination. Use Back to return to the order.
 
-![Issue the customer receipt](screens/24-customerprint.png)
+![Issue the customer receipt](screens/21-customerprint.png)
 
 > Treat a second print as a reprint. Never create a second order to replace a lost receipt.
 
-### 25 · Send the tailor slip
+### 26 · Send the tailor slip
 
 **Counter staff**
 
@@ -327,11 +339,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Check the receipt number, garment, measurements, instructions and due date. Verify the copy has no prices or payment figures.
 3. Print or share the slip with the assigned tailor only. Match the number to the fabric before release.
 
-![Send the tailor slip](screens/25-slipur.png)
+![Send the tailor slip](screens/22-slipur.png)
 
 > The QR code leads to an order requiring access. The printed measurements are still private.
 
-### 26 · Offer or reserve a garment
+### 27 · Offer or reserve a garment
 
 **Counter staff and tailor**
 
@@ -343,23 +355,47 @@ Use your own shop code and login. The first administrator can read the private o
 
 > The fitting example uses a second training shop and receipt MB/116. Always match your own receipt and piece number.
 
-<a id="chapter-30"></a>
+<a id="chapter-31"></a>
 
 ## Stitching and delivery
 
-### 27 · Start a piece
+### 28 · Start a piece
 
 **Tailor**
 
 1. Open My work. My work & available combines direct assignments and unclaimed garments.
-2. Find the receipt, check the piece number, instructions and measurements. Select Accept work once.
+2. Find the receipt, check the garment and piece number. Select Accept work to see measurements and instructions.
 3. Confirm your name and In stitching. Mine shows pieces assigned to you.
 
-![Start a piece](screens/27-workstart.png)
+![Start a piece](screens/23-workstart.png)
 
 > Use More options only for exceptions such as recording stitching manually.
 
-### 28 · Finish stitching
+### 29 · Check the fabric before cutting
+
+**Tailor**
+
+1. In My work, check the garment and piece number. Choose Accept work. Check that the piece is yours.
+2. Choose View tailor slip. Match the fabric to the attached image. Choose View larger photo to inspect its pattern.
+3. Read measurements and notes. If the fabric is wrong, ask the counter to check the receipt before cutting.
+
+![Check the fabric before cutting](screens/extra-piece-slip.png)
+
+> The slip shows your piece without prices. Photos appear when attached to the garment.
+
+### 30 · Review work by date
+
+**Tailor**
+
+1. Check the branch on Dashboard. Assigned to me shows your work. Available to accept shows open pieces.
+2. Open Completed by me. Compare orders and pieces. One order can include several garments.
+3. Select this month, the last 30 days or a custom range. Find the receipt, garment and completion date.
+
+![Review work by date](screens/extra-tailor-history.png)
+
+> A counter recording a manual start should select the actual tailor account to keep the correct work history.
+
+### 31 · Finish stitching
 
 **Tailor**
 
@@ -367,11 +403,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Without a fitting, press and pack the garment and choose Ready for delivery.
 3. For a scheduled fitting choose Ready for trial. Return the garment to the counter.
 
-![Finish stitching](screens/28-workmine.png)
+![Finish stitching](screens/24-workmine.png)
 
 > Complete each piece separately. The counter and delivery staff can see ready garments.
 
-### 29 · Check fit and mark ready
+### 32 · Check fit and mark ready
 
 **Counter or finishing staff**
 
@@ -379,11 +415,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Choose Approve trial if the fit is correct. Otherwise select Alteration, add notes or edit measurements and send back.
 3. The original tailor can accept, forward to a colleague or return the piece to all tailors. After finishing choose Ready for delivery.
 
-![Check fit and mark ready](screens/29-final.png)
+![Check fit and mark ready](screens/25-final.png)
 
 > Without a trial the tailor sends the garment straight to Delivery.
 
-### 30 · Accept or forward after a fitting
+### 33 · Accept or forward after a fitting
 
 **Tailor**
 
@@ -395,7 +431,7 @@ Use your own shop code and login. The first administrator can read the private o
 
 > Counter staff can see who is responsible on the order. Use the receipt and piece number to match the garment.
 
-### 31 · Find an order at pickup
+### 34 · Find an order at pickup
 
 **Counter staff**
 
@@ -403,11 +439,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. If camera reading is unavailable, type the complete number including the separator and choose Find.
 3. Confirm the customer and piece before payment. Without a slip, search Orders by name or phone and verify identity.
 
-![Find an order at pickup](screens/30-scan.png)
+![Find an order at pickup](screens/26-scan.png)
 
 > A localhost installation works on its own computer. For a separate phone, use the shop’s configured HTTPS portal.
 
-### 32 · Prepare the handover
+### 35 · Prepare the handover
 
 **Delivery staff**
 
@@ -415,23 +451,23 @@ Use your own shop code and login. The first administrator can read the private o
 2. Choose Hand over beside the matching order and check the garment bag.
 3. One ready piece is selected automatically. If several are ready, tick only the pieces leaving the shop.
 
-![Prepare the handover](screens/31-delivery.png)
+![Prepare the handover](screens/27-delivery.png)
 
 > The counter and delivery staff can both take payment and hand over garments.
 
-### 33 · Collect the outstanding balance
+### 36 · Collect the outstanding balance
 
 **Authorized cashier**
 
-1. Read Outstanding. Here the system requires the full balance before release. Collect PKR 1,000 from Ali.
+1. Read Outstanding. In this example Ali pays in full. Collect PKR 1,000 from Ali.
 2. In Take a payment enter 1000 and choose Cash. Check the method and amount, then choose Record payment once.
 3. Wait for the balance to refresh. If unsure whether it saved, review the payment history before entering anything again.
 
-![Collect the outstanding balance](screens/32-payment.png)
+![Collect the outstanding balance](screens/28-payment.png)
 
-> For a customer requesting credit, refer to an authorized manager. Never record a fictitious cash payment.
+> For credit, follow the delivery steps on the next pages. Never record a fictitious cash payment.
 
-### 34 · Release the garment
+### 37 · Release the garment
 
 **Delivery staff**
 
@@ -439,15 +475,39 @@ Use your own shop code and login. The first administrator can read the private o
 2. For a single garment choose Deliver garment. For several, confirm the selected pieces and choose Hand over ticked pieces.
 3. Open the order and check History. The order closes once all pieces are complete.
 
-![Release the garment](screens/33-tick.png)
+![Release the garment](screens/29-tick.png)
 
 > If the customer pays extra in cash, check Change to return before giving them the difference.
 
-<a id="chapter-38"></a>
+### 38 · Deliver on credit
+
+**Counter or delivery staff**
+
+1. Record the amount actually received. Check the remaining balance and the pieces being handed over.
+2. If the shop agrees, select Deliver on credit (Udhar), enter a reason and confirm.
+3. Check the order status. Delivered · Partly paid means the customer has the garments and still owes money.
+
+![Deliver on credit](screens/extra-udhar.png)
+
+> When the customer returns, record the payment against the same receipt.
+
+### 39 · Give a delivery discount
+
+**Authorized staff**
+
+1. Check the outstanding balance. Choose Give a delivery discount only for an agreed reduction.
+2. Check Additional discount and enter a reason. If the customer still owes money, review the amount left on credit.
+3. Confirm the handover once. Check the order history and updated balance before printing the receipt.
+
+![Give a delivery discount](screens/extra-discount.png)
+
+> A discount reduces the bill permanently. Credit leaves a balance to collect.
+
+<a id="chapter-43"></a>
 
 ## Alterations and repeat business
 
-### 35 · Reopen a returned shirt
+### 40 · Reopen a returned shirt
 
 **Owner or authorized staff**
 
@@ -455,11 +515,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Agree a delivery date. Add another trial only if needed. Enter the agreed charge of PKR 300.
 3. Change Chest to 43 and choose Send back to the tailor.
 
-![Reopen a returned shirt](screens/34-alter.png)
+![Reopen a returned shirt](screens/30-alter.png)
 
 > The original measurements stay on record.
 
-### 36 · Check the new balance
+### 41 · Check the new balance
 
 **Owner or cashier**
 
@@ -467,11 +527,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. The first sale was PKR 1,400. The alteration adds 300, so the new total is 1,700. The first two payments remain recorded.
 3. Check that 1,400 is paid and 300 remains. Give the tailor the updated instructions.
 
-![Check the new balance](screens/35-ledger.png)
+![Check the new balance](screens/31-ledger.png)
 
 > If the figures differ, inspect the alteration and payment rows before accepting more money.
 
-### 37 · Restitch the changed measurement
+### 42 · Restitch the changed measurement
 
 **Tailor**
 
@@ -479,11 +539,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Check the highlighted change from 42 to 43 inches. Choose Accept work.
 3. Complete the alteration, check the fit and choose Ready for delivery if no new trial is scheduled.
 
-![Restitch the changed measurement](screens/36-again.png)
+![Restitch the changed measurement](screens/32-again.png)
 
 > If you are busy on a returned trial, use Forward work to choose another tailor or release it to the team.
 
-### 38 · Complete the second pickup
+### 43 · Complete the second pickup
 
 **Counter and delivery staff**
 
@@ -491,11 +551,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. In Delivery choose Hand over. Collect and record only the remaining PKR 300.
 3. Check the balance, hand over the garment and confirm the order is closed.
 
-![Complete the second pickup](screens/37-payment2.png)
+![Complete the second pickup](screens/33-payment2.png)
 
 > Check History before attempting to record a payment again.
 
-### 39 · Verify the full history
+### 44 · Verify the full history
 
 **Owner**
 
@@ -503,11 +563,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Locate the alteration request, the second stitching cycle and the second handover. Compare dates and staff names.
 3. Check Payments for three entries of 400, 1,000 and 300. Confirm total paid 1,700 and balance 0.
 
-![Verify the full history](screens/38-timeline.png)
+![Verify the full history](screens/34-timeline.png)
 
 > Two genuine handovers belong to one order when an already delivered garment comes back for alteration.
 
-### 40 · Start a repeat order
+### 45 · Start a repeat order
 
 **Counter staff**
 
@@ -515,11 +575,23 @@ Use your own shop code and login. The first administrator can read the private o
 2. Read the earlier changes with Ali. Confirm which shirt fits best. Choose the desired form under Copy as.
 3. Select Copy to new order. Review the new draft before giving a delivery commitment.
 
-![Start a repeat order](screens/39-history.png)
+![Start a repeat order](screens/35-history.png)
 
 > The previous order stays closed. Use this path when the customer wants a new garment.
 
-### 41 · Confirm copied values
+### 46 · Find a previous receipt
+
+**Counter staff**
+
+1. In New order, search for the customer. Check the name carefully when relatives share a phone number.
+2. Choose Copy from previous order. Match the receipt and garment in the five most recent orders.
+3. Choose Show more for older receipts. Search and select the order, then verify the copied details.
+
+![Find a previous receipt](screens/extra-recent.png)
+
+> Confirm the current sizes, price and delivery date before submitting.
+
+### 47 · Confirm copied values
 
 **Counter staff**
 
@@ -527,15 +599,15 @@ Use your own shop code and login. The first administrator can read the private o
 2. Complete empty fields and select Values checked. Enter a fresh delivery date and verify quantity, price, discount and advance independently.
 3. Submit after confirmation. The example repeat is NT/002, one shirt at PKR 1,500 with no advance.
 
-![Confirm copied values](screens/40-copy.png)
+![Confirm copied values](screens/36-copy.png)
 
 > This repeat order is separate from NT/001. The cancellation example below uses NT/002 only.
 
-<a id="chapter-45"></a>
+<a id="chapter-51"></a>
 
 ## Corrections and exceptions
 
-### 42 · Revise a submitted order
+### 48 · Revise a submitted order
 
 **Authorized manager**
 
@@ -543,11 +615,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Enter a clear Reason. Review the changes and select Save changes. Check the revision and the updated tailor slip.
 3. Tell the person holding the old slip to replace it. For delivered garments use Alteration when correcting fit.
 
-![Revise a submitted order](screens/41-reason.png)
+![Revise a submitted order](screens/37-reason.png)
 
 > If another person changed the order, reload and review their change before reapplying yours.
 
-### 43 · Pause work safely
+### 49 · Pause work safely
 
 **Supervisor**
 
@@ -555,11 +627,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Tell the person responsible for resolving the hold. Review the promised date with the customer if necessary.
 3. Use Resume when work can continue. If the last stage was marked incorrectly, an authorized user can use Undo last step where offered and give a reason.
 
-![Pause work safely](screens/42-hold.png)
+![Pause work safely](screens/38-hold.png)
 
 > A hold is temporary. It preserves the piece for later work.
 
-### 44 · Cancel remaining work
+### 50 · Cancel remaining work
 
 **Authorized manager**
 
@@ -567,11 +639,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Enter a reason. Tick Fabric returned to the customer only after return. For started work enter the amount the shop keeps for each affected piece.
 3. Review the financial effect before confirming Cancel order. Already handed-over pieces stay delivered.
 
-![Cancel remaining work](screens/43-cancel.png)
+![Cancel remaining work](screens/39-cancel.png)
 
 > In this exercise Ali withdrew before cutting and paid no advance on NT/002. There is no money to return.
 
-### 45 · Check a cancellation
+### 51 · Check a cancellation
 
 **Manager or cashier**
 
@@ -579,11 +651,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Review the new totals and any refund due. Return money through the payment section when appropriate.
 3. For an order entered entirely by mistake, use Delete order only with permission and after reversing its payments. Keep the reason on record.
 
-![Check a cancellation](screens/44-cancelled.png)
+![Check a cancellation](screens/40-cancelled.png)
 
 > Deleting an erroneous entry hides it. Its issued number is never reused.
 
-### 46 · Find an earlier transaction
+### 52 · Find an earlier transaction
 
 **Counter staff**
 
@@ -591,11 +663,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Select the receipt number to inspect the order, payments and piece history. Confirm its status before making changes.
 3. For a saved draft, reopen the draft to continue the same sale. For a submitted order, open the existing record to reprint.
 
-![Find an earlier transaction](screens/45-orders.png)
+![Find an earlier transaction](screens/41-orders.png)
 
 > The two orders for Ali show different outcomes. NT/001 closed after delivery. NT/002 was cancelled before stitching.
 
-### 47 · Refund or correct a payment
+### 53 · Refund or correct a payment
 
 **Authorized cashier**
 
@@ -603,15 +675,15 @@ Use your own shop code and login. The first administrator can read the private o
 2. Choose Refund once. Verify the payment record and balance. A refund can change the amount still owed.
 3. For an incorrect entry instead, select Reverse beside the exact payment and provide the reason. Verify the reversing entry before recording the correct one.
 
-![Refund or correct a payment](screens/46-refund.png)
+![Refund or correct a payment](screens/42-refund.png)
 
 > The screen illustrates available actions. No refund or reversal was made against the completed training sale.
 
-<a id="chapter-51"></a>
+<a id="chapter-57"></a>
 
 ## Management and closing the day
 
-### 48 · Review daily operations
+### 54 · Review daily operations
 
 **Owner**
 
@@ -619,11 +691,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Choose a branch and garment. The two cards keep their calendar periods when you filter other dates.
 3. Review work due now and outstanding balances. Net collections include refunds and reversals.
 
-![Review daily operations](screens/47-dashboard.png)
+![Review daily operations](screens/43-dashboard.png)
 
 > A shop admin can open Reports and dashboard access to enable viewing. This is logged and owners are notified.
 
-### 49 · Reconcile cash and export
+### 55 · Reconcile cash and export
 
 **Owner or cashier**
 
@@ -631,11 +703,35 @@ Use your own shop code and login. The first administrator can read the private o
 2. Check branch, garment and dates. Match payments, refunds and reversals against the till. Count advances once.
 3. Use Print or, if authorized, Save as Excel or Save as PDF. Store exports securely.
 
-![Reconcile cash and export](screens/48-report.png)
+![Reconcile cash and export](screens/44-report.png)
 
 > The screenshot shows multiple training orders. Your figures will differ.
 
-### 50 · Investigate a discrepancy
+### 56 · Set rates and pay staff
+
+**Wage manager**
+
+1. Open Staff wages, select the month and employee, then Set rates. Choose a daily rate or enter a rate per garment.
+2. For daily pay, mark each day worked once. For piece pay, the linked tailor earns the rate when the piece is marked ready.
+3. Pay the employee, then choose Record payment. Check the monthly ledger. Use Correct balance with a reason for errors.
+
+![Set rates and pay staff](screens/extra-staff-wages.png)
+
+> The payment entry records money you already paid. It does not transfer funds.
+
+### 57 · Check your monthly statement
+
+**Employee**
+
+1. Ask the manager for View my wages only. Open My wages and select the statement month.
+2. Start with the opening balance. Add earnings and subtract payments. Check each day and garment against your own records.
+3. Here the worker earned 850.50 for a day and 200 for a shirt. After a payment of 250, the shop owes 800.50.
+
+![Check your monthly statement](screens/extra-my-wages.png)
+
+> If a day or piece is missing, give the manager its date or receipt number for review.
+
+### 58 · Investigate a discrepancy
 
 **Owner or auditor**
 
@@ -643,11 +739,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Read the action and the labeled values. A payment shows the amount and balance when permitted.
 3. Check the order history before recording a correction. Enter the reason and verify the new entry.
 
-![Investigate a discrepancy](screens/49-audit.png)
+![Investigate a discrepancy](screens/45-audit.png)
 
 > The log is read-only. Private identifiers and technical details are omitted.
 
-### 51 · Switch between Urdu and English
+### 59 · Switch between Urdu and English
 
 **All staff**
 
@@ -655,15 +751,15 @@ Use your own shop code and login. The first administrator can read the private o
 2. Confirm that the selected branch and customer are still correct. Use English in the top bar to switch back.
 3. Choose the document language separately on the receipt page. Changing the screen language does not translate customer-entered names or notes.
 
-![Switch between Urdu and English](screens/50-urdu.png)
+![Switch between Urdu and English](screens/46-urdu.png)
 
 > The example shows the same owner dashboard in Urdu. Staff can keep their preferred language for later visits.
 
-<a id="chapter-55"></a>
+<a id="chapter-63"></a>
 
 ## Messages and connected systems
 
-### 52 · Choose message channels
+### 60 · Choose message channels
 
 **Shop administrator**
 
@@ -671,11 +767,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Verify consent on the customer record. Select the channel and trial reminder time, then save.
 3. Check delivery in Messages. Investigate failures there. Never resubmit a sale to retry a message.
 
-![Choose message channels](screens/51-messages0.png)
+![Choose message channels](screens/47-messages0.png)
 
 > This release uses a test provider for SMS and WhatsApp. A test result does not establish that a real phone received a message.
 
-### 53 · Check message wording
+### 61 · Check message wording
 
 **Shop administrator**
 
@@ -683,11 +779,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Use the supported placeholders exactly as displayed. Check both languages and save.
 3. In Send test choose the message type, enter an approved test destination and select Send test. Review the result before enabling channels.
 
-![Check message wording](screens/52-wording.png)
+![Check message wording](screens/48-wording.png)
 
 > Keep unnecessary customer details out of reminders. Respect opt-outs.
 
-### 54 · Grant external access
+### 62 · Grant external access
 
 **Integration administrator**
 
@@ -695,11 +791,11 @@ Use your own shop code and login. The first administrator can read the private o
 2. Enter a descriptive name. Limit addresses and set an expiry where appropriate. Select only the access needed by that system.
 3. Choose Create. Transfer the one-time secret securely to the authorized integrator. Verify access with test records and revoke it when retired.
 
-![Grant external access](screens/53-client.png)
+![Grant external access](screens/49-client.png)
 
 > Normal counter work requires no API credentials. Never put a secret in a screenshot or staff handout.
 
-### 55 · Monitor webhook delivery
+### 63 · Monitor webhook delivery
 
 **Integration administrator**
 
@@ -707,7 +803,7 @@ Use your own shop code and login. The first administrator can read the private o
 2. Select Create. Give the signing secret privately to the integrator and have them verify signatures before accepting events.
 3. Trigger a test event and review Recent webhook deliveries for status and attempts. Investigate failures with the receiver.
 
-![Monitor webhook delivery](screens/54-hook.png)
+![Monitor webhook delivery](screens/50-hook.png)
 
 > Finish the shift by resolving open exceptions, confirming the day’s totals and signing out of shared devices.
 
